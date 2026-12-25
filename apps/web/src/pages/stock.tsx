@@ -439,6 +439,8 @@ export function MovementsPage() {
     const b = branches.data?.find((x) => x.id === id)
     return b ? name(b.name_en, b.name_ar) : ''
   }
+  // The running balance is per branch: show it only when a single branch is in view.
+  const singleBranch = Boolean(branchId) || branches.data?.length === 1
   const errorText = useErrorText()
 
   if (product.isPending) return <Spinner />
@@ -501,7 +503,7 @@ export function MovementsPage() {
                 <Th>{t('stock.reference')}</Th>
                 {!branchId && <Th>{t('common.branch')}</Th>}
                 <Th end>{t('common.quantity')}</Th>
-                <Th end>{t('stock.balanceAfter')}</Th>
+                {singleBranch && <Th end>{t('stock.balanceAfter')}</Th>}
                 <Th end>{t('stock.unitCost')}</Th>
               </tr>
             </thead>
@@ -517,9 +519,11 @@ export function MovementsPage() {
                       <QtyText value={m.quantity} />
                     </span>
                   </Td>
-                  <Td end>
-                    <QtyText value={m.balance_after} />
-                  </Td>
+                  {singleBranch && (
+                    <Td end>
+                      <QtyText value={m.balance_after} />
+                    </Td>
+                  )}
                   <Td end>
                     <MoneyText value={m.unit_cost} decimals={3} />
                   </Td>
