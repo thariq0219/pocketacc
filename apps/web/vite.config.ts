@@ -1,0 +1,49 @@
+/// <reference types="vitest/config" />
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import { defineConfig, loadEnv } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+// Base path: '/pocketacc/' on GitHub Pages (project site), '/' locally or with a custom domain.
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  const base = env.VITE_BASE_PATH || '/'
+
+  return {
+    base,
+    plugins: [
+      react(),
+      tailwindcss(),
+      VitePWA({
+        registerType: 'prompt',
+        includeAssets: ['favicon.svg'],
+        manifest: {
+          name: 'PocketAcc POS',
+          short_name: 'PocketAcc',
+          description: 'POS and inventory for businesses in Oman',
+          lang: 'en',
+          start_url: base,
+          scope: base,
+          display: 'standalone',
+          background_color: '#ffffff',
+          theme_color: '#0f766e',
+          icons: [
+            { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+            { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
+          ],
+        },
+        workbox: {
+          navigateFallback: `${base}index.html`,
+          globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+          // Never cache API/auth traffic in the service worker; offline data lives in IndexedDB.
+          navigateFallbackDenylist: [/^\/auth\//, /^\/rest\//],
+        },
+      }),
+    ],
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./src/test/setup.ts'],
+      include: ['src/**/*.test.{ts,tsx}'],
+    },
+  }
+})

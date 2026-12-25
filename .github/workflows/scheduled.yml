@@ -1,0 +1,63 @@
+# Scheduled operations (docs/CI_CD.md §6, docs/BACKUP_RECOVERY.md §3).
+name: Scheduled
+
+on:
+  schedule:
+    - cron: '17 */12 * * *' # keep-alive every 12 h
+    - cron: '41 22 * * *' # nightly backup at 02:41 Muscat time
+  workflow_dispatch:
+    inputs:
+      backup:
+        description: Run the backup now
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    name: Keep-alive / health
+    if: github.event.schedule == '17 */12 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping database health RPC (prevents Supabase Free pausing)
+        run: |
+          curl -fsS -X POST "${{ vars.VITE_SUPABASE_URL }}/rest/v1/rpc/health" \
+            -H "apikey: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}" -H "Content-Type: application/json" -d '{}'
+
+  backup:
+    name: Encrypted database backup
+    if: github.event.schedule == '41 22 * * *' || (github.event_name == 'workflow_dispatch' && inputs.backup)
+    runs-on: ubuntu-latest
+    env:
+      # Session pooler URI from Supabase → Connect (IPv4; the direct host is IPv6-only on Free).
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      # age public key (age1...). The private key stays offline with the owner.
+      BACKUP_AGE_PUBLIC_KEY: ${{ vars.BACKUP_AGE_PUBLIC_KEY }}
+    steps:
+      - name: Check configuration
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_AGE_PUBLIC_KEY" ]; then
+            echo "::error::Backup not configured: set secret SUPABASE_DB_URL and variable BACKUP_AGE_PUBLIC_KEY"; exit 1
+          fi
+      - name: Dump (pg_dump 17, custom format)
+        run: |
+          docker run --rm -e PGURL="$SUPABASE_DB_URL" -v "$PWD:/out" postgres:17 \
+            sh -c 'pg_dump "$PGURL" --format=custom --no-owner --no-privileges \
+                   --schema=public --schema=app --schema=audit --schema=auth \
+                   --file=/out/pocketacc.dump'
+          size=$(stat -c %s pocketacc.dump)
+          echo "Dump size: $size bytes"
+          if [ "$size" -lt 10000 ]; then echo "::error::Dump suspiciously small"; exit 1; fi
+      - name: Encrypt (age)
+        run: |
+          sudo apt-get install -y age >/dev/null
+          age -r "$BACKUP_AGE_PUBLIC_KEY" -o "pocketacc-$(date -u +%Y%m%dT%H%MZ).dump.age" pocketacc.dump
+          shred -u pocketacc.dump
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: '*.dump.age'
+          retention-days: 30
+          if-no-files-found: error

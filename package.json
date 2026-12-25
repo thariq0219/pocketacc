@@ -1,0 +1,31 @@
+{
+  "name": "pocketacc",
+  "private": true,
+  "version": "0.0.0",
+  "description": "PocketAcc - multi-tenant offline-first POS & inventory SaaS",
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "supabase": "supabase",
+    "test:db": "vitest run",
+    "test": "npm run test:db && npm run test -w @pocketacc/web",
+    "build": "npm run build -w @pocketacc/web",
+    "dev": "npm run dev -w @pocketacc/web",
+    "lint": "npm run lint -w @pocketacc/web",
+    "typecheck": "npm run typecheck -w @pocketacc/web",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "prettier": "^3.10.3",
+    "supabase": "^3.8.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
+}

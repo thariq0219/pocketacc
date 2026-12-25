@@ -1,0 +1,175 @@
+import type { Session } from '@supabase/supabase-js'
+import { toAppError } from './errors'
+import { supabase } from './supabaseClient'
+
+// ---------------------------------------------------------------------------
+// Types shared with the UI
+// ---------------------------------------------------------------------------
+export type BusinessStatus = 'pending_approval' | 'trial' | 'active' | 'rejected' | 'suspended'
+export type Access = 'full' | 'read_only' | 'none'
+
+export interface Membership {
+  business_id: string
+  name_en: string
+  name_ar: string | null
+  business_status: BusinessStatus
+  role_code: string
+  branch_ids: string[] | null
+  access: Access
+}
+
+export interface Profile {
+  id: string
+  full_name: string
+  mobile: string | null
+  preferred_language: 'en' | 'ar'
+  is_platform_admin: boolean
+}
+
+export interface BusinessRegistration {
+  name_en: string
+  name_ar?: string
+  business_type: string
+  owner_name: string
+  mobile: string
+  email: string
+  address: { line1?: string; city?: string }
+  cr_number?: string
+  vat_registered: boolean
+  vat_number?: string
+  country_code: string
+}
+
+export interface Subscription {
+  status: string
+  ends_at: string
+  grace_days: number
+}
+
+export interface AdminBusinessRow {
+  id: string
+  name_en: string
+  name_ar: string | null
+  owner_name: string
+  mobile: string
+  email: string
+  business_type: string
+  status: BusinessStatus
+  created_at: string
+  cr_number: string | null
+}
+
+const redirectBase = () => `${window.location.origin}${import.meta.env.BASE_URL}`
+
+async function unwrap<R extends { data: unknown; error: unknown }>(p: PromiseLike<R>): Promise<R['data']> {
+  const { data, error } = await p
+  if (error) throw toAppError(error)
+  return data
+}
+
+// ---------------------------------------------------------------------------
+// AuthService
+// ---------------------------------------------------------------------------
+export const authService = {
+  async getSession(): Promise<Session | null> {
+    const { data } = await supabase.auth.getSession()
+    return data.session
+  },
+
+  onChange(cb: (session: Session | null) => void): () => void {
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => cb(session))
+    return () => data.subscription.unsubscribe()
+  },
+
+  async signIn(email: string, password: string) {
+    await unwrap(supabase.auth.signInWithPassword({ email: email.trim(), password }))
+  },
+
+  async signUp(input: { email: string; password: string; fullName: string; mobile?: string; language: 'en' | 'ar' }) {
+    await unwrap(
+      supabase.auth.signUp({
+        email: input.email.trim(),
+        password: input.password,
+        options: {
+          emailRedirectTo: `${redirectBase()}login`,
+          data: { full_name: input.fullName.trim(), mobile: input.mobile, preferred_language: input.language },
+        },
+      }),
+    )
+  },
+
+  async requestPasswordReset(email: string) {
+    await unwrap(supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${redirectBase()}reset-password` }))
+  },
+
+  async updatePassword(password: string) {
+    await unwrap(supabase.auth.updateUser({ password }))
+  },
+
+  async signOut() {
+    await supabase.auth.signOut({ scope: 'local' })
+  },
+}
+
+// ---------------------------------------------------------------------------
+// BusinessService (DataGateway for tenancy)
+// ---------------------------------------------------------------------------
+export const businessService = {
+  async myProfile(userId: string): Promise<Profile | null> {
+    return unwrap(
+      supabase
+        .from('profiles')
+        .select('id, full_name, mobile, preferred_language, is_platform_admin')
+        .eq('id', userId)
+        .maybeSingle(),
+    )
+  },
+
+  async myMemberships(): Promise<Membership[]> {
+    return (await unwrap(supabase.rpc('my_memberships'))) ?? []
+  },
+
+  async myPermissions(businessId: string): Promise<string[]> {
+    return (await unwrap(supabase.rpc('my_permissions', { p_business: businessId }))) ?? []
+  },
+
+  async currentSubscription(businessId: string): Promise<Subscription | null> {
+    return unwrap(
+      supabase
+        .from('subscriptions')
+        .select('status, ends_at, grace_days')
+        .eq('business_id', businessId)
+        .eq('is_current', true)
+        .maybeSingle(),
+    )
+  },
+
+  async register(input: BusinessRegistration): Promise<string> {
+    return unwrap(supabase.rpc('register_business', { p_business: input }))
+  },
+
+  async acceptInvitation(token: string): Promise<string> {
+    return unwrap(supabase.rpc('accept_invitation', { p_token: token }))
+  },
+}
+
+// ---------------------------------------------------------------------------
+// AdminService (Super Admin; every call is re-checked server-side)
+// ---------------------------------------------------------------------------
+export const adminService = {
+  async listBusinesses(status?: BusinessStatus): Promise<AdminBusinessRow[]> {
+    let q = supabase
+      .from('businesses')
+      .select('id, name_en, name_ar, owner_name, mobile, email, business_type, status, created_at, cr_number')
+      .order('created_at', { ascending: false })
+      .limit(200)
+    if (status) q = q.eq('status', status)
+    return ((await unwrap(q)) ?? []) as AdminBusinessRow[]
+  },
+
+  async setStatus(businessId: string, status: BusinessStatus, reason?: string) {
+    await unwrap(
+      supabase.rpc('admin_set_business_status', { p_business: businessId, p_status: status, p_reason: reason ?? null }),
+    )
+  },
+}

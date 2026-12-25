@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { AppLayout } from '../app/layouts'
+import { Alert, Badge, Button, Card, Spinner } from '../components/ui'
+import { toAppError } from '../data/api/errors'
+import { adminService, type AdminBusinessRow, type BusinessStatus } from '../data/api/services'
+import { formatDate } from '../i18n/format'
+import type { Language } from '../i18n'
+import { statusTone } from '../components/status'
+
+const FILTERS: (BusinessStatus | 'all')[] = ['pending_approval', 'trial', 'active', 'suspended', 'rejected', 'all']
+
+/** Super Admin: review registrations. Every action is re-authorized by admin_set_business_status. */
+export function AdminBusinessesPage() {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as Language
+  const [filter, setFilter] = useState<BusinessStatus | 'all'>('pending_approval')
+  // Results are tagged with the filter and a reload counter; anything else shows the spinner.
+  const [version, setVersion] = useState(0)
+  const [result, setResult] = useState<{ key: string; rows: AdminBusinessRow[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const key = `${filter}:${version}`
+  const rows = result?.key === key ? result.rows : null
+
+  useEffect(() => {
+    let cancelled = false
+    adminService
+      .listBusinesses(filter === 'all' ? undefined : filter)
+      .then((r) => !cancelled && setResult({ key, rows: r }))
+      .catch((err) => {
+        if (cancelled) return
+        setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
+        setResult({ key, rows: [] })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [filter, key, t])
+
+  const load = useCallback(() => setVersion((v) => v + 1), [])
+
+  async function act(id: string, status: BusinessStatus) {
+    let reason: string | undefined
+    if (status === 'rejected' || status === 'suspended') {
+      reason = window.prompt(t('common.reason')) ?? undefined
+      if (reason === undefined) return
+    }
+    setBusyId(id)
+    setError(null)
+    try {
+      await adminService.setStatus(id, status, reason)
+      load()
+    } catch (err) {
+      setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <AppLayout>
+      <h1 className="mb-4 text-2xl font-bold">{t('admin.title')}</h1>
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label={t('admin.businesses')}>
+        {FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            role="tab"
+            aria-selected={filter === f}
+            onClick={() => setFilter(f)}
+            className={`min-h-11 rounded-full px-4 text-sm font-medium ${filter === f ? 'bg-brand-700 text-white' : 'bg-white ring-1 ring-slate-300'}`}
+          >
+            {f === 'all' ? t('admin.filterAll') : t(`business.statuses.${f}`)}
+          </button>
+        ))}
+      </div>
+      {error && (
+        <div className="mb-4">
+          <Alert>{error}</Alert>
+        </div>
+      )}
+      {rows === null ? (
+        <Spinner />
+      ) : rows.length === 0 ? (
+        <p className="text-slate-500">{t('admin.noBusinesses')}</p>
+      ) : (
+        <div className="space-y-3">
+          {rows.map((b) => (
+            <Card key={b.id} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{(lang === 'ar' && b.name_ar) || b.name_en}</span>
+                  <Badge tone={statusTone(b.status)}>{t(`business.statuses.${b.status}`)}</Badge>
+                  <Badge>{t(`onboarding.types.${b.business_type}`, { defaultValue: b.business_type })}</Badge>
+                </div>
+                <p className="mt-1 text-sm text-slate-600">
+                  {b.owner_name} · <span className="ltr-code">{b.mobile}</span> · <span className="ltr-code">{b.email}</span>
+                  {b.cr_number && (
+                    <>
+                      {' '}
+                      · CR <span className="ltr-code">{b.cr_number}</span>
+                    </>
+                  )}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {t('admin.registered')}: {formatDate(b.created_at, lang)}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {b.status === 'pending_approval' && (
+                  <>
+                    <Button loading={busyId === b.id} onClick={() => void act(b.id, 'trial')}>
+                      {t('admin.approve')}
+                    </Button>
+                    <Button variant="secondary" disabled={busyId === b.id} onClick={() => void act(b.id, 'rejected')}>
+                      {t('admin.reject')}
+                    </Button>
+                  </>
+                )}
+                {(b.status === 'trial' || b.status === 'active') && (
+                  <Button variant="danger" loading={busyId === b.id} onClick={() => void act(b.id, 'suspended')}>
+                    {t('admin.suspend')}
+                  </Button>
+                )}
+                {b.status === 'suspended' && (
+                  <Button loading={busyId === b.id} onClick={() => void act(b.id, 'trial')}>
+                    {t('admin.reactivate')}
+                  </Button>
+                )}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </AppLayout>
+  )
+}

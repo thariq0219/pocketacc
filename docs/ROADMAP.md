@@ -1,0 +1,36 @@
+# Development Roadmap
+
+> Status legend: ⬜ not started · 🟨 in progress · ✅ done (with test evidence)
+
+| Phase | Scope | Exit criteria | Status |
+|---|---|---|---|
+| **1. Discovery and architecture** | This documentation set | Owner approves the docs and answers the open questions in REQUIREMENTS_ANALYSIS §3 | ✅ approved 2026-12-25 (defaults adopted) |
+| **2. Foundation** | Repo, Vite/React/TS/Tailwind PWA shell (EN/AR, RTL), Supabase local + migrations for tenancy/auth/roles/devices/subscriptions, RLS helpers, registration flows, CI pipeline, Pages deploy | Cross-tenant test suite green, the app deploys to Pages, a user can register and log in in both languages | 🟨 Code + local tests done (48 DB, 39 web). Pending: CI run on GitHub, migrations on the cloud project, live sign-up test |
+| **3. Products and inventory** | Catalog, variants, barcodes, categories, import, suppliers, purchases, receiving, ledger, stock reports | Ledger and balance tests green, 10k-product import within target | ⬜ |
+| **4. POS and sales (online)** | POS screen, cart/tax engine, payments, numbering, receipts 80/58 mm, A4 PDF, proformas, sales history, cash sessions | Domain unit tests ≥ 95%, E2E sale flows green, print templates reviewed | ⬜ |
+| **5. Offline** | Dexie, outbox, sync_ingest, offline auth/PIN, conflict UI, Sync Center | All rows of the TESTING §6 matrix green | ⬜ |
+| **6. Business management** | Customers, branches, transfers, permissions UI, reports and dashboards, returns and refunds, invoice links / WhatsApp share | Report figures reconciled against seeded data | ⬜ |
+| **7. SaaS administration** | Super Admin console, plans, custom pricing, activation/renewal/suspension, expiry notifications, entitlement enforcement | Expiry → read-only verified server-side | ⬜ |
+| **8. Security and QA** | Threat review, ZAP scan, performance and offline stress tests, backup restore drill | Production readiness report with no critical findings | ⬜ |
+| **9. Launch** | Supabase Pro, production env, custom domain, monitoring, backups verified, user guide (EN/AR), training | Definition of Done (spec §32) checklist all ✅ | ⬜ |
+
+## Definition of Done tracker (spec §32)
+- [ ] Businesses can self-register
+- [ ] Super Admin can create businesses
+- [ ] Businesses operate independently, with tenant isolation verified
+- [ ] All major POS workflows work
+- [ ] Inventory stays consistent, negative stock supported
+- [ ] Offline sales sync reliably, duplicates prevented
+- [ ] Offline authorization enforced
+- [ ] Invoices and receipts print correctly
+- [ ] Oman tax configuration validated by an advisor
+- [ ] Subscriptions enforced
+- [ ] CI/CD works, automated tests pass, security checks pass
+- [ ] Backup restore tested
+- [ ] Monitoring works
+- [ ] Documentation complete
+
+## Immediate next steps after approval
+1. The owner answers Q1–Q3 and Q14 (needed for Phase 2).
+2. The owner creates a GitHub account/org and repo (public, per Q3), and two Supabase projects (staging, prod) on Free, for development only.
+3. Phase 2 kickoff: scaffold, the first migration (tenancy + RLS helpers), CI.

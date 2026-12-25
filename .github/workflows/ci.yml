@@ -1,0 +1,93 @@
+# Pull-request pipeline (docs/CI_CD.md §2). Every job must pass before merging.
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web – format, lint, types, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test -w @pocketacc/web
+      - name: Build (GitHub Pages base path)
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /pocketacc/
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      - name: No secret keys in the bundle
+        run: |
+          if grep -rEl "sb_secret_|service_role" apps/web/dist; then
+            echo "::error::A secret key or service_role reference was found in the frontend build"; exit 1
+          fi
+
+  db-security:
+    name: Database – migrations + RLS / tenant-isolation tests (PGlite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:db
+
+  db-supabase:
+    name: Database – migrations on the real Supabase stack + lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.8.0
+      - name: Start Supabase (database, auth, API only)
+        run: supabase start -x studio,imgproxy,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Apply all migrations from an empty database
+        run: supabase db reset
+      - name: Database lint
+        run: supabase db lint --level warning --fail-on error
+      - name: Every public table has RLS enabled
+        run: |
+          missing=$(psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -At -c \
+            "select string_agg(tablename, ', ') from pg_tables where schemaname in ('public','audit') and not rowsecurity")
+          if [ -n "$missing" ]; then echo "::error::RLS disabled on: $missing"; exit 1; fi
+
+  security:
+    name: Security – secrets and dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Audit production dependencies (high and critical fail the build)
+        run: npm audit --omit=dev --audit-level=high

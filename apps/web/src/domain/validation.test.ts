@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { businessRegistrationSchema, normalizeMobile, passwordSchema } from './validation'
+
+describe('normalizeMobile', () => {
+  it.each([
+    ['91234567', '+96891234567'],
+    ['9123 4567', '+96891234567'],
+    ['+968 9123-4567', '+96891234567'],
+    ['0096891234567', '+96891234567'],
+    ['٩١٢٣٤٥٦٧', '+96891234567'],
+  ])('%s → %s', (input, out) => {
+    expect(normalizeMobile(input)).toBe(out)
+  })
+})
+
+describe('passwordSchema', () => {
+  it('requires 10+ characters with letters and digits', () => {
+    expect(passwordSchema.safeParse('short1').success).toBe(false)
+    expect(passwordSchema.safeParse('onlyletterslong').success).toBe(false)
+    expect(passwordSchema.safeParse('goodpass123').success).toBe(true)
+  })
+})
+
+describe('businessRegistrationSchema', () => {
+  const base = {
+    name_en: 'Muscat Mobiles',
+    business_type: 'mobile' as const,
+    owner_name: 'Ahmed',
+    mobile: '91234567',
+    email: 'shop@example.com',
+    vat_registered: false,
+  }
+
+  it('accepts a minimal valid form and normalizes the mobile', () => {
+    const r = businessRegistrationSchema.safeParse(base)
+    expect(r.success).toBe(true)
+    if (r.success) expect(r.data.mobile).toBe('+96891234567')
+  })
+
+  it('requires a VAT number when VAT registered', () => {
+    const r = businessRegistrationSchema.safeParse({ ...base, vat_registered: true })
+    expect(r.success).toBe(false)
+  })
+
+  it('rejects malformed CR numbers', () => {
+    expect(businessRegistrationSchema.safeParse({ ...base, cr_number: 'a b' }).success).toBe(false)
+  })
+})

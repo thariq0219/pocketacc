@@ -1,0 +1,52 @@
+# PocketAcc
+
+Multi-tenant, offline-first POS and inventory SaaS for small and medium businesses in Oman. Bilingual (English / العربية, RTL).
+
+**Stack (planned):** React + Vite + TypeScript + Tailwind (PWA) on GitHub Pages · Supabase (PostgreSQL + RLS, Auth, Storage, Edge Functions) · Dexie/IndexedDB for offline use · GitHub Actions CI/CD.
+
+## Current status
+
+**Phase 2 – Foundation: built and tested locally; first cloud deployment pending.** See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+| Area | Status | Evidence |
+|---|---|---|
+| Architecture and design docs | ✅ Approved 2026-12-25 | `docs/` |
+| Tenancy, roles, RLS, registration, invitations (DB) | ✅ Implemented | 48 database security tests pass (`npm run test:db`) |
+| Web app shell: auth, onboarding, admin approval, EN/AR + RTL, PWA | ✅ Implemented | 39 unit tests pass, production build OK |
+| CI/CD workflows | 🟨 Written, not yet run on GitHub | `.github/workflows/` |
+| Cloud deployment (Supabase + Pages) | ⬜ Pending owner setup | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Products, inventory, POS, offline | ⬜ Phases 3–5 | |
+
+## Quick start
+
+```powershell
+npm install
+npm run dev      # web app at http://localhost:5173 (needs apps/web/.env.local)
+npm test         # database security tests + web unit tests
+```
+
+## Documentation
+
+| Document | Purpose |
+|---|---|
+| `Prompt.txt` (local only) | Master specification |
+| [docs/REQUIREMENTS_ANALYSIS.md](docs/REQUIREMENTS_ANALYSIS.md) | Assumptions, **open questions**, risks, stack evaluation, traceability |
+| [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) | Components, frontend structure, portability, printing, i18n, monitoring |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | Tables, constraints, indexes, transaction boundaries |
+| [docs/ER_DIAGRAM.md](docs/ER_DIAGRAM.md) | Entity-relationship diagrams (Mermaid) |
+| [docs/SECURITY.md](docs/SECURITY.md) | Tenant isolation, RLS, permission matrix, threat model |
+| [docs/AUTH_AUTHZ.md](docs/AUTH_AUTHZ.md) | Registration, invitations, devices, offline sessions |
+| [docs/OFFLINE_SYNC.md](docs/OFFLINE_SYNC.md) | Local storage, outbox, idempotent sync, conflicts |
+| [docs/INVENTORY_RECONCILIATION.md](docs/INVENTORY_RECONCILIATION.md) | Ledger, balances, negative stock, costing |
+| [docs/TAX_INVOICING.md](docs/TAX_INVOICING.md) | VAT engine, rounding, documents, corrections, e-invoicing readiness |
+| [docs/CI_CD.md](docs/CI_CD.md) | Branching, pipelines, Pages deployment, migrations |
+| [docs/COST_ASSESSMENT.md](docs/COST_ASSESSMENT.md) | Free-tier limits, cost stages, capacity estimate |
+| [docs/BACKUP_RECOVERY.md](docs/BACKUP_RECOVERY.md) | RPO/RTO, independent backups, restore drills |
+| [docs/TESTING.md](docs/TESTING.md) | Test strategy and measurable acceptance criteria |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Phases 1–9, Definition-of-Done tracker |
+| API_DOCUMENTATION, DEPLOYMENT, USER_GUIDE, MIGRATION_GUIDE (in docs/) | Stubs, filled in during the later phases |
+| [CHANGELOG.md](CHANGELOG.md) | Changes |
+
+## Disclaimer
+
+Oman VAT and e-invoicing handling has **not** been verified for regulatory compliance. It must be reviewed by a qualified advisor before production use.
