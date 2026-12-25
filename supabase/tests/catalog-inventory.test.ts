@@ -205,12 +205,14 @@ describe('import', () => {
         },
       },
     )
-    expect(res.created).toBe(1)
+    expect(res.created).toBe(2) // the row without a SKU gets one made from its name
     expect(res.errors.map((e) => [e.row, e.error])).toEqual([
       [2, 'invalid_unit'],
       [3, 'duplicate_sku'],
-      [4, 'sku_and_name_required'],
     ])
+    expect((await db.query(`select 1 from public.products where sku = 'NO-SKU' and business_id = $1`, [biz])).rows).toHaveLength(
+      1,
+    )
 
     const upd = await as<{ created: number; updated: number }>(owner, 'import_products', {
       p: { business_id: biz, update_existing: true, rows: [{ sku: 'imp-1', name_en: 'Imported One', selling_price: '4' }] },

@@ -9,6 +9,16 @@ import { A4Invoice, PrintDocument, PrintPortal } from './Receipt'
 import { Alert, Button, Spinner } from './ui'
 import { useDocumentQr, useErrorText } from './hooks'
 
+/** Share arrow (box with an upward arrow), drawn inline so no icon package is needed. */
+function ShareIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M12 3v12M7 8l5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 /** A4 PDF of a document, shared (phones) or downloaded. */
 export function SharePdfButton({ model }: { model: ReceiptModel }) {
   const { t } = useTranslation()
@@ -30,8 +40,16 @@ export function SharePdfButton({ model }: { model: ReceiptModel }) {
   }
   return (
     <>
-      <Button variant="secondary" onClick={() => void share()} loading={busy}>
-        {t('print.sharePdf')}
+      <Button
+        variant="secondary"
+        className="px-3"
+        onClick={() => void share()}
+        loading={busy}
+        aria-label={t('print.sharePdf')}
+        title={t('print.sharePdf')}
+      >
+        {!busy && <ShareIcon />}
+        <span className="text-xs font-bold">PDF</span>
       </Button>
       {error && <span className="text-sm text-red-700">{error}</span>}
       {/* Full-size A4 copy kept off screen; the PDF is drawn from it. */}

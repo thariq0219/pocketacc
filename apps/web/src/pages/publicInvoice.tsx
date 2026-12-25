@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { useErrorText } from '../components/hooks'
@@ -15,6 +16,14 @@ import { branchLabel, buildReceipt } from '../domain/receipt'
  */
 export function PublicInvoicePage() {
   const { token = '' } = useParams()
+  // Keep shared invoices out of search engines and link previews' caches.
+  useEffect(() => {
+    const meta = document.createElement('meta')
+    meta.name = 'robots'
+    meta.content = 'noindex, nofollow, noarchive'
+    document.head.appendChild(meta)
+    return () => meta.remove()
+  }, [])
   const { t, i18n } = useTranslation()
   const errorText = useErrorText()
   const doc = useQuery({ queryKey: ['public-document', token], queryFn: () => publicService.document(token), retry: 1 })

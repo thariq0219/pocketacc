@@ -6,6 +6,7 @@ import { refreshStock, useBranches, useBusiness, useLocalName, useSuppliers, use
 import { AppLayout } from '../app/layouts'
 import { useErrorText } from '../components/hooks'
 import { ProductPicker } from '../components/ProductPicker'
+import { PurchaseAttachments } from '../components/PurchaseAttachments'
 import {
   Alert,
   Badge,
@@ -953,6 +954,9 @@ function PurchaseEditor({
           )}
         </div>
       </form>
+      <div className="mt-4">
+        <PurchaseAttachments purchaseId={header?.id ?? null} status={status} />
+      </div>
       {returnOpen && header && (
         <ReturnModal header={header} rawLines={rawLines} labels={initialLines} onClose={() => setReturnOpen(false)} />
       )}

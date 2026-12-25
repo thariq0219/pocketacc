@@ -35,9 +35,9 @@ export interface TemplateColumn {
 
 /** The import template: column order, whether a value is required, and two example rows. */
 export const TEMPLATE_COLUMNS: TemplateColumn[] = [
-  { key: 'sku', required: true, examples: ['EXAMPLE-IPH15-128', 'EXAMPLE-CBL-USBC'] },
   { key: 'name_en', required: true, examples: ['iPhone 15 128GB Black', 'USB-C cable 1 m'] },
   { key: 'name_ar', required: false, examples: ['آيفون 15 سعة 128 جيجا أسود', 'كابل USB-C ‏1 متر'] },
+  { key: 'sku', required: false, examples: ['EXAMPLE-IPH15-128', 'EXAMPLE-CBL-USBC'] },
   { key: 'category', required: false, examples: ['Mobiles', 'Accessories'] },
   { key: 'brand', required: false, examples: ['Apple', 'Anker'] },
   { key: 'unit', required: false, examples: ['pcs', 'pcs'] },

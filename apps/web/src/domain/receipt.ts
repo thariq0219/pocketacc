@@ -76,7 +76,12 @@ export const safeAccent = (v: unknown) => (typeof v === 'string' && /^#[0-9a-fA-
 export const safeTemplate = (v: unknown): InvoiceTemplate =>
   TEMPLATES.includes(v as InvoiceTemplate) ? (v as InvoiceTemplate) : 'classic'
 
-const abs = (v: string) => (v.startsWith('-') ? v.slice(1) : v)
+const abs = (v: string | number) => {
+  const s = String(v)
+  return s.startsWith('-') ? s.slice(1) : s
+}
+/** Amounts print with exactly 3 decimals (OMR baisa); the API may send "14.5" or "2". */
+const m = (v: string | number | null | undefined) => Money.of(abs(String(v ?? '0'))).toString()
 /** Quantities print without trailing zeros: "2.000" → "2", "0.750" → "0.75". */
 export const qtyText = (v: string) =>
   abs(v)
@@ -129,32 +134,32 @@ export function buildReceipt(detail: SaleDetail, business: BusinessProfile, bran
       name_ar: it.name_ar,
       sku: it.sku,
       qty: qtyText(it.quantity),
-      unit_price: Money.of(it.unit_price).toString(),
-      discount: Money.of(abs(it.line_discount)).plus(abs(it.invoice_discount)).toString(),
-      net: abs(it.line_net),
-      vat: abs(it.line_vat),
+      unit_price: m(it.unit_price),
+      discount: Money.of(m(it.line_discount)).plus(m(it.invoice_discount)).toString(),
+      net: m(it.line_net),
+      vat: m(it.line_vat),
       rate:
         Money.of(it.tax_rate)
           .toString()
           .replace(/\.?0+$/, '') || '0',
-      total: abs(it.line_total),
+      total: m(it.line_total),
     })),
     vatBreakdown: [...byRate.entries()]
       .sort(([a], [b]) => Number(b) - Number(a))
       .map(([rate, v]) => ({ rate, taxable: v.taxable.toString(), vat: v.vat.toString() })),
     totals: {
-      subtotal: abs(h.subtotal),
-      discount: abs(h.discount_total),
-      taxable: abs(h.taxable_total),
-      vat: abs(h.vat_total),
-      rounding: h.rounding_adjustment,
-      total: abs(h.grand_total),
+      subtotal: m(h.subtotal),
+      discount: m(h.discount_total),
+      taxable: m(h.taxable_total),
+      vat: m(h.vat_total),
+      rounding: Money.of(String(h.rounding_adjustment ?? '0')).toString(),
+      total: m(h.grand_total),
     },
-    payments: detail.payments.map((p) => ({ method: p.method, amount: abs(p.amount) })),
+    payments: detail.payments.map((p) => ({ method: p.method, amount: m(p.amount) })),
     tendered,
     change,
-    paid: abs(h.amount_paid),
-    balanceDue: abs(h.balance_due),
+    paid: m(h.amount_paid),
+    balanceDue: m(h.balance_due),
     footer_en: String(settings.receipt_footer_en ?? ''),
     footer_ar: String(settings.receipt_footer_ar ?? ''),
     showSku: settings.receipt_show_sku === true,

@@ -52,7 +52,17 @@
   - Every business now has 5 users (active staff + open invitations); re-activating a member also needs a free place. The Super Admin can change the limit per business from the admin page.
   - Screen lock per user and device: 4–6 digit passcode (salted PBKDF2 hash, kept on the device), lock after 1–60 minutes without use, "Lock now" button, survives a page reload, sign-out after 5 wrong tries.
   - Tests: 8 new database tests (135 total), 3 new web tests (111 total).
+
+- SKU from the name and supplier invoice copies:
+  - SKU is now optional (products, variants and import). A blank SKU is made from the English name ("USB-C cable 1 m" → `USB-C-CABLE-1-M`, then `-2`, `-3` … if taken; names without Latin letters get `ITEM`). A variant gets its product code plus the variant name.
+  - Purchases: attach the supplier invoice (PDF, JPG, PNG or WebP, up to 5 MB, max 10 files) as proof of purchase. Only purchasing staff can see or add copies; they can be removed while the purchase is a draft and are kept once it is posted. Storage now accepts PDFs and files up to 5 MB.
+  - Tests: 9 new database tests (144 total), 1 new web test (112 total).
 ### Fixed
+- Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
+- Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.
+- A4 printing no longer adds the browser header and footer (page title, web address, date, page numbers).
+- "Share PDF" is now a compact share icon.
+- The public invoice page (QR link) asks search engines not to index or archive it.
 - Stock quantities now refresh on every screen (products list, product page, movements, valuation, overview, POS search) right after a sale, void, purchase, purchase return or stock adjustment. Before, some screens showed the old quantity until the page was reloaded; the stock itself was always recorded correctly.
 ### Changed
 - Phase 1 approved (2026-12-25). Supabase Free for launch, per-business configurable invoice numbering with device number blocks, country-aware tax defaults (VAT 5% as a setting), Arabic-Indic digits in the Arabic UI.

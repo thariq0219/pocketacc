@@ -1,3 +1,4 @@
+import { Money } from '../../domain/money'
 import { supabase } from './supabaseClient'
 import { unwrap } from './services'
 import { ASSETS_BUCKET } from './storage'
@@ -319,7 +320,9 @@ export interface OwnerDashboard {
 /** PostgREST returns numeric columns as JSON numbers; money must stay a decimal string. */
 function str<T extends object>(row: T, keys: readonly string[]): T {
   const out = { ...row } as Record<string, unknown>
-  for (const k of keys) if (out[k] !== null && out[k] !== undefined) out[k] = String(out[k])
+  for (const k of keys)
+    if (out[k] !== null && out[k] !== undefined)
+      out[k] = typeof out[k] === 'number' ? Money.of(String(out[k])).toString() : String(out[k])
   return out as T
 }
 const headerMoney = [

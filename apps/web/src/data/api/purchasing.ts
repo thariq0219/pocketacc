@@ -1,6 +1,8 @@
 import { Money } from '../../domain/money'
 import { supabase } from './supabaseClient'
 import { unwrap } from './services'
+import { AppError } from './errors'
+import { ASSETS_BUCKET } from './storage'
 
 export interface Supplier {
   id: string
@@ -118,7 +120,9 @@ const poLineCols =
 /** PostgREST returns numeric columns as JSON numbers; normalise every money field to a string. */
 function stringify<T extends object>(row: T, keys: string[]): T {
   const out = { ...row } as Record<string, unknown>
-  for (const k of keys) if (out[k] !== null && out[k] !== undefined) out[k] = String(out[k])
+  for (const k of keys)
+    if (out[k] !== null && out[k] !== undefined)
+      out[k] = typeof out[k] === 'number' ? Money.of(String(out[k])).toString() : String(out[k])
   return out as T
 }
 const moneyKeys = [
@@ -133,6 +137,25 @@ const moneyKeys = [
   'line_total',
   'qty_received',
 ]
+
+export interface PurchaseAttachment {
+  id: string
+  purchase_id: string
+  path: string
+  file_name: string
+  mime_type: string
+  size_bytes: number
+  created_at: string
+}
+
+/** Accepted proof-of-purchase files and their extensions (same list as the database). */
+export const ATTACHMENT_TYPES: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+}
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 
 export const purchasingService = {
   async suppliers(businessId: string): Promise<Supplier[]> {
@@ -259,5 +282,50 @@ export const purchasingService = {
 
   async receivePurchaseOrder(id: string): Promise<string> {
     return unwrap(supabase.rpc('receive_purchase_order', { p_po: id }))
+  },
+
+  /** Supplier invoice copies (proof of purchase) stored with a purchase. */
+  async attachments(purchaseId: string): Promise<PurchaseAttachment[]> {
+    return ((await unwrap(
+      supabase
+        .from('purchase_attachments')
+        .select('id, purchase_id, path, file_name, mime_type, size_bytes, created_at')
+        .eq('purchase_id', purchaseId)
+        .order('created_at'),
+    )) ?? []) as PurchaseAttachment[]
+  },
+
+  async addAttachment(businessId: string, purchaseId: string, file: File): Promise<void> {
+    const ext = ATTACHMENT_TYPES[file.type]
+    if (!ext) throw new AppError('invalid_attachment_type')
+    if (file.size > MAX_ATTACHMENT_BYTES) throw new AppError('attachment_too_large')
+    const path = `${businessId}/purchases/${purchaseId}/${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${ext}`
+    await unwrap(supabase.storage.from(ASSETS_BUCKET).upload(path, file, { contentType: file.type, upsert: false }))
+    try {
+      await unwrap(
+        supabase.rpc('add_purchase_attachment', {
+          p_purchase: purchaseId,
+          p_path: path,
+          p_file_name: file.name.slice(0, 120) || 'invoice',
+          p_mime_type: file.type,
+          p_size_bytes: file.size,
+        }),
+      )
+    } catch (e) {
+      await supabase.storage.from(ASSETS_BUCKET).remove([path])
+      throw e
+    }
+  },
+
+  async deleteAttachment(id: string): Promise<void> {
+    const path = (await unwrap(supabase.rpc('delete_purchase_attachment', { p_attachment: id }))) as string | null
+    if (path) await supabase.storage.from(ASSETS_BUCKET).remove([path])
+  },
+
+  /** A link valid for 5 minutes; the bucket is private. */
+  async attachmentUrl(path: string): Promise<string> {
+    const { data, error } = await supabase.storage.from(ASSETS_BUCKET).createSignedUrl(path, 300)
+    if (error || !data) throw new AppError('not_found')
+    return data.signedUrl
   },
 }

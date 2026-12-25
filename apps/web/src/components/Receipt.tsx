@@ -39,9 +39,16 @@ function BiMethod({ m }: { m: keyof typeof en.receipt.method }) {
 const Row = ({ label, value, strong }: { label: ReactNode; value: string; strong?: boolean }) => (
   <div className={`flex items-baseline justify-between gap-2 ${strong ? 'text-[1.15em] font-bold' : ''}`}>
     <span className="min-w-0">{label}</span>
-    <span className="shrink-0 tabular-nums">{value}</span>
+    <span className="shrink-0 tabular-nums">{AMOUNT.test(value) ? grp(value) : value}</span>
   </div>
 )
+
+/** Thousands separators for printed amounts: "1250.000" → "1,250.000". */
+const grp = (v: string) => {
+  const [i, d] = v.split('.')
+  return i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (d === undefined ? '' : `.${d}`)
+}
+const AMOUNT = /^-?\d+(\.\d+)?$/
 
 const nonZero = (v: string) => !/^-?0(\.0+)?$/.test(v)
 
@@ -119,14 +126,14 @@ export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | 
               </div>
             )}
             {r.showSku && <div className="font-mono text-[0.9em]">{l.sku}</div>}
-            <Row label={`${l.qty} × ${l.unit_price}`} value={l.total} />
-            {nonZero(l.discount) && <Row label={<Bi k="discount" />} value={`-${l.discount}`} />}
+            <Row label={`${l.qty} × ${grp(l.unit_price)}`} value={l.total} />
+            {nonZero(l.discount) && <Row label={<Bi k="discount" />} value={`-${grp(l.discount)}`} />}
           </li>
         ))}
       </ul>
       <hr className="my-1.5 border-dashed border-black" />
       <Row label={<Bi k="subtotal" />} value={r.totals.subtotal} />
-      {nonZero(r.totals.discount) && <Row label={<Bi k="discount" />} value={`-${r.totals.discount}`} />}
+      {nonZero(r.totals.discount) && <Row label={<Bi k="discount" />} value={`-${grp(r.totals.discount)}`} />}
       <Row label={<Bi k="taxable" />} value={r.totals.taxable} />
       {r.vatBreakdown
         .filter((v) => nonZero(v.vat) || r.kind === 'tax_invoice')
@@ -134,7 +141,7 @@ export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | 
           <Row key={v.rate} label={<Bi k="vatAt" vars={{ rate: v.rate }} />} value={v.vat} />
         ))}
       {nonZero(r.totals.rounding) && <Row label={<Bi k="rounding" />} value={r.totals.rounding} />}
-      <Row strong label={<Bi k="grandTotal" />} value={`OMR ${r.totals.total}`} />
+      <Row strong label={<Bi k="grandTotal" />} value={`OMR ${grp(r.totals.total)}`} />
       {r.payments.length > 0 && <hr className="my-1.5 border-dashed border-black" />}
       {r.payments.map((p, i) => (
         <Row key={i} label={<BiMethod m={p.method} />} value={p.amount} />
@@ -280,14 +287,14 @@ function Lines({ r, s }: { r: ReceiptModel; s: TableStyle }) {
               {r.showSku && <div className="font-mono text-[10px]">{l.sku}</div>}
             </td>
             <td className={tdEnd}>{l.qty}</td>
-            <td className={tdEnd}>{l.unit_price}</td>
-            <td className={tdEnd}>{nonZero(l.discount) ? l.discount : ''}</td>
-            <td className={tdEnd}>{l.net}</td>
+            <td className={tdEnd}>{grp(l.unit_price)}</td>
+            <td className={tdEnd}>{nonZero(l.discount) ? grp(l.discount) : ''}</td>
+            <td className={tdEnd}>{grp(l.net)}</td>
             <td className={tdEnd}>
-              {l.vat}
+              {grp(l.vat)}
               <div className="text-[9px]">{l.rate}%</div>
             </td>
-            <td className={tdEnd}>{l.total}</td>
+            <td className={tdEnd}>{grp(l.total)}</td>
           </tr>
         ))}
       </tbody>
@@ -303,14 +310,14 @@ function Totals({ r, totalClass, totalStyle }: { r: ReceiptModel; totalClass: st
       </div>
       <div className="w-[85mm] space-y-0.5">
         <Row label={<Bi k="subtotal" />} value={r.totals.subtotal} />
-        {nonZero(r.totals.discount) && <Row label={<Bi k="discount" />} value={`-${r.totals.discount}`} />}
+        {nonZero(r.totals.discount) && <Row label={<Bi k="discount" />} value={`-${grp(r.totals.discount)}`} />}
         <Row label={<Bi k="taxable" />} value={r.totals.taxable} />
         {r.vatBreakdown.map((v) => (
           <Row key={v.rate} label={<Bi k="vatAt" vars={{ rate: v.rate }} />} value={v.vat} />
         ))}
         {nonZero(r.totals.rounding) && <Row label={<Bi k="rounding" />} value={r.totals.rounding} />}
         <div className={totalClass} style={totalStyle}>
-          <Row strong label={<Bi k="grandTotal" />} value={`OMR ${r.totals.total}`} />
+          <Row strong label={<Bi k="grandTotal" />} value={`OMR ${grp(r.totals.total)}`} />
         </div>
         {r.payments.map((p, i) => (
           <Row key={i} label={<BiMethod m={p.method} />} value={p.amount} />
@@ -449,9 +456,9 @@ export function PrintPortal({ paper, children }: { paper: ReceiptPaper; children
     document.body.classList.add('has-print-root')
     return () => document.body.classList.remove('has-print-root')
   }, [])
-  const page = paper === 'a4' ? '@page { size: A4; margin: 12mm; }' : '@page { margin: 0; }'
+  const page = paper === 'a4' ? '@page { size: A4; margin: 0; }' : '@page { margin: 0; }'
   return createPortal(
-    <div className="print-root print-area print-only">
+    <div className={`print-root print-area print-only ${paper === 'a4' ? 'paper-a4' : 'paper-roll'}`}>
       <style media="print">{page}</style>
       {children}
     </div>,

@@ -123,6 +123,8 @@ Index: `unique(lower(email))` among non-rejected businesses, and `unique(mobile)
 
 Indexes: `(business_id, is_active)`, GIN `(search_vector)`, trigram index on `name_en` and `name_ar` (`pg_trgm`), `(business_id, category_id)`.
 
+A blank SKU is filled from the English name by the `app.default_sku` trigger: an uppercase slug of at most 30 characters, made unique with -2, -3 and so on. A variant gets the product SKU followed by the variant name.
+
 ### product_variants
 `id, business_id, product_id, sku, name_suffix_en/ar (e.g. '128GB Black'), attributes jsonb, selling_price, wholesale_price, purchase_price, is_active`
 - `unique(business_id, lower(sku))` shared across products and variants through a **`sku_registry`** table, or a trigger check
@@ -206,6 +208,9 @@ Modelled as **credit notes** (`sales.doc_type = 'credit_note'`, negative quantit
 `purchases(id, business_id, branch_id, supplier_id, po_id null, number, supplier_invoice_no, invoice_date, status ('draft','posted','reversed'), subtotal, vat_total, grand_total, amount_paid, balance_due)`
 `purchase_items(id, business_id, purchase_id, po_item_id null, product_id, variant_id, quantity, unit_cost, tax_code, line_total)`
 - Posting through `app.post_purchase(purchase_id)` creates `inventory_movements` of type `purchase_receipt` and updates the moving-average cost
+
+### purchase_attachments (supplier invoice copies)
+`purchase_attachments(id, business_id, purchase_id, path unique, file_name, mime_type, size_bytes, uploaded_by, created_at)`. PDF/JPEG/PNG/WebP up to 5 MB, at most 10 per purchase. Files are kept in Storage at `<business>/purchases/<purchase>/<file>`. Reading and writing need `purchase.receive` or `purchase.write`. Rows are added and removed only through `add_purchase_attachment` and `delete_purchase_attachment`, and removal is allowed only while the purchase is a draft.
 
 ### purchase_returns / purchase_return_items
 The same pattern as purchases, with movement type `supplier_return`.

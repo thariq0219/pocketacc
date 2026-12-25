@@ -417,7 +417,7 @@ type Errors = Partial<Record<string, string>>
 function validate(f: ProductForm): Errors {
   const e: Errors = {}
   if (!f.name_en.trim()) e.name_en = 'required'
-  if (!SKU_RE.test(f.sku.trim())) e.sku = 'invalid_sku'
+  if (f.sku.trim() && !SKU_RE.test(f.sku.trim())) e.sku = 'invalid_sku'
   if (parseDecimal(f.selling_price || '0', 3) === null) e.selling_price = 'invalid_number'
   if (f.wholesale_price && parseDecimal(f.wholesale_price, 3) === null) e.wholesale_price = 'invalid_number'
   if (f.purchase_price && parseDecimal(f.purchase_price, 4) === null) e.purchase_price = 'invalid_number'
@@ -426,7 +426,7 @@ function validate(f: ProductForm): Errors {
   if (f.has_variants) {
     if (f.variants.length === 0) e.variants = 'variants_required'
     f.variants.forEach((v, i) => {
-      if (!SKU_RE.test(v.sku.trim()) || !v.name_en.trim()) e[`variant_${i}`] = 'invalid_variant'
+      if ((v.sku.trim() && !SKU_RE.test(v.sku.trim())) || !v.name_en.trim()) e[`variant_${i}`] = 'invalid_variant'
       if (v.selling_price && parseDecimal(v.selling_price, 3) === null) e[`variant_${i}`] = 'invalid_number'
       if (v.purchase_price && parseDecimal(v.purchase_price, 4) === null) e[`variant_${i}`] = 'invalid_number'
     })
@@ -626,7 +626,7 @@ function ProductEditor({ detail, initial }: { detail: ProductDetail | null; init
                 error={err('sku')}
                 hint={t('products.skuHint')}
                 ltr
-                required
+                optional
               />
               <SelectField label={t('products.unit')} value={f.unit_id} onChange={(e) => set('unit_id', e.target.value)}>
                 {units.data
@@ -802,7 +802,7 @@ function ProductEditor({ detail, initial }: { detail: ProductDetail | null; init
                   if (e.target.checked && f.variants.length === 0)
                     set('variants', [
                       {
-                        sku: `${f.sku}-1`,
+                        sku: f.sku.trim() ? `${f.sku.trim()}-1` : '',
                         name_en: '',
                         name_ar: '',
                         selling_price: '',
@@ -948,7 +948,7 @@ function ProductEditor({ detail, initial }: { detail: ProductDetail | null; init
                     set('variants', [
                       ...f.variants,
                       {
-                        sku: `${f.sku}-${f.variants.length + 1}`,
+                        sku: f.sku.trim() ? `${f.sku.trim()}-${f.variants.length + 1}` : '',
                         name_en: '',
                         name_ar: '',
                         selling_price: '',

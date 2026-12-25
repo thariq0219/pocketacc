@@ -35,11 +35,11 @@ describe('template', () => {
   it('labels required columns and round-trips through the importer, skipping example rows', () => {
     const csv = templateCsv()
     const lines = csv.trim().split('\n')
-    expect(lines[0].startsWith('sku (required),name_en (required),name_ar (optional)')).toBe(true)
+    expect(lines[0].startsWith('name_en (required),name_ar (optional),sku (optional)')).toBe(true)
     expect(lines).toHaveLength(3)
     const table = lines.map((l) => l.split(','))
     const { rows, fields } = toImportRows(table)
-    expect(fields.slice(0, 3)).toEqual(['sku', 'name_en', 'name_ar'])
+    expect(fields.slice(0, 3)).toEqual(['name_en', 'name_ar', 'sku'])
     expect(rows).toEqual([]) // both example rows are skipped
   })
 
@@ -47,6 +47,6 @@ describe('template', () => {
     for (const c of TEMPLATE_COLUMNS.filter((c) => c.key === 'barcode')) {
       for (const e of c.examples) if (e) expect(isValidEan13(e)).toBe(true)
     }
-    expect(TEMPLATE_COLUMNS.filter((c) => c.required).map((c) => c.key)).toEqual(['sku', 'name_en'])
+    expect(TEMPLATE_COLUMNS.filter((c) => c.required).map((c) => c.key)).toEqual(['name_en'])
   })
 })

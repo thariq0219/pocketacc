@@ -199,6 +199,32 @@ describe('receipt edge cases', () => {
     expect(buildReceipt(d, { ...business, settings: { invoice_qr: false } }, 'Main').showQr).toBe(false)
   })
 
+  it('prints every amount with 3 decimals even when the API sends JSON numbers', () => {
+    const d = detail({
+      grand_total: 14.5 as unknown as string,
+      subtotal: 2 as unknown as string,
+      rounding_adjustment: 0 as unknown as string,
+    })
+    d.items = [
+      item({ unit_price: 7.25 as unknown as string, line_total: 14.5 as unknown as string, line_net: 14 as unknown as string }),
+    ]
+    d.payments = [
+      {
+        id: 'p',
+        method: 'card',
+        amount: 14.5 as unknown as string,
+        tendered: null,
+        change_given: '0',
+        reference: null,
+        received_at: '',
+      },
+    ]
+    const r = buildReceipt(d, business, 'Main')
+    expect(r.totals).toMatchObject({ total: '14.500', subtotal: '2.000', rounding: '0.000' })
+    expect(r.lines[0]).toMatchObject({ unit_price: '7.250', total: '14.500', net: '14.000' })
+    expect(r.payments[0].amount).toBe('14.500')
+  })
+
   it('cash without a recorded tendered amount uses the paid amount', () => {
     const d = detail()
     d.payments = [

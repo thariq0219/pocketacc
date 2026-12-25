@@ -83,6 +83,52 @@ html {
   }
 }
 
+/*
+ * Paper (receipts, invoices, their previews and the PDF snapshot) is always white with dark ink,
+ * even while the app is in dark mode: the remapped palette is reset to its light values here.
+ */
+@media screen {
+  html[data-mode='dark'] .receipt {
+    color-scheme: light;
+    --color-white: #ffffff;
+    --color-slate-50: #f8fafc;
+    --color-slate-100: #f1f5f9;
+    --color-slate-200: #e2e8f0;
+    --color-slate-300: #cbd5e1;
+    --color-slate-400: #94a3b8;
+    --color-slate-500: #64748b;
+    --color-slate-600: #475569;
+    --color-slate-700: #334155;
+    --color-slate-800: #1e293b;
+    --color-slate-900: #0f172a;
+    --color-brand-50: var(--accent-50, #f0fdfa);
+    --color-brand-100: var(--accent-100, #ccfbf1);
+    --color-brand-800: var(--accent-800, #115e59);
+    --color-red-50: #fef2f2;
+    --color-red-100: #fee2e2;
+    --color-red-200: #fecaca;
+    --color-red-600: #dc2626;
+    --color-red-700: #b91c1c;
+    --color-red-800: #991b1b;
+    --color-amber-50: #fffbeb;
+    --color-amber-100: #fef3c7;
+    --color-amber-200: #fde68a;
+    --color-amber-700: #b45309;
+    --color-amber-900: #78350f;
+    --color-emerald-50: #ecfdf5;
+    --color-emerald-100: #d1fae5;
+    --color-emerald-200: #a7f3d0;
+    --color-emerald-700: #047857;
+    --color-emerald-800: #065f46;
+    --color-sky-50: #f0f9ff;
+    --color-sky-100: #e0f2fe;
+    --color-sky-200: #bae6fd;
+    --color-sky-800: #075985;
+    background-color: #ffffff;
+    color: #000000;
+  }
+}
+
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
@@ -123,6 +169,15 @@ body {
   }
   .print-root {
     position: static;
+    color-scheme: light;
+    background: #ffffff;
+  }
+  /* A4: the page margin is 0 so the browser prints no header, URL or page numbers; the white
+     space comes from padding repeated on every page instead. */
+  .print-root.paper-a4 {
+    padding: 12mm;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
   .receipt {
     -webkit-print-color-adjust: exact;
