@@ -67,7 +67,7 @@ jobs:
       - name: Apply all migrations from an empty database
         run: supabase db reset
       - name: Database lint
-        run: supabase db lint --level warning --fail-on error
+        run: supabase db lint --schema public,app,audit --level warning --fail-on warning
       - name: Every public table has RLS enabled
         run: |
           missing=$(psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -At -c \

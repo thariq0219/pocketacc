@@ -120,7 +120,7 @@ begin
   v_mode := coalesce((select s.value #>> '{}' from public.platform_settings s where s.key = 'registration_mode'),
                      'require_approval');
   v_trial_days := coalesce((select (s.value #>> '{}')::int from public.platform_settings s where s.key = 'trial_days'), 14);
-  v_status := case when v_mode = 'auto_trial' then 'trial' else 'pending_approval' end;
+  v_status := (case when v_mode = 'auto_trial' then 'trial' else 'pending_approval' end)::public.business_status;
 
   begin
     insert into public.businesses
