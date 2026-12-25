@@ -6,15 +6,15 @@ Multi-tenant, offline-first POS and inventory SaaS for small and medium business
 
 ## Current status
 
-**Phase 2 – Foundation: built and tested locally; first cloud deployment pending.** See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Phase 2 – Foundation: deployed. Pending: first live sign-up + admin approval test.** See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | Area | Status | Evidence |
 |---|---|---|
 | Architecture and design docs | ✅ Approved 2026-12-25 | `docs/` |
 | Tenancy, roles, RLS, registration, invitations (DB) | ✅ Implemented | 48 database security tests pass (`npm run test:db`) |
 | Web app shell: auth, onboarding, admin approval, EN/AR + RTL, PWA | ✅ Implemented | 39 unit tests pass, production build OK |
-| CI/CD workflows | 🟨 Written, not yet run on GitHub | `.github/workflows/` |
-| Cloud deployment (Supabase + Pages) | ⬜ Pending owner setup | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| CI/CD workflows | ✅ Green on GitHub (CI: 4 jobs; Deploy: tests → migrations → build → Pages → health) | GitHub Actions |
+| Cloud deployment (Supabase + Pages) | ✅ Live at https://thariq0219.github.io/pocketacc/ ; anon lockdown verified on the live API | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Products, inventory, POS, offline | ⬜ Phases 3–5 | |
 
 ## Quick start
