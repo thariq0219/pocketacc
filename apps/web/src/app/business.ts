@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { catalogService } from '../data/api/catalog'
 import { purchasingService } from '../data/api/purchasing'
@@ -99,4 +99,22 @@ export function useBusinessLogo(businessId: string) {
     staleTime: Infinity,
   })
   return path ? (logo.data ?? null) : null
+}
+
+/**
+ * Everything that shows stock quantities. Call after any action that moves stock (sale, void,
+ * purchase, return, adjustment) so no screen keeps showing the old quantity.
+ */
+export function refreshStock(qc: QueryClient, businessId: string) {
+  return Promise.all(
+    [
+      ['products', businessId],
+      ['product'],
+      ['stock', businessId],
+      ['valuation', businessId],
+      ['movements'],
+      ['picker', businessId],
+      ['owner-dashboard', businessId],
+    ].map((queryKey) => qc.invalidateQueries({ queryKey })),
+  )
 }

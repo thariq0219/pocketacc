@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useBranches, useBusiness, useBusinessProfile, useLocalName, useTaxes, useUnits } from '../app/business'
+import { refreshStock, useBranches, useBusiness, useBusinessProfile, useLocalName, useTaxes, useUnits } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { CartLines } from '../components/CartLines'
 import { CustomerPicker } from '../components/CustomerPicker'
@@ -205,6 +205,7 @@ export function SaleDetailPage() {
       await qc.invalidateQueries({ queryKey: ['sale', id] })
       await qc.invalidateQueries({ queryKey: ['sales', businessId] })
       await qc.invalidateQueries({ queryKey: ['cash-summary'] })
+      await refreshStock(qc, businessId)
     },
     onError: (e) => setError(errorText(e)),
   })

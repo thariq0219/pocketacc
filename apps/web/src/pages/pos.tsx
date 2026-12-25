@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AuthProvider'
-import { useBranches, useBusiness, useBusinessProfile, useLocalName, useTaxes, useUnits } from '../app/business'
+import { refreshStock, useBranches, useBusiness, useBusinessProfile, useLocalName, useTaxes, useUnits } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { CartLines } from '../components/CartLines'
 import { CustomerPicker } from '../components/CustomerPicker'
@@ -471,8 +471,7 @@ function PaymentModal({
     onSuccess: async (r) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['sales', businessId] }),
-        qc.invalidateQueries({ queryKey: ['picker', businessId] }),
-        qc.invalidateQueries({ queryKey: ['stock', businessId] }),
+        refreshStock(qc, businessId),
         qc.invalidateQueries({ queryKey: ['proformas', businessId] }),
       ])
       onDone(r)

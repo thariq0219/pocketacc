@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { useBranches, useBusiness, useLocalName } from '../app/business'
+import { refreshStock, useBranches, useBusiness, useLocalName } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { useDebounced, useErrorText } from '../components/hooks'
 import { ProductPicker, type PickedItem } from '../components/ProductPicker'
@@ -274,9 +274,7 @@ export function AdjustmentPage() {
       setLines([])
       setNotes('')
       setKey(crypto.randomUUID()) // next document gets a fresh idempotency key
-      await qc.invalidateQueries({ queryKey: ['stock', businessId] })
-      await qc.invalidateQueries({ queryKey: ['valuation', businessId] })
-      await qc.invalidateQueries({ queryKey: ['products', businessId] })
+      await refreshStock(qc, businessId)
     },
     onError: (e) => setError(errorText(e)),
   })

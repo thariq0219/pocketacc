@@ -39,5 +39,7 @@
   - Open-price items ("Enter the price at each sale") for services, repairs and recharge cards: the POS and proforma editor ask for the amount when the item is added; a cashier may enter it without discount rights; the server requires a price above zero.
   - POS: explicit "Sell on credit (pay later)" button and a "Choose customer" link in the payment dialog; the customer can now be chosen or changed when converting a proforma (previously credit was impossible for a proforma without a customer).
   - Tests: 8 new database tests (121 total), 7 new web tests (104 total).
+### Fixed
+- Stock quantities now refresh on every screen (products list, product page, movements, valuation, overview, POS search) right after a sale, void, purchase, purchase return or stock adjustment. Before, some screens showed the old quantity until the page was reloaded; the stock itself was always recorded correctly.
 ### Changed
 - Phase 1 approved (2026-12-25). Supabase Free for launch, per-business configurable invoice numbering with device number blocks, country-aware tax defaults (VAT 5% as a setting), Arabic-Indic digits in the Arabic UI.

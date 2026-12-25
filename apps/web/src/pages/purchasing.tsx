@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useBranches, useBusiness, useLocalName, useSuppliers, useTaxes } from '../app/business'
+import { refreshStock, useBranches, useBusiness, useLocalName, useSuppliers, useTaxes } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { useErrorText } from '../components/hooks'
 import { ProductPicker } from '../components/ProductPicker'
@@ -815,6 +815,7 @@ function PurchaseEditor({
   const refresh = async (id: string) => {
     await qc.invalidateQueries({ queryKey: ['purchases', businessId] })
     await qc.invalidateQueries({ queryKey: ['purchase', id] })
+    await refreshStock(qc, businessId)
   }
 
   const saveDraft = async () => {
@@ -852,8 +853,7 @@ function PurchaseEditor({
     onSuccess: async ({ id }) => {
       await refresh(id)
       await qc.invalidateQueries({ queryKey: ['purchase-orders', businessId] })
-      await qc.invalidateQueries({ queryKey: ['stock', businessId] })
-      await qc.invalidateQueries({ queryKey: ['products', businessId] })
+      await refreshStock(qc, businessId)
       if (!header) navigate(`/purchases/${id}`, { replace: true })
     },
     onError: (e) => setError(errorText(e)),
@@ -998,7 +998,7 @@ function ReturnModal({
     onSuccess: async () => {
       setDone(true)
       await qc.invalidateQueries({ queryKey: ['returned', header.id] })
-      await qc.invalidateQueries({ queryKey: ['stock', businessId] })
+      await refreshStock(qc, businessId)
       await qc.invalidateQueries({ queryKey: ['supplier-balances', businessId] })
     },
     onError: (e) => setError(errorText(e)),
