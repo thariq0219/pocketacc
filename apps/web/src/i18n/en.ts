@@ -430,6 +430,29 @@ const en = {
     voids: 'Voided sales',
     noVoids: 'No sales voided this day.',
   },
+  print: {
+    sharePdf: 'Share PDF (A4)',
+    pdfFailed: 'The PDF could not be created. Try again, or use Print and choose "Save as PDF".',
+  },
+  publicDoc: {
+    notFound: 'This document was not found. The link may be wrong, or the business has switched online copies off.',
+    valid: 'Valid',
+    voided: 'Voided',
+    reversedBy: 'Reversed by credit note {{number}}.',
+    footer: 'Read-only copy issued by the seller through PocketAcc.',
+  },
+  invoice: {
+    tab: 'New invoice',
+    title: 'New sales invoice',
+    readOnly: 'Your access is read-only; invoices cannot be created.',
+    noLines: 'Add at least one item.',
+    paymentTerms: 'Payment',
+    onCredit: 'On credit',
+    amountReceived: 'Amount received',
+    amountHint: 'Leave empty for the full amount; enter less to leave the rest on credit.',
+    save: 'Save invoice',
+    clear: 'Clear',
+  },
   admin: {
     title: 'Platform administration',
     businesses: 'Businesses',
@@ -448,6 +471,7 @@ const en = {
     signInFirst: 'Sign in with the invited email address to accept this invitation.',
   },
   pos: {
+    autoPrint: 'Print automatically after each sale',
     openPriceTitle: 'Enter the price',
     openPriceInvalid: 'Enter an amount above zero (up to 3 decimals).',
     addToSale: 'Add',
@@ -589,6 +613,9 @@ const en = {
     status: { draft: 'Draft', sent: 'Sent', accepted: 'Accepted', converted: 'Converted', cancelled: 'Cancelled' },
   },
   settings: {
+    invoiceQr: 'Print a QR code on invoices and receipts',
+    invoiceQrHelp:
+      'Scanning it opens a read-only copy of that document online (part of the customer mobile number is hidden). Switching this off also stops the links of documents already printed.',
     design: 'Logo and document design',
     designHelp:
       'Your logo and colours appear on receipts, invoices, credit notes and proformas. Only a small "Powered by PocketAcc" line is printed at the end.',
@@ -642,6 +669,7 @@ const en = {
     },
   },
   receipt: {
+    scanToView: 'Scan to view this document online',
     poweredBy: 'Powered by PocketAcc',
     terms: 'Terms & notes',
     tax_invoice: 'Tax Invoice',

@@ -1,21 +1,95 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBranches, useBusiness, useBusinessLogo, useBusinessProfile } from '../app/business'
 import { salesService, type ReceiptPaper } from '../data/api/sales'
 import { branchLabel, buildReceipt, type ReceiptModel } from '../domain/receipt'
-import { PrintDocument, PrintPortal } from './Receipt'
+import { elementToPdf, shareOrDownload } from '../lib/pdf'
+import { A4Invoice, PrintDocument, PrintPortal } from './Receipt'
 import { Alert, Button, Spinner } from './ui'
-import { useErrorText } from './hooks'
+import { useDocumentQr, useErrorText } from './hooks'
 
-/** Preview + print for any document model; the paper defaults to the business setting. */
-export function DocumentPrint({ model: base, compact }: { model: ReceiptModel; compact?: boolean }) {
+/** A4 PDF of a document, shared (phones) or downloaded. */
+export function SharePdfButton({ model }: { model: ReceiptModel }) {
+  const { t } = useTranslation()
+  const ref = useRef<HTMLDivElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const share = async () => {
+    if (!ref.current) return
+    setBusy(true)
+    setError('')
+    try {
+      const file = await elementToPdf(ref.current, `${model.number}.pdf`)
+      await shareOrDownload(file, model.number)
+    } catch {
+      setError(t('print.pdfFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <Button variant="secondary" onClick={() => void share()} loading={busy}>
+        {t('print.sharePdf')}
+      </Button>
+      {error && <span className="text-sm text-red-700">{error}</span>}
+      {/* Full-size A4 copy kept off screen; the PDF is drawn from it. */}
+      <div aria-hidden="true" className="pointer-events-none fixed top-0" style={{ insetInlineStart: '-10000px' }}>
+        <div ref={ref} className="bg-white">
+          <A4Invoice r={{ ...model, paper: 'a4' }} />
+        </div>
+      </div>
+    </>
+  )
+}
+
+/**
+ * Preview + print for any document model; the paper defaults to the business setting.
+ * `onPrinted` runs when the print dialog closes; `autoPrint` opens it as soon as the document is ready.
+ */
+export function DocumentPrint({
+  model: base,
+  compact,
+  autoPrint,
+  onPrinted,
+}: {
+  model: ReceiptModel
+  compact?: boolean
+  autoPrint?: boolean
+  onPrinted?: () => void
+}) {
   const { t } = useTranslation()
   const { businessId } = useBusiness()
   const logo = useBusinessLogo(businessId)
-  const model = logo ? { ...base, logo } : base
+  const qr = useDocumentQr(base)
+  const model: ReceiptModel = { ...base, logo: logo.logo ?? base.logo, qr: qr.qr }
   const [paper, setPaper] = useState<ReceiptPaper>(base.paper)
   const options: ReceiptPaper[] = model.kind === 'proforma' ? ['a4'] : ['80mm', '58mm', 'a4']
+  const ready = !logo.loading && !qr.loading
+  const printed = useRef(false)
+  const after = useRef(onPrinted)
+  useEffect(() => {
+    after.current = onPrinted
+  })
+
+  const print = () => {
+    window.addEventListener('afterprint', () => after.current?.(), { once: true })
+    window.print()
+  }
+
+  useEffect(() => {
+    if (!autoPrint || !ready || printed.current) return
+    // Give the browser a moment to lay out the print copy (logo / QR images) first.
+    const timer = setTimeout(() => {
+      if (printed.current) return
+      printed.current = true
+      window.addEventListener('afterprint', () => after.current?.(), { once: true })
+      window.print()
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [autoPrint, ready])
+
   return (
     <div className="space-y-3">
       <div className="no-print flex flex-wrap items-center gap-2">
@@ -33,7 +107,8 @@ export function DocumentPrint({ model: base, compact }: { model: ReceiptModel; c
               {t(`settings.paperOptions.${p}`)}
             </button>
           ))}
-        <Button onClick={() => window.print()}>{model.kind === 'proforma' ? t('proformas.print') : t('pos.printReceipt')}</Button>
+        <Button onClick={print}>{model.kind === 'proforma' ? t('proformas.print') : t('pos.printReceipt')}</Button>
+        <SharePdfButton model={model} />
       </div>
       <div
         className={`overflow-auto rounded-lg bg-slate-100 p-3 ${compact ? 'max-h-[50vh]' : 'max-h-[70vh]'}`}
@@ -51,7 +126,19 @@ export function DocumentPrint({ model: base, compact }: { model: ReceiptModel; c
 }
 
 /** Loads a sale and shows its receipt / invoice ready to print. */
-export function SalePrint({ businessId, saleId, compact }: { businessId: string; saleId: string; compact?: boolean }) {
+export function SalePrint({
+  businessId,
+  saleId,
+  compact,
+  autoPrint,
+  onPrinted,
+}: {
+  businessId: string
+  saleId: string
+  compact?: boolean
+  autoPrint?: boolean
+  onPrinted?: () => void
+}) {
   const errorText = useErrorText()
   const business = useBusinessProfile(businessId)
   const branches = useBranches(businessId)
@@ -61,5 +148,5 @@ export function SalePrint({ businessId, saleId, compact }: { businessId: string;
   if (!sale.data || !business.data) return <Spinner />
   const branch = branches.data?.find((b) => b.id === sale.data.header.branch_id)
   const model = buildReceipt(sale.data, business.data, branch ? branchLabel(branch) : '')
-  return <DocumentPrint model={model} compact={compact} />
+  return <DocumentPrint model={model} compact={compact} autoPrint={autoPrint} onPrinted={onPrinted} />
 }

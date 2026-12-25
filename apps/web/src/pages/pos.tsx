@@ -15,6 +15,7 @@ import { SalePrint } from '../components/SalePrint'
 import {
   Alert,
   Badge,
+  Checkbox,
   Button,
   Card,
   EmptyState,
@@ -47,6 +48,8 @@ import { Money, normalizeDigits } from '../domain/money'
 import type { Language } from '../i18n'
 
 const BRANCH_KEY = 'pocketacc.posBranch'
+/** Per device: print the receipt as soon as a sale completes, then start the next sale. */
+const AUTO_PRINT_KEY = 'pocketacc.pos.autoPrint'
 const AMOUNT = /^\d+(\.\d{1,3})?$/
 const cleanAmount = (v: string) => normalizeDigits(v).replace(/[^\d.]/g, '')
 
@@ -157,6 +160,7 @@ function PosScreen({
   const [paying, setPaying] = useState(false)
   const [opening, setOpening] = useState(false)
   const [done, setDone] = useState<SaleResult | null>(null)
+  const [autoPrint, setAutoPrint] = useState(() => localStorage.getItem(AUTO_PRINT_KEY) === '1')
 
   const rates = Object.fromEntries((taxes.data ?? []).map((x) => [x.code, x.rate]))
   const vatRegistered = profile.data?.vat_registered ?? false
@@ -376,8 +380,16 @@ function PosScreen({
                 </>
               )}
             </div>
-            <SalePrint businessId={businessId} saleId={done.id} compact />
-            <div className="flex justify-end">
+            <SalePrint businessId={businessId} saleId={done.id} compact autoPrint={autoPrint} onPrinted={newSale} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Checkbox
+                label={t('pos.autoPrint')}
+                checked={autoPrint}
+                onChange={(e) => {
+                  localStorage.setItem(AUTO_PRINT_KEY, e.target.checked ? '1' : '0')
+                  setAutoPrint(e.target.checked)
+                }}
+              />
               <Button onClick={newSale} autoFocus>
                 {t('pos.newSale')}
               </Button>

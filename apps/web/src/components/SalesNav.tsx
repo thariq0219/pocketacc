@@ -9,6 +9,7 @@ export function SalesNav() {
   const items: { to: string; label: string; end: boolean }[] = []
   if (can('sale.create')) {
     items.push({ to: '/pos', label: t('pos.title'), end: true })
+    items.push({ to: '/invoice/new', label: t('invoice.tab'), end: false })
     items.push({ to: '/pos/drawer', label: t('sessions.title'), end: false })
   }
   if (can('sale.view_all') || can('sale.view_own')) items.push({ to: '/sales', label: t('sales.title'), end: false })

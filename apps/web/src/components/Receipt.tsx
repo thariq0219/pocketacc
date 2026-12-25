@@ -153,6 +153,11 @@ export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | 
           )}
         </>
       )}
+      {r.qr && (
+        <div className="mt-2">
+          <QrBlock r={r} className="h-[24mm] w-[24mm]" />
+        </div>
+      )}
       <PoweredBy className="mt-2" />
     </div>
   )
@@ -172,6 +177,19 @@ function HeadLabel({ k }: { k: Key }) {
 /** The only PocketAcc mark on a printed document: one small line at the very end. */
 function PoweredBy({ className = '' }: { className?: string }) {
   return <div className={`text-center text-[0.8em] text-slate-500 ${className}`}>{en.receipt.poweredBy}</div>
+}
+
+/** QR that opens the public copy of this document. */
+function QrBlock({ r, className }: { r: ReceiptModel; className: string }) {
+  if (!r.qr) return null
+  return (
+    <div className="flex flex-col items-center gap-0.5 text-center">
+      <img src={r.qr} alt="" className={className} />
+      <div className="text-[0.85em]">
+        <Bi k="scanToView" />
+      </div>
+    </div>
+  )
 }
 
 function Logo({ r, className }: { r: ReceiptModel; className: string }) {
@@ -279,7 +297,10 @@ function Lines({ r, s }: { r: ReceiptModel; s: TableStyle }) {
 
 function Totals({ r, totalClass, totalStyle }: { r: ReceiptModel; totalClass: string; totalStyle?: CSSProperties }) {
   return (
-    <div className="mt-3 flex justify-end">
+    <div className="mt-3 flex items-start justify-between gap-6">
+      <div className="pt-1">
+        <QrBlock r={r} className="h-[26mm] w-[26mm]" />
+      </div>
       <div className="w-[85mm] space-y-0.5">
         <Row label={<Bi k="subtotal" />} value={r.totals.subtotal} />
         {nonZero(r.totals.discount) && <Row label={<Bi k="discount" />} value={`-${r.totals.discount}`} />}

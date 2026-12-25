@@ -193,6 +193,10 @@ describe('receipt edge cases', () => {
     expect(styled).toMatchObject({ template: 'modern', accent: '#1D4ED8', terms_ar: 'شروط', showLogoOnReceipt: false })
     expect(safeAccent('red; background: url(x)')).toBe('#0f766e')
     expect(safeTemplate('fancy')).toBe('classic')
+    const d = detail()
+    d.header.public_token = 'a'.repeat(32)
+    expect(buildReceipt(d, business, 'Main')).toMatchObject({ publicToken: 'a'.repeat(32), showQr: true, qr: null })
+    expect(buildReceipt(d, { ...business, settings: { invoice_qr: false } }, 'Main').showQr).toBe(false)
   })
 
   it('cash without a recorded tendered amount uses the paid amount', () => {

@@ -85,6 +85,14 @@ export default function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/invite" element={<AcceptInvitePage />} />
             <Route
+              path="/i/:token"
+              element={
+                <Suspense fallback={<Spinner />}>
+                  <Pages.PublicInvoicePage />
+                </Suspense>
+              }
+            />
+            <Route
               path="/"
               element={
                 <RequireAuth>
@@ -137,6 +145,7 @@ export default function App() {
             <Route path="/overview" element={biz(<Pages.OverviewPage />)} />
             <Route path="/pos" element={biz(<Pages.PosPage />)} />
             <Route path="/pos/drawer" element={biz(<Pages.CashDrawerPage />)} />
+            <Route path="/invoice/new" element={biz(<Pages.SalesInvoicePage />)} />
             <Route path="/sales" element={biz(<Pages.SalesPage />)} />
             <Route path="/sales/:id" element={biz(<Pages.SaleDetailPage />)} />
             <Route path="/proformas" element={biz(<Pages.ProformasPage />)} />

@@ -98,7 +98,7 @@ export function useBusinessLogo(businessId: string) {
     enabled: Boolean(path),
     staleTime: Infinity,
   })
-  return path ? (logo.data ?? null) : null
+  return { logo: path ? (logo.data ?? null) : null, loading: Boolean(path) && logo.isPending }
 }
 
 /**

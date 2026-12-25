@@ -99,6 +99,8 @@ export interface SaleResult {
 }
 
 export interface SaleHeader {
+  /** Unguessable token for the public QR view (absent on proformas). */
+  public_token?: string | null
   id: string
   business_id: string
   branch_id: string
@@ -216,6 +218,8 @@ export interface BusinessSettings {
   invoice_accent?: string
   invoice_terms_en?: string
   invoice_terms_ar?: string
+  /** Print a QR code that opens a public copy of the invoice (default on). */
+  invoice_qr?: boolean
   [key: string]: unknown
 }
 
@@ -346,7 +350,7 @@ const sessionMoney = ['opening_float', 'counted_cash', 'expected_cash', 'varianc
 
 const customerCols = 'id, business_id, name, mobile, email, vat_number, notes, is_active'
 const saleCols =
-  'id, business_id, branch_id, cashier_id, doc_type, invoice_number, original_sale_id, proforma_id, customer_id, customer_snapshot, status, invoice_discount, subtotal, discount_total, taxable_total, vat_total, rounding_adjustment, grand_total, amount_paid, balance_due, payment_status, notes, business_date, void_reason, voided_at, created_at'
+  'id, business_id, branch_id, cashier_id, doc_type, invoice_number, original_sale_id, proforma_id, customer_id, customer_snapshot, status, invoice_discount, subtotal, discount_total, taxable_total, vat_total, rounding_adjustment, grand_total, amount_paid, balance_due, payment_status, notes, business_date, void_reason, voided_at, created_at, public_token'
 const itemCols =
   'id, line_no, product_id, variant_id, sku, name_en, name_ar, quantity, unit_price, catalog_price, price_includes_vat, line_discount, invoice_discount, tax_code, tax_rate, line_gross, line_net, line_vat, line_total'
 const paymentCols = 'id, method, amount, tendered, change_given, reference, received_at'

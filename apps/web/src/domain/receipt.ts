@@ -62,6 +62,11 @@ export interface ReceiptModel {
   accent: string
   terms_en: string
   terms_ar: string
+  /** Public QR token of the sale (null for proformas). */
+  publicToken: string | null
+  showQr: boolean
+  /** QR image as a data URL; filled in by the print view. */
+  qr: string | null
 }
 
 export const DEFAULT_ACCENT = '#0f766e'
@@ -160,6 +165,9 @@ export function buildReceipt(detail: SaleDetail, business: BusinessProfile, bran
     accent: safeAccent(settings.invoice_accent),
     terms_en: String(settings.invoice_terms_en ?? ''),
     terms_ar: String(settings.invoice_terms_ar ?? ''),
+    publicToken: h.public_token ?? null,
+    showQr: settings.invoice_qr !== false,
+    qr: null,
   }
 }
 
@@ -204,6 +212,7 @@ export function buildProformaReceipt(
     balanceDue: '0.000',
     paid: '0.000',
     paper: 'a4',
+    publicToken: null,
   }
 }
 

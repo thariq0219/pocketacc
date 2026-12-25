@@ -1,0 +1,167 @@
+-- Phase 4d: invoice QR codes. Each sale gets an unguessable token; scanning the QR opens a
+-- public, read-only copy of that one document. Only safe fields are returned (no costs, no
+-- staff, no payment references; the customer's mobile is masked, email omitted).
+
+alter table public.sales add column public_token text not null default replace(gen_random_uuid()::text, '-', '');
+create unique index sales_public_token_idx on public.sales (public_token);
+
+create function public.public_document(p_token text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_s   public.sales%rowtype;
+  v_b   public.businesses%rowtype;
+  v_c   jsonb;
+  v_mob text;
+begin
+  if p_token is null or p_token !~ '^[0-9a-f]{32}$' then
+    return null;
+  end if;
+  select * into v_s from public.sales where public_token = p_token;
+  if not found then
+    return null;
+  end if;
+  select * into v_b from public.businesses where id = v_s.business_id;
+  if coalesce((v_b.settings ->> 'invoice_qr')::boolean, true) = false then
+    return null;   -- the business has switched invoice QR codes off
+  end if;
+
+  if v_s.customer_snapshot is not null then
+    v_mob := v_s.customer_snapshot ->> 'mobile';
+    v_c := jsonb_build_object(
+      'name', v_s.customer_snapshot ->> 'name',
+      'vat_number', v_s.customer_snapshot ->> 'vat_number',
+      'mobile', case when v_mob is null then null
+                     else repeat('•', greatest(length(v_mob) - 3, 0)) || right(v_mob, 3) end);
+  end if;
+
+  return jsonb_build_object(
+    'business', jsonb_build_object(
+      'id', v_b.id, 'name_en', v_b.name_en, 'name_ar', v_b.name_ar, 'legal_name', v_b.legal_name,
+      'cr_number', v_b.cr_number, 'vat_registered', v_b.vat_registered,
+      'vat_number', case when v_b.vat_registered then v_b.vat_number end,
+      'mobile', v_b.mobile, 'email', '', 'address', v_b.address, 'timezone', v_b.timezone, 'currency', v_b.currency,
+      'settings', jsonb_strip_nulls(jsonb_build_object(
+        'receipt_footer_en', v_b.settings -> 'receipt_footer_en', 'receipt_footer_ar', v_b.settings -> 'receipt_footer_ar',
+        'invoice_template', v_b.settings -> 'invoice_template', 'invoice_accent', v_b.settings -> 'invoice_accent',
+        'invoice_terms_en', v_b.settings -> 'invoice_terms_en', 'invoice_terms_ar', v_b.settings -> 'invoice_terms_ar',
+        'logo_path', v_b.settings -> 'logo_path'))),
+    'branch', (select jsonb_build_object('name_en', br.name_en, 'name_ar', br.name_ar)
+                 from public.branches br where br.id = v_s.branch_id),
+    'header', jsonb_build_object(
+      'doc_type', v_s.doc_type, 'invoice_number', v_s.invoice_number, 'status', v_s.status,
+      'customer_snapshot', v_c, 'subtotal', app.money_text(v_s.subtotal),
+      'discount_total', app.money_text(v_s.discount_total), 'taxable_total', app.money_text(v_s.taxable_total),
+      'vat_total', app.money_text(v_s.vat_total), 'rounding_adjustment', app.money_text(v_s.rounding_adjustment),
+      'grand_total', app.money_text(v_s.grand_total), 'amount_paid', app.money_text(v_s.amount_paid),
+      'balance_due', app.money_text(v_s.balance_due), 'payment_status', v_s.payment_status,
+      'business_date', v_s.business_date, 'created_at', v_s.created_at),
+    'items', coalesce((select jsonb_agg(jsonb_build_object(
+        'line_no', si.line_no, 'sku', si.sku, 'name_en', si.name_en, 'name_ar', si.name_ar,
+        'quantity', app.money_text(si.quantity), 'unit_price', app.money_text(si.unit_price),
+        'line_discount', app.money_text(si.line_discount), 'invoice_discount', app.money_text(si.invoice_discount),
+        'tax_rate', app.money_text(si.tax_rate), 'line_net', app.money_text(si.line_net),
+        'line_vat', app.money_text(si.line_vat), 'line_total', app.money_text(si.line_total)) order by si.line_no)
+      from public.sale_items si where si.sale_id = v_s.id), '[]'::jsonb),
+    'payments', coalesce((select jsonb_agg(jsonb_build_object(
+        'method', sp.method, 'amount', app.money_text(sp.amount), 'tendered', app.money_text(sp.tendered),
+        'change_given', app.money_text(sp.change_given)) order by sp.received_at)
+      from public.sale_payments sp where sp.sale_id = v_s.id), '[]'::jsonb),
+    'original', (select jsonb_build_object('invoice_number', o.invoice_number)
+                   from public.sales o where o.id = v_s.original_sale_id),
+    'credit_note', (select jsonb_build_object('invoice_number', cn.invoice_number)
+                      from public.sales cn where cn.original_sale_id = v_s.id and cn.doc_type = 'credit_note'));
+end
+$$;
+
+revoke all on function public.public_document(text) from public;
+grant execute on function public.public_document(text) to anon, authenticated;
+
+-- Settings: invoice_qr (default on) switches the QR and the public view on or off.
+create or replace function public.update_business_settings(p_business uuid, p_settings jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_key   text;
+  v_val   jsonb;
+  v_clean jsonb := '{}'::jsonb;
+  v_out   jsonb;
+begin
+  if jsonb_typeof(p_settings) is distinct from 'object' then
+    perform app.raise_app_error('invalid_setting');
+  end if;
+  for v_key, v_val in select * from jsonb_each(p_settings) loop
+    if v_key in ('receipt_paper', 'receipt_footer_en', 'receipt_footer_ar', 'receipt_show_sku') then
+      if not (app.can_write(p_business, 'settings.print') or app.can_write(p_business, 'business.settings')) then
+        perform app.raise_app_error('forbidden');
+      end if;
+    elsif v_key in ('invoice_template', 'invoice_accent', 'invoice_terms_en', 'invoice_terms_ar', 'receipt_show_logo',
+                   'invoice_qr') then
+      if not (app.can_write(p_business, 'settings.print') or app.can_write(p_business, 'business.settings')) then
+        perform app.raise_app_error('forbidden');
+      end if;
+    elsif v_key in ('require_cash_session', 'logo_path') then
+      if not app.can_write(p_business, 'business.settings') then
+        perform app.raise_app_error('forbidden');
+      end if;
+    else
+      perform app.raise_app_error('invalid_setting', v_key);
+    end if;
+
+    if v_key = 'receipt_paper' and (jsonb_typeof(v_val) <> 'string' or v_val #>> '{}' not in ('80mm', '58mm', 'a4')) then
+      perform app.raise_app_error('invalid_setting', v_key);
+    end if;
+    if v_key in ('receipt_footer_en', 'receipt_footer_ar')
+       and (jsonb_typeof(v_val) <> 'string' or length(v_val #>> '{}') > 300) then
+      perform app.raise_app_error('invalid_setting', v_key);
+    end if;
+    if v_key in ('receipt_show_sku', 'require_cash_session') and jsonb_typeof(v_val) <> 'boolean' then
+      perform app.raise_app_error('invalid_setting', v_key);
+    end if;
+    if v_key = 'invoice_template' and (jsonb_typeof(v_val) <> 'string' or v_val #>> '{}' not in ('classic', 'modern', 'minimal')) then
+      perform app.raise_app_error('invalid_setting', v_key);
+    end if;
+    if v_key = 'invoice_accent' and (jsonb_typeof(v_val) <> 'string' or v_val #>> '{}' !~ '^#[0-9a-fA-F]{6}$') then
+      perform app.raise_app_error('invalid_setting', v_key);
+    end if;
+    if v_key in ('invoice_terms_en', 'invoice_terms_ar') and (jsonb_typeof(v_val) <> 'string' or length(v_val #>> '{}') > 600) then
+      perform app.raise_app_error('invalid_setting', v_key);
+    end if;
+    if v_key in ('receipt_show_logo', 'invoice_qr') and jsonb_typeof(v_val) <> 'boolean' then
+      perform app.raise_app_error('invalid_setting', v_key);
+    end if;
+    -- The logo must live in this business's branding folder (or be cleared with null).
+    if v_key = 'logo_path' and jsonb_typeof(v_val) <> 'null' and (jsonb_typeof(v_val) <> 'string'
+         or v_val #>> '{}' !~ ('^' || p_business::text || '/branding/[A-Za-z0-9._-]{1,80}$')) then
+      perform app.raise_app_error('invalid_setting', v_key);
+    end if;
+    v_clean := v_clean || jsonb_build_object(v_key, v_val);
+  end loop;
+
+  update public.businesses set settings = settings || v_clean where id = p_business
+  returning settings into v_out;
+  perform app.audit(p_business, 'business.settings', 'business', p_business::text, v_clean);
+  return v_out;
+end
+$$;
+
+-- Logos are public-facing; let the public invoice page load them (branding folder only).
+do $$
+begin
+  if not exists (select 1 from pg_namespace where nspname = 'storage') then
+    raise notice 'storage schema not present; skipping policy';
+    return;
+  end if;
+  execute $p$
+    create policy business_assets_public_branding on storage.objects for select to anon, authenticated
+      using (bucket_id = 'business-assets' and (storage.foldername(name))[2] = 'branding')
+  $p$;
+end
+$$;

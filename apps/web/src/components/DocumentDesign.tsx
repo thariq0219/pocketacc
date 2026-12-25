@@ -1,9 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBusiness, useBusinessLogo } from '../app/business'
 import { salesService, type BusinessProfile, type InvoiceTemplate } from '../data/api/sales'
 import { DEFAULT_ACCENT, safeAccent, safeTemplate, type ReceiptModel } from '../domain/receipt'
+import { qrDataUrl } from '../lib/pdf'
 import { useErrorText } from './hooks'
 import { A4Invoice } from './Receipt'
 import { Alert, Button, Card, Checkbox, TextArea } from './ui'
@@ -14,7 +15,7 @@ const TEMPLATES: InvoiceTemplate[] = ['classic', 'modern', 'minimal']
 /** Sample document for the live preview, built from the business's own details. */
 function sampleModel(
   p: BusinessProfile,
-  d: Pick<ReceiptModel, 'logo' | 'template' | 'accent' | 'terms_en' | 'terms_ar'>,
+  d: Pick<ReceiptModel, 'logo' | 'template' | 'accent' | 'terms_en' | 'terms_ar' | 'qr'>,
 ): ReceiptModel {
   return {
     kind: p.vat_registered ? 'tax_invoice' : 'invoice',
@@ -74,6 +75,8 @@ function sampleModel(
     showSku: false,
     paper: 'a4',
     showLogoOnReceipt: true,
+    publicToken: null,
+    showQr: true,
     ...d,
   }
 }
@@ -85,13 +88,19 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
   const { businessId, canWrite } = useBusiness()
   const canPrint = canWrite('settings.print') || canWrite('business.settings')
   const canGeneral = canWrite('business.settings')
-  const logo = useBusinessLogo(businessId)
+  const { logo } = useBusinessLogo(businessId)
   const s = profile.settings ?? {}
   const [template, setTemplate] = useState<InvoiceTemplate>(safeTemplate(s.invoice_template))
   const [accent, setAccent] = useState(safeAccent(s.invoice_accent))
   const [termsEn, setTermsEn] = useState(String(s.invoice_terms_en ?? ''))
   const [termsAr, setTermsAr] = useState(String(s.invoice_terms_ar ?? ''))
   const [showLogo, setShowLogo] = useState(s.receipt_show_logo !== false)
+  const [showQr, setShowQr] = useState(s.invoice_qr !== false)
+  const sampleQr = useQuery({
+    queryKey: ['qr', 'sample'],
+    queryFn: () => qrDataUrl('https://pocketacc.app/i/sample'),
+    staleTime: Infinity,
+  })
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['business-profile', businessId] })
@@ -122,12 +131,20 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
         invoice_terms_en: termsEn.trim(),
         invoice_terms_ar: termsAr.trim(),
         receipt_show_logo: showLogo,
+        invoice_qr: showQr,
       }),
     onSuccess: done,
     onError: fail,
   })
 
-  const preview = sampleModel(profile, { logo, template, accent, terms_en: termsEn.trim(), terms_ar: termsAr.trim() })
+  const preview = sampleModel(profile, {
+    logo,
+    template,
+    accent,
+    terms_en: termsEn.trim(),
+    terms_ar: termsAr.trim(),
+    qr: showQr ? (sampleQr.data ?? null) : null,
+  })
 
   return (
     <Card>
@@ -182,6 +199,8 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
               checked={showLogo}
               onChange={(e) => setShowLogo(e.target.checked)}
             />
+            <Checkbox label={t('settings.invoiceQr')} checked={showQr} onChange={(e) => setShowQr(e.target.checked)} />
+            <p className="-mt-3 text-xs text-slate-500">{t('settings.invoiceQrHelp')}</p>
 
             {/* Template */}
             <section className="space-y-2">

@@ -39,6 +39,13 @@
   - Open-price items ("Enter the price at each sale") for services, repairs and recharge cards: the POS and proforma editor ask for the amount when the item is added; a cashier may enter it without discount rights; the server requires a price above zero.
   - POS: explicit "Sell on credit (pay later)" button and a "Choose customer" link in the payment dialog; the customer can now be chosen or changed when converting a proforma (previously credit was impossible for a proforma without a customer).
   - Tests: 8 new database tests (121 total), 7 new web tests (104 total).
+
+- Invoice QR, PDF sharing, sales invoice window:
+  - Every sale has an unguessable QR token. The QR on receipts and A4 documents opens a public, read-only copy (`/i/<token>`) with a validity badge (voided documents show their credit note). No costs, staff, payment references or customer email are exposed, and the customer mobile is masked. Businesses can switch it off, which also stops old links.
+  - "Share PDF (A4)" on every printed document (sales, credit notes, proformas, public copy): share sheet on phones (WhatsApp, email), download elsewhere.
+  - POS: the "Sale completed" window closes when printing finishes and the next sale starts; optional "Print automatically after each sale" per device.
+  - New sales invoice window (`/invoice/new`) for office and warehouse staff: customer, lines, payment terms (credit / cash / card / bank transfer, part payment), notes; opens the saved invoice for printing or sharing.
+  - Tests: 6 new database tests (127 total), 4 new web tests (108 total).
 ### Fixed
 - Stock quantities now refresh on every screen (products list, product page, movements, valuation, overview, POS search) right after a sale, void, purchase, purchase return or stock adjustment. Before, some screens showed the old quantity until the page was reloaded; the stock itself was always recorded correctly.
 ### Changed
