@@ -32,5 +32,12 @@
   - Database: `owner_dashboard` RPC (members with `report.sales` or `sale.view_all`; respects branch access; never returns costs): the day's net sales, invoices, average sale, VAT, discounts, comparison with the day before, payment methods, last 7 days, open and closed cash drawers with expected cash and differences, low stock (if the member may see products), customer credit with top debtors, and voided sales.
   - Web: `/overview` page, mobile-first, refreshes every minute, previous/next day, branch filter, 7-day bar chart (tap a bar to open that day). Prominent link on the dashboard, nav entry and an "Overview" app shortcut for the installed app. English and Arabic.
   - Tests: 6 new database tests (113 total), 6 new web tests (97 total).
+
+- Branding, A4 designs and open-price items:
+  - Business logo (Settings → Logo and document design) printed on A4 documents and, optionally, on 80/58 mm receipts. The only PocketAcc mark left on printed documents is a small "Powered by PocketAcc" line at the end.
+  - Three A4 designs (Classic, Modern, Minimal) with a brand colour and English/Arabic terms, applied to invoices, credit notes and proformas, with a live preview. Branding uploads need `business.settings`.
+  - Open-price items ("Enter the price at each sale") for services, repairs and recharge cards: the POS and proforma editor ask for the amount when the item is added; a cashier may enter it without discount rights; the server requires a price above zero.
+  - POS: explicit "Sell on credit (pay later)" button and a "Choose customer" link in the payment dialog; the customer can now be chosen or changed when converting a proforma (previously credit was impossible for a proforma without a customer).
+  - Tests: 8 new database tests (121 total), 7 new web tests (104 total).
 ### Changed
 - Phase 1 approved (2026-12-25). Supabase Free for launch, per-business configurable invoice numbering with device number blocks, country-aware tax defaults (VAT 5% as a setting), Arabic-Indic digits in the Arabic UI.

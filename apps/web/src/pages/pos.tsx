@@ -8,6 +8,7 @@ import { AppLayout } from '../app/layouts'
 import { CartLines } from '../components/CartLines'
 import { CustomerPicker } from '../components/CustomerPicker'
 import { useErrorText } from '../components/hooks'
+import { OpenPriceModal } from '../components/OpenPriceModal'
 import { ProductPicker } from '../components/ProductPicker'
 import { SalesNav } from '../components/SalesNav'
 import { SalePrint } from '../components/SalePrint'
@@ -38,6 +39,7 @@ import {
   toCartItem,
   toSaleLines,
   type Cart,
+  type CartItemSource,
   type CartCustomer,
   type TenderLine,
 } from '../domain/cart'
@@ -166,9 +168,12 @@ function PosScreen({
   const canSell = canWrite('sale.create')
   const finished = proformaStatus === 'converted' || proformaStatus === 'cancelled'
 
+  const [pricing, setPricing] = useState<CartItemSource | null>(null)
   const onPick = (p: Parameters<Parameters<typeof ProductPicker>[0]['onPick']>[0]) => {
     const allows = units.data?.find((u) => u.id === p.unit_id)?.allows_decimal ?? false
-    setCart((c) => addItem(c, toCartItem(p, allows)))
+    const item = toCartItem(p, allows)
+    if (item.open_price) setPricing(item)
+    else setCart((c) => addItem(c, item))
   }
 
   const newSale = () => {
@@ -237,6 +242,16 @@ function PosScreen({
           {!proformaNumber && (
             <Card>
               <ProductPicker businessId={businessId} onPick={onPick} autoFocus />
+              {pricing && (
+                <OpenPriceModal
+                  label={pricing.label}
+                  onClose={() => setPricing(null)}
+                  onConfirm={(price) => {
+                    setCart((c) => addItem(c, pricing, '1', price))
+                    setPricing(null)
+                  }}
+                />
+              )}
               <p className="mt-2 text-xs text-slate-500">{t('pos.scanHint')}</p>
             </Card>
           )}
@@ -251,12 +266,12 @@ function PosScreen({
                 <div className="truncate font-medium">{cart.customer?.name ?? t('pos.walkIn')}</div>
               </div>
               <div className="flex gap-1">
-                {cart.customer && !proformaNumber && (
+                {cart.customer && (
                   <Button variant="ghost" onClick={() => setCart({ ...cart, customer: null })}>
                     {t('common.remove')}
                   </Button>
                 )}
-                {!proformaNumber && (
+                {!finished && (
                   <Button variant="secondary" onClick={() => setPicking(true)}>
                     {cart.customer ? t('pos.changeCustomer') : t('common.select')}
                   </Button>
@@ -337,6 +352,10 @@ function PosScreen({
           requireSession={requireSession}
           onOpenDrawer={() => setOpening(true)}
           onClose={() => setPaying(false)}
+          onChooseCustomer={() => {
+            setPaying(false)
+            setPicking(true)
+          }}
           onDone={(r) => {
             setPaying(false)
             setDone(r)
@@ -405,6 +424,7 @@ function PaymentModal({
   drawerOpen,
   requireSession,
   onOpenDrawer,
+  onChooseCustomer,
   onClose,
   onDone,
 }: {
@@ -414,6 +434,7 @@ function PaymentModal({
   drawerOpen: boolean
   requireSession: boolean
   onOpenDrawer: () => void
+  onChooseCustomer: () => void
   onClose: () => void
   onDone: (r: SaleResult) => void
 }) {
@@ -550,6 +571,11 @@ function PaymentModal({
             + {t('pos.addPayment')}
           </Button>
         )}
+        {!onCredit && (
+          <Button type="button" variant="ghost" onClick={() => setTenders([{ method: 'cash', amount: '' }])}>
+            {t('pos.sellOnCredit')}
+          </Button>
+        )}
 
         <dl className="space-y-1 text-sm">
           <TotalRow label={t('pos.paid')} value={plan.paid} />
@@ -569,7 +595,12 @@ function PaymentModal({
           (cart.customer ? (
             <Alert tone="info">{t('pos.creditBalance', { amount: plan.remaining })}</Alert>
           ) : (
-            <Alert tone="warning">{t('pos.creditNeedsCustomer')}</Alert>
+            <Alert tone="warning">
+              {t('pos.creditNeedsCustomer')}{' '}
+              <button type="button" className="font-semibold underline" onClick={onChooseCustomer}>
+                {t('pos.chooseCustomer')}
+              </button>
+            </Alert>
           ))}
         {needsDrawer && (
           <Alert tone="warning">

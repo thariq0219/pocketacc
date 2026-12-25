@@ -346,6 +346,7 @@ interface ProductForm {
   warranty_notes: string
   image_path: string | null
   track_stock: boolean
+  open_price: boolean
   is_active: boolean
   has_variants: boolean
   barcodes: string[]
@@ -370,6 +371,7 @@ const emptyForm = (unitId: string, taxCode: string): ProductForm => ({
   warranty_notes: '',
   image_path: null,
   track_stock: true,
+  open_price: false,
   is_active: true,
   has_variants: false,
   barcodes: [],
@@ -394,6 +396,7 @@ const fromDetail = (d: ProductDetail): ProductForm => ({
   warranty_notes: d.warranty_notes ?? '',
   image_path: d.image_path ?? null,
   track_stock: d.track_stock,
+  open_price: d.open_price ?? false,
   is_active: d.is_active,
   has_variants: d.has_variants,
   barcodes: d.barcodes,
@@ -461,6 +464,7 @@ function toInput(businessId: string, f: ProductForm, id?: string, version?: numb
     image_path: f.image_path,
     has_variants: f.has_variants,
     track_stock: f.track_stock,
+    open_price: f.open_price,
     is_active: f.is_active,
     barcodes: f.has_variants ? [] : f.barcodes,
     variants: f.has_variants
@@ -716,6 +720,12 @@ function ProductEditor({ detail, initial }: { detail: ProductDetail | null; init
               checked={f.price_includes_vat}
               onChange={(e) => set('price_includes_vat', e.target.checked)}
             />
+            <Checkbox
+              label={t('products.openPrice')}
+              checked={f.open_price}
+              onChange={(e) => set('open_price', e.target.checked)}
+            />
+            <p className="-mt-2 text-xs text-slate-500">{t('products.openPriceHelp')}</p>
           </Card>
 
           <Card className="space-y-4">

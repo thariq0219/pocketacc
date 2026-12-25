@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import { unwrap } from './services'
+import { ASSETS_BUCKET } from './storage'
 
 /**
  * Catalog, inventory and purchasing gateways (Phase 3). All money values cross the wire
@@ -58,6 +59,8 @@ export interface ProductListItem {
   min_stock: string
   has_variants: boolean
   track_stock: boolean
+  /** Price is entered at the sale (services, recharge cards). */
+  open_price?: boolean
   is_active: boolean
   image_path: string | null
   version: number
@@ -100,6 +103,8 @@ export interface ProductInput {
   image_path?: string | null
   has_variants: boolean
   track_stock: boolean
+  /** Price is entered at the sale (services, recharge cards). */
+  open_price?: boolean
   is_active: boolean
   barcodes: string[]
   variants: VariantInput[]
@@ -179,7 +184,7 @@ export interface ImportResult {
   errors: { row: number; sku: string | null; error: string; detail: string }[]
 }
 
-export const ASSETS_BUCKET = 'business-assets'
+export { ASSETS_BUCKET }
 
 export const catalogService = {
   async units(businessId: string): Promise<Unit[]> {

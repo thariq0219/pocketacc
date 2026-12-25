@@ -87,3 +87,16 @@ export const useBusinessProfile = (businessId: string) =>
     queryFn: () => salesService.business(businessId),
     staleTime: masterStale,
   })
+
+/** The business logo as a data URL (null when none is set). Cached for the session. */
+export function useBusinessLogo(businessId: string) {
+  const profile = useBusinessProfile(businessId)
+  const path = (profile.data?.settings?.logo_path as string | null | undefined) ?? null
+  const logo = useQuery({
+    queryKey: ['business-logo', path],
+    queryFn: () => salesService.logoDataUrl(path!),
+    enabled: Boolean(path),
+    staleTime: Infinity,
+  })
+  return path ? (logo.data ?? null) : null
+}

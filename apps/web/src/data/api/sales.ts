@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import { unwrap } from './services'
+import { ASSETS_BUCKET } from './storage'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -208,8 +209,17 @@ export interface BusinessSettings {
   receipt_footer_ar?: string
   receipt_show_sku?: boolean
   require_cash_session?: boolean
+  /** "<business>/branding/<file>" in the private assets bucket. */
+  logo_path?: string | null
+  receipt_show_logo?: boolean
+  invoice_template?: InvoiceTemplate
+  invoice_accent?: string
+  invoice_terms_en?: string
+  invoice_terms_ar?: string
   [key: string]: unknown
 }
+
+export type InvoiceTemplate = 'classic' | 'modern' | 'minimal'
 
 export interface BusinessProfile {
   id: string
@@ -532,6 +542,26 @@ export const salesService = {
     >,
   ) {
     await unwrap(supabase.from('businesses').update(fields).eq('id', businessId))
+  },
+
+  /** Uploads a logo to "<business_id>/branding/logo-<id>.<ext>"; returns the object path. */
+  async uploadLogo(businessId: string, file: File): Promise<string> {
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+    const path = `${businessId}/branding/logo-${crypto.randomUUID().slice(0, 8)}.${ext}`
+    await unwrap(supabase.storage.from(ASSETS_BUCKET).upload(path, file, { contentType: file.type, upsert: false }))
+    return path
+  },
+
+  /** The logo as a data URL, so printing never waits for a network image. */
+  async logoDataUrl(path: string): Promise<string | null> {
+    const { data, error } = await supabase.storage.from(ASSETS_BUCKET).download(path)
+    if (error || !data) return null
+    return new Promise((resolve) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null)
+      reader.onerror = () => resolve(null)
+      reader.readAsDataURL(data)
+    })
   },
 
   async updateSettings(businessId: string, settings: BusinessSettings): Promise<BusinessSettings> {

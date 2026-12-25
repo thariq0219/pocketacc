@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReceiptPaper } from '../data/api/sales'
 import type { ReceiptModel } from '../domain/receipt'
@@ -76,6 +76,9 @@ export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | 
   const width = paper === '58mm' ? 'w-[48mm] text-[10px]' : 'w-[72mm] text-[11px]'
   return (
     <div dir="ltr" className={`receipt mx-auto bg-white p-[2mm] leading-snug text-black ${width}`}>
+      {r.showLogoOnReceipt && r.logo && (
+        <img src={r.logo} alt="" className="mx-auto mb-1 max-h-[18mm] max-w-[60%] object-contain grayscale" />
+      )}
       <SellerBlock r={r} center />
       <hr className="my-1.5 border-dashed border-black" />
       <div className="text-center text-[1.15em] font-bold">
@@ -150,6 +153,7 @@ export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | 
           )}
         </>
       )}
+      <PoweredBy className="mt-2" />
     </div>
   )
 }
@@ -165,129 +169,158 @@ function HeadLabel({ k }: { k: Key }) {
   )
 }
 
-/** A4 invoice / credit note / proforma. */
-export function A4Invoice({ r }: { r: ReceiptModel }) {
-  const th = 'border-b border-black px-1.5 py-1 text-start align-bottom font-semibold'
-  const thEnd = `${th} text-end`
-  const td = 'border-b border-slate-300 px-1.5 py-1 align-top'
-  const tdEnd = `${td} text-end tabular-nums`
+/** The only PocketAcc mark on a printed document: one small line at the very end. */
+function PoweredBy({ className = '' }: { className?: string }) {
+  return <div className={`text-center text-[0.8em] text-slate-500 ${className}`}>{en.receipt.poweredBy}</div>
+}
+
+function Logo({ r, className }: { r: ReceiptModel; className: string }) {
+  if (!r.logo) return null
+  return <img src={r.logo} alt="" className={`object-contain ${className}`} />
+}
+
+function DocTitle({ r, color, center }: { r: ReceiptModel; color?: string; center?: boolean }) {
   return (
-    <div dir="ltr" className="receipt mx-auto w-[186mm] bg-white text-[11px] leading-snug text-black">
-      <div className="flex items-start justify-between gap-6">
-        <SellerBlock r={r} />
-        <div className="text-end">
-          <div className="text-[22px] font-bold">{en.receipt[r.kind]}</div>
-          <div className="text-[20px] font-bold" dir="rtl" lang="ar">
-            {ar.receipt[r.kind]}
-          </div>
-          {r.voided && (
-            <div className="mt-1 text-[14px] font-bold">
-              {en.receipt.voided} · {ar.receipt.voided}
-            </div>
-          )}
-          <div className="mt-2 space-y-0.5">
-            <Row label={<Bi k="number" />} value={r.number} />
-            <Row label={<Bi k="date" />} value={receiptDate(r.issuedAt)} />
-            {r.validUntil && <Row label={<Bi k="validUntil" />} value={r.validUntil} />}
-            {r.originalNumber && <Row label={<Bi k="original" />} value={r.originalNumber} />}
-            <Row label={<Bi k="branch" />} value={r.seller.branch} />
-          </div>
+    <div className={center ? 'text-center' : 'text-end'} style={color ? { color } : undefined}>
+      <div className="text-[22px] font-bold">{en.receipt[r.kind]}</div>
+      <div className="text-[20px] font-bold" dir="rtl" lang="ar">
+        {ar.receipt[r.kind]}
+      </div>
+      {r.voided && (
+        <div className="mt-1 text-[14px] font-bold">
+          {en.receipt.voided} · {ar.receipt.voided}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DocMeta({ r }: { r: ReceiptModel }) {
+  return (
+    <div className="space-y-0.5">
+      <Row label={<Bi k="number" />} value={r.number} />
+      <Row label={<Bi k="date" />} value={receiptDate(r.issuedAt)} />
+      {r.validUntil && <Row label={<Bi k="validUntil" />} value={r.validUntil} />}
+      {r.originalNumber && <Row label={<Bi k="original" />} value={r.originalNumber} />}
+      <Row label={<Bi k="branch" />} value={r.seller.branch} />
+    </div>
+  )
+}
+
+function Buyer({ r, className, style }: { r: ReceiptModel; className: string; style?: CSSProperties }) {
+  if (!r.customer) return null
+  return (
+    <div className={className} style={style}>
+      <div className="font-semibold">
+        <Bi k="buyer" />
+      </div>
+      <div>{r.customer.name}</div>
+      {r.customer.mobile && <div dir="ltr">{r.customer.mobile}</div>}
+      {r.customer.vat_number && (
+        <div>
+          <Bi k="vatNo" />: <span dir="ltr">{r.customer.vat_number}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+type TableStyle = { head: string; headStyle?: CSSProperties; cell: string }
+
+function Lines({ r, s }: { r: ReceiptModel; s: TableStyle }) {
+  const th = `px-1.5 py-1 text-start align-bottom font-semibold ${s.head}`
+  const thEnd = `${th} text-end`
+  const td = `px-1.5 py-1 align-top ${s.cell}`
+  const tdEnd = `${td} text-end tabular-nums`
+  const cols: Key[] = ['qty', 'unitPrice', 'discount', 'net', 'vat', 'total']
+  return (
+    <table className="mt-4 w-full border-collapse">
+      <thead>
+        <tr style={s.headStyle}>
+          <th className={th}>#</th>
+          <th className={th}>
+            <HeadLabel k="description" />
+          </th>
+          {cols.map((k) => (
+            <th key={k} className={thEnd}>
+              <HeadLabel k={k} />
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {r.lines.map((l) => (
+          <tr key={l.no} className="break-inside-avoid">
+            <td className={td}>{l.no}</td>
+            <td className={td}>
+              <div>{l.name_en}</div>
+              {l.name_ar && (
+                <div dir="rtl" lang="ar" className="text-start">
+                  {l.name_ar}
+                </div>
+              )}
+              {r.showSku && <div className="font-mono text-[10px]">{l.sku}</div>}
+            </td>
+            <td className={tdEnd}>{l.qty}</td>
+            <td className={tdEnd}>{l.unit_price}</td>
+            <td className={tdEnd}>{nonZero(l.discount) ? l.discount : ''}</td>
+            <td className={tdEnd}>{l.net}</td>
+            <td className={tdEnd}>
+              {l.vat}
+              <div className="text-[9px]">{l.rate}%</div>
+            </td>
+            <td className={tdEnd}>{l.total}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function Totals({ r, totalClass, totalStyle }: { r: ReceiptModel; totalClass: string; totalStyle?: CSSProperties }) {
+  return (
+    <div className="mt-3 flex justify-end">
+      <div className="w-[85mm] space-y-0.5">
+        <Row label={<Bi k="subtotal" />} value={r.totals.subtotal} />
+        {nonZero(r.totals.discount) && <Row label={<Bi k="discount" />} value={`-${r.totals.discount}`} />}
+        <Row label={<Bi k="taxable" />} value={r.totals.taxable} />
+        {r.vatBreakdown.map((v) => (
+          <Row key={v.rate} label={<Bi k="vatAt" vars={{ rate: v.rate }} />} value={v.vat} />
+        ))}
+        {nonZero(r.totals.rounding) && <Row label={<Bi k="rounding" />} value={r.totals.rounding} />}
+        <div className={totalClass} style={totalStyle}>
+          <Row strong label={<Bi k="grandTotal" />} value={`OMR ${r.totals.total}`} />
+        </div>
+        {r.payments.map((p, i) => (
+          <Row key={i} label={<BiMethod m={p.method} />} value={p.amount} />
+        ))}
+        {nonZero(r.balanceDue) && <Row strong label={<Bi k="balanceDue" />} value={r.balanceDue} />}
+        <div className="pt-1 text-[10px]">
+          <Bi k="amountsIn" vars={{ currency: 'OMR' }} />
         </div>
       </div>
+    </div>
+  )
+}
 
-      {r.customer && (
-        <div className="mt-4 rounded border border-black p-2">
+function Closing({ r, rule }: { r: ReceiptModel; rule: string }) {
+  return (
+    <>
+      {(r.terms_en || r.terms_ar) && (
+        <div className={`mt-6 pt-2 ${rule}`}>
           <div className="font-semibold">
-            <Bi k="buyer" />
+            <Bi k="terms" />
           </div>
-          <div>{r.customer.name}</div>
-          {r.customer.mobile && <div dir="ltr">{r.customer.mobile}</div>}
-          {r.customer.vat_number && (
-            <div>
-              <Bi k="vatNo" />: <span dir="ltr">{r.customer.vat_number}</span>
+          {r.terms_en && <div className="whitespace-pre-line">{r.terms_en}</div>}
+          {r.terms_ar && (
+            <div className="whitespace-pre-line" dir="rtl" lang="ar">
+              {r.terms_ar}
             </div>
           )}
         </div>
       )}
-
-      <table className="mt-4 w-full border-collapse">
-        <thead>
-          <tr>
-            <th className={th}>#</th>
-            <th className={th}>
-              <HeadLabel k="description" />
-            </th>
-            <th className={thEnd}>
-              <HeadLabel k="qty" />
-            </th>
-            <th className={thEnd}>
-              <HeadLabel k="unitPrice" />
-            </th>
-            <th className={thEnd}>
-              <HeadLabel k="discount" />
-            </th>
-            <th className={thEnd}>
-              <HeadLabel k="net" />
-            </th>
-            <th className={thEnd}>
-              <HeadLabel k="vat" />
-            </th>
-            <th className={thEnd}>
-              <HeadLabel k="total" />
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {r.lines.map((l) => (
-            <tr key={l.no} className="break-inside-avoid">
-              <td className={td}>{l.no}</td>
-              <td className={td}>
-                <div>{l.name_en}</div>
-                {l.name_ar && (
-                  <div dir="rtl" lang="ar" className="text-start">
-                    {l.name_ar}
-                  </div>
-                )}
-                {r.showSku && <div className="font-mono text-[10px]">{l.sku}</div>}
-              </td>
-              <td className={tdEnd}>{l.qty}</td>
-              <td className={tdEnd}>{l.unit_price}</td>
-              <td className={tdEnd}>{nonZero(l.discount) ? l.discount : ''}</td>
-              <td className={tdEnd}>{l.net}</td>
-              <td className={tdEnd}>
-                {l.vat}
-                <div className="text-[9px]">{l.rate}%</div>
-              </td>
-              <td className={tdEnd}>{l.total}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="mt-3 flex justify-end">
-        <div className="w-[85mm] space-y-0.5">
-          <Row label={<Bi k="subtotal" />} value={r.totals.subtotal} />
-          {nonZero(r.totals.discount) && <Row label={<Bi k="discount" />} value={`-${r.totals.discount}`} />}
-          <Row label={<Bi k="taxable" />} value={r.totals.taxable} />
-          {r.vatBreakdown.map((v) => (
-            <Row key={v.rate} label={<Bi k="vatAt" vars={{ rate: v.rate }} />} value={v.vat} />
-          ))}
-          {nonZero(r.totals.rounding) && <Row label={<Bi k="rounding" />} value={r.totals.rounding} />}
-          <div className="border-t border-black pt-1">
-            <Row strong label={<Bi k="grandTotal" />} value={`OMR ${r.totals.total}`} />
-          </div>
-          {r.payments.map((p, i) => (
-            <Row key={i} label={<BiMethod m={p.method} />} value={p.amount} />
-          ))}
-          {nonZero(r.balanceDue) && <Row strong label={<Bi k="balanceDue" />} value={r.balanceDue} />}
-          <div className="pt-1 text-[10px]">
-            <Bi k="amountsIn" vars={{ currency: 'OMR' }} />
-          </div>
-        </div>
-      </div>
-
       {(r.footer_en || r.footer_ar) && (
-        <div className="mt-6 border-t border-slate-300 pt-2 text-center">
+        <div className={`mt-6 pt-2 text-center ${rule}`}>
           {r.footer_en && <div className="whitespace-pre-line">{r.footer_en}</div>}
           {r.footer_ar && (
             <div className="whitespace-pre-line" dir="rtl" lang="ar">
@@ -296,6 +329,88 @@ export function A4Invoice({ r }: { r: ReceiptModel }) {
           )}
         </div>
       )}
+      <PoweredBy className="mt-6" />
+    </>
+  )
+}
+
+const exact: CSSProperties = { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }
+const tint = (hex: string, alpha: string) => `${hex}${alpha}`
+
+/** A4 invoice / credit note / proforma in the business's chosen design. */
+export function A4Invoice({ r }: { r: ReceiptModel }) {
+  const root = 'receipt mx-auto w-[186mm] bg-white text-[11px] leading-snug text-black'
+
+  if (r.template === 'modern') {
+    return (
+      <div dir="ltr" className={root} style={exact}>
+        <div className="h-[3mm] rounded-sm" style={{ backgroundColor: r.accent }} />
+        <div className="mt-4 flex items-start justify-between gap-6">
+          <div className="flex items-start gap-3">
+            <Logo r={r} className="max-h-[24mm] max-w-[45mm]" />
+            <SellerBlock r={r} />
+          </div>
+          <div>
+            <DocTitle r={r} color={r.accent} />
+            <div className="mt-2">
+              <DocMeta r={r} />
+            </div>
+          </div>
+        </div>
+        <Buyer
+          r={r}
+          className="mt-4 rounded-md p-2"
+          style={{ backgroundColor: tint(r.accent, '14'), borderInlineStart: `3px solid ${r.accent}` }}
+        />
+        <Lines r={r} s={{ head: 'text-white', headStyle: { backgroundColor: r.accent }, cell: 'border-b border-slate-200' }} />
+        <Totals r={r} totalClass="rounded px-1 py-1 text-white" totalStyle={{ backgroundColor: r.accent }} />
+        <Closing r={r} rule="border-t border-slate-200" />
+      </div>
+    )
+  }
+
+  if (r.template === 'minimal') {
+    return (
+      <div dir="ltr" className={root} style={exact}>
+        <div className="flex flex-col items-center gap-1 text-center">
+          <Logo r={r} className="max-h-[20mm] max-w-[50mm]" />
+          <SellerBlock r={r} center />
+        </div>
+        <div className="mt-5 border-y border-slate-300 py-2">
+          <DocTitle r={r} center />
+        </div>
+        <div className="mt-3 flex items-start justify-between gap-6">
+          <Buyer r={r} className="min-w-0" />
+          <div className="ms-auto w-[80mm]">
+            <DocMeta r={r} />
+          </div>
+        </div>
+        <Lines r={r} s={{ head: 'border-b border-slate-400 text-slate-700', cell: 'border-b border-slate-100' }} />
+        <Totals r={r} totalClass="border-t border-slate-400 pt-1" />
+        <Closing r={r} rule="border-t border-slate-200" />
+      </div>
+    )
+  }
+
+  // classic
+  return (
+    <div dir="ltr" className={root}>
+      <div className="flex items-start justify-between gap-6">
+        <div className="flex items-start gap-3">
+          <Logo r={r} className="max-h-[22mm] max-w-[40mm]" />
+          <SellerBlock r={r} />
+        </div>
+        <div>
+          <DocTitle r={r} />
+          <div className="mt-2">
+            <DocMeta r={r} />
+          </div>
+        </div>
+      </div>
+      <Buyer r={r} className="mt-4 rounded border border-black p-2" />
+      <Lines r={r} s={{ head: 'border-b border-black', cell: 'border-b border-slate-300' }} />
+      <Totals r={r} totalClass="border-t border-black pt-1" />
+      <Closing r={r} rule="border-t border-slate-300" />
     </div>
   )
 }

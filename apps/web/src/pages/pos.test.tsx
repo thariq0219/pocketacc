@@ -65,8 +65,16 @@ vi.mock('../data/api/catalog', () => ({
     branches: async () => [{ id: 'br1', code: 'B01', name_en: 'Main', name_ar: 'الرئيسي', is_active: true }],
     taxes: async () => [{ code: 'STD', kind: 'standard', name_en: 'Standard', name_ar: null, rate: '5', is_default: true }],
     search: async () => ({ total: 0, items: [] }),
-    lookup: async (_b: string, code: string) => (code === '6291041500213' ? { product_id: 'p1', variant_id: null } : null),
-    get: async () => detail,
+    lookup: async (_b: string, code: string) =>
+      code === '6291041500213'
+        ? { product_id: 'p1', variant_id: null }
+        : code === 'RCH'
+          ? { product_id: 'p2', variant_id: null }
+          : null,
+    get: async (id: string) =>
+      id === 'p2'
+        ? { ...detail, id: 'p2', sku: 'RCH', name_en: 'Recharge card', name_ar: null, selling_price: '0.000', open_price: true }
+        : detail,
   },
 }))
 vi.mock('../data/api/purchasing', () => ({ purchasingService: { suppliers: async () => [] } }))
@@ -254,6 +262,39 @@ describe('POS', () => {
     expect(within(dialog).getByText('Choose a customer to leave a balance on credit.')).toBeInTheDocument()
     expect(complete).toBeDisabled()
     expect(api.createSale).not.toHaveBeenCalled()
+  })
+
+  it('asks for the price of an open-price item; a cashier may set it', async () => {
+    api.openSession.mockResolvedValue(session)
+    const user = userEvent.setup()
+    renderPos()
+    const box = await screen.findByRole('combobox')
+    await user.type(box, 'RCH{Enter}')
+    const ask = await screen.findByRole('dialog', { name: 'Enter the price' })
+    await user.click(within(ask).getByRole('button', { name: 'Add' }))
+    expect(within(ask).getByText('Enter an amount above zero (up to 3 decimals).')).toBeInTheDocument()
+    await user.type(within(ask).getByLabelText('Price'), '5')
+    await user.click(within(ask).getByRole('button', { name: 'Add' }))
+    await screen.findByText('Recharge card')
+    expect(screen.getByLabelText('Price')).toHaveValue('5.000')
+    const charge = screen.getByRole('button', { name: /^Charge/ })
+    await waitFor(() => expect(charge).toHaveTextContent('5.000'))
+  })
+
+  it('offers an explicit credit sale and a way to choose the customer', async () => {
+    api.openSession.mockResolvedValue(session)
+    const user = userEvent.setup()
+    renderPos()
+    await scanCharger(user)
+    const charge = screen.getByRole('button', { name: /^Charge/ })
+    await waitFor(() => expect(charge).toBeEnabled())
+    await user.click(charge)
+    const dialog = await screen.findByRole('dialog', { name: 'Payment' })
+    await user.click(within(dialog).getByRole('button', { name: 'Sell on credit (pay later)' }))
+    expect(within(dialog).getByText(/Choose a customer to leave a balance on credit/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Complete sale' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Choose customer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Payment' })).not.toBeInTheDocument())
   })
 
   it('cashiers cannot edit prices', async () => {

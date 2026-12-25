@@ -18,6 +18,7 @@ Multi-tenant, offline-first POS and inventory SaaS for small and medium business
 | Products, variants, barcodes, import, labels, stock ledger, adjustments, suppliers, purchase orders, purchases, returns, stock reports | ✅ Phase 3 done | 24 Phase 3 DB tests (ledger, average cost, idempotency, partial receiving, returns, cost hiding, tenant isolation); CI green on the real Supabase stack |
 | POS (scan, cart, discounts, cash/card/bank/split/credit payments), cash drawer sessions, receipts 80/58 mm + A4 invoice, voids by credit note, sales history, proformas, customers, settings | 🟨 Phase 4 built | 34 Phase 4 DB tests (server re-pricing, idempotency, permissions, RLS, voids, drawer variance, proforma conversion) + POS flow test; TS and SQL tax engines run the same fixtures |
 | Owner overview for phones: today's sales vs. yesterday, 7-day chart, cash drawers, low stock, customer credit, voids; auto-refresh | 🟨 Built | 6 DB tests (permissions, tenant isolation, figures) + 3 page tests |
+| Business logo and A4 designs (Classic / Modern / Minimal, colour, terms) on invoices, credit notes and proformas; open-price items (services, recharge cards); explicit credit sale | 🟨 Built | 8 DB tests (open price, settings validation, branding upload rights) + POS tests |
 | Offline selling | ⬜ Phase 5 | |
 
 ## Quick start

@@ -149,3 +149,48 @@ describe('cart input handling', () => {
     expect(toSaleLines(c)[0].quantity).toBe('2')
   })
 })
+
+describe('open-price items', () => {
+  const recharge: CartItemSource = { ...phone, product_id: 'p9', sku: 'RCH', selling_price: '0.000', open_price: true }
+
+  it('carries the open_price flag from the picked product', () => {
+    const item = toCartItem(
+      {
+        product_id: 'p9',
+        variant_id: null,
+        sku: 'RCH',
+        label: 'Recharge',
+        selling_price: '0',
+        price_includes_vat: true,
+        tax_code: 'ZERO',
+        open_price: true,
+      },
+      false,
+    )
+    expect(item.open_price).toBe(true)
+    expect(toCartItem({ ...item, open_price: false }, false).open_price).toBeUndefined()
+  })
+
+  it('adds one line per entered price and sends the price', () => {
+    let c = addItem(emptyCart(), recharge, '1', '5')
+    c = addItem(c, recharge, '1', '5')
+    c = addItem(c, recharge, '1', '2.5')
+    expect(c.lines.map((l) => [l.price, l.quantity])).toEqual([
+      ['5.000', '2'],
+      ['2.500', '1'],
+    ])
+    expect(toSaleLines(c)[0]).toEqual({ product_id: 'p9', variant_id: null, quantity: '2', unit_price: '5.000' })
+  })
+
+  it('needs no discount permission for the entered price, but does for a discount', () => {
+    const c = addItem(emptyCart(), recharge, '1', '5')
+    expect(needsDiscountPermission(c)).toBe(false)
+    expect(needsDiscountPermission(setDiscount(c, c.lines[0].key, '0.500'))).toBe(true)
+  })
+
+  it('rejects a zero price', () => {
+    const c = addItem(emptyCart(), recharge)
+    expect(invalidLines(c)).toEqual([c.lines[0].key])
+    expect(invalidLines(setPrice(c, c.lines[0].key, '1.000'))).toEqual([])
+  })
+})

@@ -1,5 +1,13 @@
 import { Money } from './money'
-import type { BusinessProfile, PaymentMethod, ProformaHeader, ProformaItem, ReceiptPaper, SaleDetail } from '../data/api/sales'
+import type {
+  BusinessProfile,
+  InvoiceTemplate,
+  PaymentMethod,
+  ProformaHeader,
+  ProformaItem,
+  ReceiptPaper,
+  SaleDetail,
+} from '../data/api/sales'
 
 /**
  * Print model for receipts (80 / 58 mm) and A4 invoices. Receipts are bilingual whatever the
@@ -47,7 +55,21 @@ export interface ReceiptModel {
   footer_ar: string
   showSku: boolean
   paper: ReceiptPaper
+  /** Business logo as a data URL; filled in by the print view. */
+  logo: string | null
+  showLogoOnReceipt: boolean
+  template: InvoiceTemplate
+  accent: string
+  terms_en: string
+  terms_ar: string
 }
+
+export const DEFAULT_ACCENT = '#0f766e'
+const TEMPLATES: InvoiceTemplate[] = ['classic', 'modern', 'minimal']
+/** Only a 6-digit hex colour reaches inline styles. */
+export const safeAccent = (v: unknown) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : DEFAULT_ACCENT)
+export const safeTemplate = (v: unknown): InvoiceTemplate =>
+  TEMPLATES.includes(v as InvoiceTemplate) ? (v as InvoiceTemplate) : 'classic'
 
 const abs = (v: string) => (v.startsWith('-') ? v.slice(1) : v)
 /** Quantities print without trailing zeros: "2.000" → "2", "0.750" → "0.75". */
@@ -132,6 +154,12 @@ export function buildReceipt(detail: SaleDetail, business: BusinessProfile, bran
     footer_ar: String(settings.receipt_footer_ar ?? ''),
     showSku: settings.receipt_show_sku === true,
     paper: (settings.receipt_paper as ReceiptPaper | undefined) ?? '80mm',
+    logo: null,
+    showLogoOnReceipt: settings.receipt_show_logo !== false,
+    template: safeTemplate(settings.invoice_template),
+    accent: safeAccent(settings.invoice_accent),
+    terms_en: String(settings.invoice_terms_en ?? ''),
+    terms_ar: String(settings.invoice_terms_ar ?? ''),
   }
 }
 

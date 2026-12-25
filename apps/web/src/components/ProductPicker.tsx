@@ -17,6 +17,7 @@ export interface PickedItem {
   selling_price: string
   price_includes_vat: boolean
   unit_id: string
+  open_price: boolean
 }
 
 /**
@@ -75,6 +76,7 @@ export function ProductPicker({
       selling_price: p.selling_price,
       price_includes_vat: p.price_includes_vat,
       unit_id: p.unit_id,
+      open_price: p.open_price ?? false,
     })
     reset()
   }
@@ -90,6 +92,7 @@ export function ProductPicker({
       selling_price: v.selling_price ?? d.selling_price,
       price_includes_vat: d.price_includes_vat,
       unit_id: d.unit_id,
+      open_price: d.open_price ?? false,
     })
     reset()
   }
@@ -117,6 +120,7 @@ export function ProductPicker({
           selling_price: d.selling_price,
           price_includes_vat: d.price_includes_vat,
           unit_id: d.unit_id,
+          open_price: d.open_price ?? false,
         })
         return reset()
       }

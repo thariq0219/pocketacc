@@ -14,6 +14,8 @@ export interface CartItemSource {
   price_includes_vat: boolean
   tax_code: string
   allows_decimal: boolean
+  /** The price is entered at the sale (services, recharge cards); no discount permission needed. */
+  open_price?: boolean
 }
 
 export interface CartLine extends CartItemSource {
@@ -50,6 +52,7 @@ export function toCartItem(
     selling_price: string
     price_includes_vat: boolean
     tax_code: string
+    open_price?: boolean
   },
   allowsDecimal: boolean,
 ): CartItemSource {
@@ -62,6 +65,7 @@ export function toCartItem(
     price_includes_vat: picked.price_includes_vat,
     tax_code: picked.tax_code,
     allows_decimal: allowsDecimal,
+    ...(picked.open_price ? { open_price: true } : {}),
   }
 }
 
@@ -78,8 +82,10 @@ const isQty = (q: string, allowDecimal: boolean) => {
 const isAmount = (v: string) => /^\d+(\.\d{1,3})?$/.test(amountValue(v))
 const safeMoney = (v: string) => (isAmount(v) ? Money.of(amountValue(v)) : Money.zero())
 
-export function addItem(cart: Cart, item: CartItemSource, quantity = '1'): Cart {
-  const key = lineKey(item.product_id, item.variant_id)
+/** Add an item; an open-price item carries the price entered for it (one line per price). */
+export function addItem(cart: Cart, item: CartItemSource, quantity = '1', price?: string): Cart {
+  const unit = item.open_price && price !== undefined ? Money.of(price).toString() : item.selling_price
+  const key = item.open_price ? `${lineKey(item.product_id, item.variant_id)}:${unit}` : lineKey(item.product_id, item.variant_id)
   const existing = cart.lines.find((l) => l.key === key)
   if (existing) {
     return setQuantity(
@@ -93,7 +99,7 @@ export function addItem(cart: Cart, item: CartItemSource, quantity = '1'): Cart 
   }
   return {
     ...cart,
-    lines: [...cart.lines, { ...item, key, quantity, price: item.selling_price, discount: '' }],
+    lines: [...cart.lines, { ...item, key, quantity, price: unit, discount: '' }],
   }
 }
 
@@ -116,7 +122,13 @@ export function removeLine(cart: Cart, key: string): Cart {
 /** Lines whose quantity cannot be sold (bad format, zero, or a fraction of a piece). */
 export function invalidLines(cart: Cart): string[] {
   return cart.lines
-    .filter((l) => !isQty(l.quantity, l.allows_decimal) || !isAmount(l.price) || !isAmount(l.discount))
+    .filter(
+      (l) =>
+        !isQty(l.quantity, l.allows_decimal) ||
+        !isAmount(l.price) ||
+        !isAmount(l.discount) ||
+        (l.open_price === true && safeMoney(l.price).isZero()),
+    )
     .map((l) => l.key)
 }
 
@@ -124,7 +136,11 @@ export function invalidLines(cart: Cart): string[] {
 export function needsDiscountPermission(cart: Cart): boolean {
   return (
     !safeMoney(cart.invoice_discount).isZero() ||
-    cart.lines.some((l) => !l.fixed_price && (!safeMoney(l.price).equals(l.selling_price) || !safeMoney(l.discount).isZero()))
+    cart.lines.some(
+      (l) =>
+        (!safeMoney(l.discount).isZero() && !l.fixed_price) ||
+        (!l.fixed_price && !l.open_price && !safeMoney(l.price).equals(l.selling_price)),
+    )
   )
 }
 
@@ -167,7 +183,7 @@ export function cartTotals(cart: Cart, rates: Record<string, string>, vatRegiste
 /** Wire format for create_sale / save_proforma: catalog prices are not sent unless fixed. */
 export function toSaleLines(cart: Cart) {
   return cart.lines.map((l) => {
-    const overridden = l.fixed_price || !safeMoney(l.price).equals(l.selling_price)
+    const overridden = l.fixed_price || l.open_price || !safeMoney(l.price).equals(l.selling_price)
     const discounted = !safeMoney(l.discount).isZero()
     return {
       product_id: l.product_id,

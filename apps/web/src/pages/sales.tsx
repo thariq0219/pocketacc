@@ -7,6 +7,7 @@ import { AppLayout } from '../app/layouts'
 import { CartLines } from '../components/CartLines'
 import { CustomerPicker } from '../components/CustomerPicker'
 import { useDebounced, useErrorText } from '../components/hooks'
+import { OpenPriceModal } from '../components/OpenPriceModal'
 import { ProductPicker } from '../components/ProductPicker'
 import { DocumentPrint, SalePrint } from '../components/SalePrint'
 import { SalesNav } from '../components/SalesNav'
@@ -48,6 +49,7 @@ import {
   toCartItem,
   toSaleLines,
   type Cart,
+  type CartItemSource,
 } from '../domain/cart'
 import { Money, normalizeDigits } from '../domain/money'
 import { branchLabel, buildProformaReceipt, receiptDate } from '../domain/receipt'
@@ -584,9 +586,12 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
     onError: (e) => setError(errorText(e)),
   })
 
+  const [pricing, setPricing] = useState<CartItemSource | null>(null)
   const onPick = (p: Parameters<Parameters<typeof ProductPicker>[0]['onPick']>[0]) => {
     const allows = units.data?.find((u) => u.id === p.unit_id)?.allows_decimal ?? false
-    setCart((c) => addItem(c, toCartItem(p, allows)))
+    const item = toCartItem(p, allows)
+    if (item.open_price) setPricing(item)
+    else setCart((c) => addItem(c, item))
   }
 
   const branchObj = branches.data?.find((b) => b.id === branch)
@@ -642,6 +647,16 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
           {editable && writable && (
             <Card>
               <ProductPicker businessId={businessId} onPick={onPick} />
+              {pricing && (
+                <OpenPriceModal
+                  label={pricing.label}
+                  onClose={() => setPricing(null)}
+                  onConfirm={(price) => {
+                    setCart((c) => addItem(c, pricing, '1', price))
+                    setPricing(null)
+                  }}
+                />
+              )}
             </Card>
           )}
           <CartLines

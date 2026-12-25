@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useBranches, useBusinessProfile } from '../app/business'
+import { useBranches, useBusiness, useBusinessLogo, useBusinessProfile } from '../app/business'
 import { salesService, type ReceiptPaper } from '../data/api/sales'
 import { branchLabel, buildReceipt, type ReceiptModel } from '../domain/receipt'
 import { PrintDocument, PrintPortal } from './Receipt'
@@ -9,9 +9,12 @@ import { Alert, Button, Spinner } from './ui'
 import { useErrorText } from './hooks'
 
 /** Preview + print for any document model; the paper defaults to the business setting. */
-export function DocumentPrint({ model, compact }: { model: ReceiptModel; compact?: boolean }) {
+export function DocumentPrint({ model: base, compact }: { model: ReceiptModel; compact?: boolean }) {
   const { t } = useTranslation()
-  const [paper, setPaper] = useState<ReceiptPaper>(model.paper)
+  const { businessId } = useBusiness()
+  const logo = useBusinessLogo(businessId)
+  const model = logo ? { ...base, logo } : base
+  const [paper, setPaper] = useState<ReceiptPaper>(base.paper)
   const options: ReceiptPaper[] = model.kind === 'proforma' ? ['a4'] : ['80mm', '58mm', 'a4']
   return (
     <div className="space-y-3">

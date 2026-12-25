@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BusinessProfile, SaleDetail } from '../data/api/sales'
-import { branchLabel, buildProformaReceipt, buildReceipt, qtyText, receiptDate } from './receipt'
+import { branchLabel, buildProformaReceipt, buildReceipt, qtyText, receiptDate, safeAccent, safeTemplate } from './receipt'
 
 const business: BusinessProfile = {
   id: 'b',
@@ -172,6 +172,27 @@ describe('receipt edge cases', () => {
     expect(branchLabel({ name_en: 'Main', name_ar: 'الرئيسي' })).toBe('Main · الرئيسي')
     expect(branchLabel({ name_en: 'Main', name_ar: null })).toBe('Main')
     expect(branchLabel({ name_en: 'Main', name_ar: 'Main' })).toBe('Main')
+  })
+
+  it('reads the document design and falls back to safe defaults', () => {
+    const r = buildReceipt(detail(), business, 'Main')
+    expect(r).toMatchObject({ template: 'classic', accent: '#0f766e', logo: null, showLogoOnReceipt: true, terms_en: '' })
+    const styled = buildReceipt(
+      detail(),
+      {
+        ...business,
+        settings: {
+          invoice_template: 'modern',
+          invoice_accent: '#1D4ED8',
+          invoice_terms_ar: 'شروط',
+          receipt_show_logo: false,
+        },
+      },
+      'Main',
+    )
+    expect(styled).toMatchObject({ template: 'modern', accent: '#1D4ED8', terms_ar: 'شروط', showLogoOnReceipt: false })
+    expect(safeAccent('red; background: url(x)')).toBe('#0f766e')
+    expect(safeTemplate('fancy')).toBe('classic')
   })
 
   it('cash without a recorded tendered amount uses the paid amount', () => {

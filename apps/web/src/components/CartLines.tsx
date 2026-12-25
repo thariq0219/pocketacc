@@ -72,7 +72,7 @@ export function CartLines({
                 +
               </button>
             </div>
-            {canDiscount ? (
+            {canDiscount || l.open_price ? (
               <>
                 <label className="w-28 text-xs text-slate-600">
                   {t('pos.price')}
@@ -83,16 +83,18 @@ export function CartLines({
                     onChange={(e) => onChange(setPrice(cart, l.key, clean(e.target.value)))}
                   />
                 </label>
-                <label className="w-24 text-xs text-slate-600">
-                  {t('pos.discount')}
-                  <input
-                    className={inputCls}
-                    inputMode="decimal"
-                    value={l.discount}
-                    placeholder="0"
-                    onChange={(e) => onChange(setDiscount(cart, l.key, clean(e.target.value)))}
-                  />
-                </label>
+                {canDiscount && (
+                  <label className="w-24 text-xs text-slate-600">
+                    {t('pos.discount')}
+                    <input
+                      className={inputCls}
+                      inputMode="decimal"
+                      value={l.discount}
+                      placeholder="0"
+                      onChange={(e) => onChange(setDiscount(cart, l.key, clean(e.target.value)))}
+                    />
+                  </label>
+                )}
               </>
             ) : (
               <span className="pb-3 text-sm text-slate-600">

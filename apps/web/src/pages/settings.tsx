@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBranches, useBusiness, useBusinessProfile } from '../app/business'
 import { AppLayout } from '../app/layouts'
+import { DocumentDesignCard } from '../components/DocumentDesign'
 import { useErrorText } from '../components/hooks'
 import { Alert, Button, Card, Checkbox, PageHeader, SelectField, Spinner, TextArea, TextField } from '../components/ui'
 import { AppError } from '../data/api/errors'
@@ -25,6 +26,9 @@ export function SettingsPage() {
         <div className="grid gap-4 lg:grid-cols-2">
           <ProfileCard key={`p-${profile.dataUpdatedAt}`} profile={profile.data} />
           <ReceiptCard key={`r-${profile.dataUpdatedAt}`} profile={profile.data} />
+          <div className="lg:col-span-2">
+            <DocumentDesignCard key={`d-${profile.dataUpdatedAt}`} profile={profile.data} />
+          </div>
           <div className="lg:col-span-2">
             <NumberingCard timeZone={profile.data.timezone} />
           </div>
