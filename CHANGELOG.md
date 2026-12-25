@@ -27,5 +27,10 @@
   - Permissions: price changes and discounts need `sale.discount` (a cashier may convert a proforma at its approved prices); voids need `sale.void` and are allowed on the day of sale only; cashiers see only their own sales.
   - Web: POS screen (scan or search, quantities, discounts, customer quick-add, payment dialog with quick cash amounts, change and credit warnings), cash drawer page and history, sales history with daily summary, sale detail with reprint and void, proformas list/editor with print and "convert at POS", customers with balances, settings (business profile, receipts, document numbering with live preview). Bilingual receipts (80 mm / 58 mm) and A4 invoices; A4 can be saved as PDF from the print dialog.
   - Tests: 34 new database tests (107 total), 43 new web tests (91 total), POS flow test with mocked services, domain coverage gate (≥ 95% statements) in CI.
+
+- Owner overview (lite dashboard for phones):
+  - Database: `owner_dashboard` RPC (members with `report.sales` or `sale.view_all`; respects branch access; never returns costs): the day's net sales, invoices, average sale, VAT, discounts, comparison with the day before, payment methods, last 7 days, open and closed cash drawers with expected cash and differences, low stock (if the member may see products), customer credit with top debtors, and voided sales.
+  - Web: `/overview` page, mobile-first, refreshes every minute, previous/next day, branch filter, 7-day bar chart (tap a bar to open that day). Prominent link on the dashboard, nav entry and an "Overview" app shortcut for the installed app. English and Arabic.
+  - Tests: 6 new database tests (113 total), 6 new web tests (97 total).
 ### Changed
 - Phase 1 approved (2026-12-25). Supabase Free for launch, per-business configurable invoice numbering with device number blocks, country-aware tax defaults (VAT 5% as a setting), Arabic-Indic digits in the Arabic UI.

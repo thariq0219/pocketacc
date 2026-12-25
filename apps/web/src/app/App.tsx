@@ -134,6 +134,7 @@ export default function App() {
             <Route path="/purchases/orders/new" element={biz(<Pages.PurchaseOrderEditorPage />)} />
             <Route path="/purchases/orders/:id" element={biz(<Pages.PurchaseOrderEditorPage />)} />
             <Route path="/purchases/:id" element={biz(<Pages.PurchaseEditorPage />)} />
+            <Route path="/overview" element={biz(<Pages.OverviewPage />)} />
             <Route path="/pos" element={biz(<Pages.PosPage />)} />
             <Route path="/pos/drawer" element={biz(<Pages.CashDrawerPage />)} />
             <Route path="/sales" element={biz(<Pages.SalesPage />)} />

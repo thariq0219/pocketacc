@@ -249,6 +249,56 @@ export interface SalesSummary {
   days: { date: string; invoices: number; total: string }[]
 }
 
+/** Owner "lite" dashboard (owner_dashboard RPC). Money stays decimal strings; costs are never returned. */
+export interface OwnerDashboard {
+  date: string
+  today: {
+    invoices: number
+    credit_notes: number
+    net_sales: string
+    vat_total: string
+    discount_total: string
+    on_credit: string
+    average_sale: string
+  }
+  previous: { invoices: number; net_sales: string }
+  payments: Partial<Record<PaymentMethod, string>>
+  week: { date: string; invoices: number; total: string }[]
+  drawers: {
+    id: string
+    branch_id: string
+    opened_by_name: string | null
+    opened_at: string
+    closed_at: string | null
+    expected_cash: string
+    counted_cash: string | null
+    variance: string | null
+  }[]
+  low_stock: {
+    count: number
+    out_of_stock: number
+    items: {
+      product_id: string
+      variant_id: string | null
+      name_en: string
+      name_ar: string | null
+      variant_name_en: string | null
+      variant_name_ar: string | null
+      on_hand: string
+      min_stock: string
+    }[]
+  } | null
+  credit: { outstanding: string; top: { customer_id: string; name: string; balance: string }[] }
+  voids: {
+    id: string
+    invoice_number: string
+    original_sale_id: string | null
+    amount: string
+    reason: string | null
+    cashier_name: string | null
+  }[]
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -424,6 +474,10 @@ export const salesService = {
 
   async summary(businessId: string, from: string, to: string, branchId?: string): Promise<SalesSummary> {
     return unwrap(supabase.rpc('sales_summary', { p_business: businessId, p_from: from, p_to: to, p_branch: branchId ?? null }))
+  },
+
+  async ownerDashboard(businessId: string, date?: string, branchId?: string): Promise<OwnerDashboard> {
+    return unwrap(supabase.rpc('owner_dashboard', { p_business: businessId, p_date: date ?? null, p_branch: branchId ?? null }))
   },
 
   // Proformas ----------------------------------------------------------------

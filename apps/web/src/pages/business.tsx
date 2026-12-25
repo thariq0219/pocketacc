@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AuthProvider'
+import { usePermissions } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { statusTone } from '../components/status'
 import { Alert, Badge, Button, Card, Checkbox, SelectField, Spinner, TextField } from '../components/ui'
@@ -258,6 +259,8 @@ export function DashboardPage({ membership }: { membership: Membership }) {
   const { t, i18n } = useTranslation()
   const { profile } = useAuth()
   const [sub, setSub] = useState<Subscription | null>(null)
+  const perms = usePermissions(membership.access === 'none' ? undefined : membership.business_id)
+  const canOverview = (perms.data ?? []).some((p) => p === 'report.sales' || p === 'sale.view_all')
 
   useEffect(() => {
     void businessService
@@ -277,6 +280,17 @@ export function DashboardPage({ membership }: { membership: Membership }) {
           <Badge tone={statusTone(membership.business_status)}>{t(`business.statuses.${membership.business_status}`)}</Badge>
           <Badge>{t(`business.roles.${membership.role_code}`, { defaultValue: membership.role_code })}</Badge>
         </div>
+        {canOverview && (
+          <Link
+            to="/overview"
+            className="flex min-h-14 items-center justify-between rounded-xl bg-brand-700 px-4 font-semibold text-on-brand hover:bg-brand-800"
+          >
+            <span>{t('dashboard.openOverview')}</span>
+            <span aria-hidden className="inline-block rtl:rotate-180">
+              ›
+            </span>
+          </Link>
+        )}
         {sub && (
           <p className="text-sm text-slate-600">
             {t(sub.status === 'trial' ? 'dashboard.trialEnds' : 'dashboard.subscriptionEnds', {

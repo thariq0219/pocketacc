@@ -18,6 +18,7 @@ export const PurchaseOrderEditorPage = lazy(() =>
 )
 export const PosPage = lazy(() => import('../pages/pos').then((m) => ({ default: m.PosPage })))
 export const CashDrawerPage = lazy(() => import('../pages/pos').then((m) => ({ default: m.CashDrawerPage })))
+export const OverviewPage = lazy(() => import('../pages/overview').then((m) => ({ default: m.OverviewPage })))
 export const SalesPage = lazy(() => import('../pages/sales').then((m) => ({ default: m.SalesPage })))
 export const SaleDetailPage = lazy(() => import('../pages/sales').then((m) => ({ default: m.SaleDetailPage })))
 export const ProformasPage = lazy(() => import('../pages/sales').then((m) => ({ default: m.ProformasPage })))

@@ -133,6 +133,7 @@ function BusinessNav() {
   const has = (...p: string[]) => p.some((x) => granted.includes(x))
   const items = [
     { to: '/', label: t('nav.dashboard'), show: true, end: true },
+    { to: '/overview', label: t('nav.overview'), show: has('report.sales', 'sale.view_all'), end: false },
     { to: '/pos', label: t('nav.pos'), show: has('sale.create'), end: false },
     { to: '/sales', label: t('nav.sales'), show: has('sale.view_all', 'sale.view_own'), end: false },
     { to: '/products', label: t('nav.products'), show: has('product.read'), end: false },

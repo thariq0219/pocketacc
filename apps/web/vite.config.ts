@@ -27,6 +27,10 @@ export default defineConfig(({ mode }) => {
           display: 'standalone',
           background_color: '#ffffff',
           theme_color: '#0f766e',
+          shortcuts: [
+            { name: 'Overview', short_name: 'Overview', url: `${base}overview`, icons: [{ src: 'favicon.svg', sizes: 'any' }] },
+            { name: 'POS', short_name: 'POS', url: `${base}pos`, icons: [{ src: 'favicon.svg', sizes: 'any' }] },
+          ],
           icons: [
             { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
             { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
