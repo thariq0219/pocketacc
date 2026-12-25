@@ -9,6 +9,7 @@ import { CheckEmailPage, ForgotPasswordPage, LoginPage, ResetPasswordPage, SignU
 import { AcceptInvitePage, DashboardPage, OnboardingPage, PendingView, SelectBusinessPage } from '../pages/business'
 import { AuthProvider, useAuth } from './AuthProvider'
 import * as Pages from './lazyPages'
+import { ScreenLockGate } from '../components/ScreenLock'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
@@ -152,9 +153,11 @@ export default function App() {
             <Route path="/proformas/new" element={biz(<Pages.ProformaEditorPage />)} />
             <Route path="/proformas/:id" element={biz(<Pages.ProformaEditorPage />)} />
             <Route path="/customers" element={biz(<Pages.CustomersPage />)} />
+            <Route path="/team" element={biz(<Pages.TeamPage />)} />
             <Route path="/settings" element={biz(<Pages.SettingsPage />)} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <ScreenLockGate />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

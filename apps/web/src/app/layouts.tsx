@@ -7,6 +7,7 @@ import { Modal } from '../components/ui'
 import { ACCENTS, setAppearance, storedAccent, storedMode, type Accent, type Mode } from './theme'
 import { useAuth } from './AuthProvider'
 import { usePermissions } from './business'
+import { ScreenLockButton } from '../components/ScreenLock'
 
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
@@ -141,6 +142,7 @@ function BusinessNav() {
     { to: '/purchases', label: t('nav.purchases'), show: has('purchase.receive', 'purchase.write'), end: false },
     { to: '/suppliers', label: t('nav.suppliers'), show: has('supplier.write', 'purchase.write'), end: false },
     { to: '/customers', label: t('nav.customers'), show: has('customer.write'), end: false },
+    { to: '/team', label: t('nav.team'), show: has('user.manage'), end: false },
     {
       to: '/settings',
       label: t('nav.settings'),
@@ -202,6 +204,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 {t('business.switch')}
               </Link>
             )}
+            <ScreenLockButton />
             <AppearanceButton />
             <LanguageToggle />
             <button

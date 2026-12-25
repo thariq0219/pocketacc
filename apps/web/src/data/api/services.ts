@@ -167,6 +167,18 @@ export const adminService = {
     return ((await unwrap(q)) ?? []) as AdminBusinessRow[]
   },
 
+  async userLimits(): Promise<{ business_id: string; max_users: number | null; used: number }[]> {
+    return ((await unwrap(supabase.rpc('admin_user_limits'))) ?? []) as {
+      business_id: string
+      max_users: number | null
+      used: number
+    }[]
+  },
+
+  async setUserLimit(businessId: string, maxUsers: number) {
+    await unwrap(supabase.rpc('admin_set_user_limit', { p_business: businessId, p_max_users: maxUsers }))
+  },
+
   async setStatus(businessId: string, status: BusinessStatus, reason?: string) {
     await unwrap(
       supabase.rpc('admin_set_business_status', { p_business: businessId, p_status: status, p_reason: reason ?? null }),

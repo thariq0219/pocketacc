@@ -46,6 +46,12 @@
   - POS: the "Sale completed" window closes when printing finishes and the next sale starts; optional "Print automatically after each sale" per device.
   - New sales invoice window (`/invoice/new`) for office and warehouse staff: customer, lines, payment terms (credit / cash / card / bank transfer, part payment), notes; opens the saved invoice for printing or sharing.
   - Tests: 6 new database tests (127 total), 4 new web tests (108 total).
+
+- Staff management and screen lock:
+  - Staff page (`/team`, needs `user.manage`): invite by email with a role and branch access (link to copy or send by WhatsApp), change role and branches, suspend / re-activate, cancel open invitations. Roles above your own are never offered.
+  - Every business now has 5 users (active staff + open invitations); re-activating a member also needs a free place. The Super Admin can change the limit per business from the admin page.
+  - Screen lock per user and device: 4–6 digit passcode (salted PBKDF2 hash, kept on the device), lock after 1–60 minutes without use, "Lock now" button, survives a page reload, sign-out after 5 wrong tries.
+  - Tests: 8 new database tests (135 total), 3 new web tests (111 total).
 ### Fixed
 - Stock quantities now refresh on every screen (products list, product page, movements, valuation, overview, POS search) right after a sale, void, purchase, purchase return or stock adjustment. Before, some screens showed the old quantity until the page was reloaded; the stock itself was always recorded correctly.
 ### Changed

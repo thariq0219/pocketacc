@@ -22,11 +22,16 @@ export function AdminBusinessesPage() {
   const [result, setResult] = useState<{ key: string; rows: AdminBusinessRow[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [limits, setLimits] = useState<Record<string, { max_users: number | null; used: number }>>({})
   const key = `${filter}:${version}`
   const rows = result?.key === key ? result.rows : null
 
   useEffect(() => {
     let cancelled = false
+    adminService
+      .userLimits()
+      .then((l) => !cancelled && setLimits(Object.fromEntries(l.map((x) => [x.business_id, x]))))
+      .catch(() => undefined)
     adminService
       .listBusinesses(filter === 'all' ? undefined : filter)
       .then((r) => !cancelled && setResult({ key, rows: r }))
@@ -41,6 +46,24 @@ export function AdminBusinessesPage() {
   }, [filter, key, t])
 
   const load = useCallback(() => setVersion((v) => v + 1), [])
+
+  async function changeLimit(id: string) {
+    const current = limits[id]?.max_users ?? 5
+    const input = window.prompt(t('admin.userLimitPrompt'), String(current))
+    if (input === null) return
+    const n = Number(input)
+    if (!Number.isInteger(n) || n < 1 || n > 500) return setError(t('errors.invalid_user_limit'))
+    setBusyId(id)
+    setError(null)
+    try {
+      await adminService.setUserLimit(id, n)
+      load()
+    } catch (err) {
+      setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   async function act(id: string, status: BusinessStatus) {
     let reason: string | undefined
@@ -109,8 +132,18 @@ export function AdminBusinessesPage() {
                 <p className="text-xs text-slate-400">
                   {t('admin.registered')}: {formatDate(b.created_at, lang)}
                 </p>
+                {limits[b.id] && (
+                  <p className="text-xs text-slate-600">
+                    {t('admin.users', { used: limits[b.id].used, limit: limits[b.id].max_users ?? '—' })}
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
+                {typeof limits[b.id]?.max_users === 'number' && (
+                  <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeLimit(b.id)}>
+                    {t('admin.changeUserLimit')}
+                  </Button>
+                )}
                 {b.status === 'pending_approval' && (
                   <>
                     <Button loading={busyId === b.id} onClick={() => void act(b.id, 'trial')}>
