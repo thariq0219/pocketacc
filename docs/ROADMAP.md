@@ -5,8 +5,8 @@
 | Phase | Scope | Exit criteria | Status |
 |---|---|---|---|
 | **1. Discovery and architecture** | This documentation set | Owner approves the docs and answers the open questions in REQUIREMENTS_ANALYSIS §3 | ✅ approved 2026-12-25 (defaults adopted) |
-| **2. Foundation** | Repo, Vite/React/TS/Tailwind PWA shell (EN/AR, RTL), Supabase local + migrations for tenancy/auth/roles/devices/subscriptions, RLS helpers, registration flows, CI pipeline, Pages deploy | Cross-tenant test suite green, the app deploys to Pages, a user can register and log in in both languages | 🟨 Deployed; CI and Deploy green; migrations live. Pending: live sign-up + approval test |
-| **3. Products and inventory** | Catalog, variants, barcodes, categories, import, suppliers, purchases, receiving, ledger, stock reports | Ledger and balance tests green, 10k-product import within target | ⬜ |
+| **2. Foundation** | Repo, Vite/React/TS/Tailwind PWA shell (EN/AR, RTL), Supabase local + migrations for tenancy/auth/roles/devices/subscriptions, RLS helpers, registration flows, CI pipeline, Pages deploy | Cross-tenant test suite green, the app deploys to Pages, a user can register and log in in both languages | ✅ Done 2026-12-25: live sign-up, registration, admin approval and trial dashboard verified by owner |
+| **3. Products and inventory** | Catalog, variants, barcodes, categories, import, suppliers, purchases, receiving, ledger, stock reports | Ledger and balance tests green, 10k-product import within target | 🟨 In progress |
 | **4. POS and sales (online)** | POS screen, cart/tax engine, payments, numbering, receipts 80/58 mm, A4 PDF, proformas, sales history, cash sessions | Domain unit tests ≥ 95%, E2E sale flows green, print templates reviewed | ⬜ |
 | **5. Offline** | Dexie, outbox, sync_ingest, offline auth/PIN, conflict UI, Sync Center | All rows of the TESTING §6 matrix green | ⬜ |
 | **6. Business management** | Customers, branches, transfers, permissions UI, reports and dashboards, returns and refunds, invoice links / WhatsApp share | Report figures reconciled against seeded data | ⬜ |

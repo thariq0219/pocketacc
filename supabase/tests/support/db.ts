@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { PGlite, type Transaction } from '@electric-sql/pglite'
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
 
 const root = join(import.meta.dirname, '..', '..')
 const migrationsDir = join(root, 'migrations')
@@ -9,7 +10,7 @@ export type Tx = Transaction
 
 /** Fresh in-memory Postgres with the Supabase shim and every migration applied in order. */
 export async function createDb(): Promise<PGlite> {
-  const db = new PGlite()
+  const db = new PGlite({ extensions: { pg_trgm } })
   await db.exec(readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8'))
   const files = readdirSync(migrationsDir)
     .filter((f) => f.endsWith('.sql'))

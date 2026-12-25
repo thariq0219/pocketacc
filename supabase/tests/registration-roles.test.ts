@@ -40,7 +40,7 @@ describe('business registration', () => {
       { code: 'STD', rate: '5.000' },
       { code: 'ZERO', rate: '0.000' },
     ])
-    expect(r.numbering).toHaveLength(7)
+    expect(r.numbering).toHaveLength(8)
   })
 
   it('a pending business is read-only until approved (subscription enforced server-side)', async () => {
