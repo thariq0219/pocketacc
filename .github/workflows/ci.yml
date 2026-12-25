@@ -38,8 +38,8 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       - name: No secret keys in the bundle
         run: |
-          if grep -rEl "sb_secret_|service_role" apps/web/dist; then
-            echo "::error::A secret key or service_role reference was found in the frontend build"; exit 1
+          if grep -rEl "sb_secret_[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}" apps/web/dist; then
+            echo "::error::A secret key or JWT was found in the frontend build"; exit 1
           fi
 
   db-security:
