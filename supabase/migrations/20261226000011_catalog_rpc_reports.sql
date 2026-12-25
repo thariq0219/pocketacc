@@ -79,7 +79,7 @@ declare
   v_has_var    boolean := coalesce((p ->> 'has_variants')::boolean, false);
   v_var        jsonb;
   v_var_id     uuid;
-  v_keep       uuid[] := '{}';
+  v_keep       uuid[] := '{}'::uuid[];
   v_version    int;
   v_constraint text;
   v_image      text := nullif(p ->> 'image_path', '');
@@ -234,7 +234,6 @@ create function public.search_products(
   p_status text default 'active', p_limit int default 50, p_offset int default 0)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -298,7 +297,6 @@ $$;
 create function public.get_product(p_product uuid)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -528,7 +526,6 @@ create function public.stock_report(
   p_category uuid default null, p_limit int default 100, p_offset int default 0)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -591,7 +588,6 @@ $$;
 create function public.stock_valuation(p_business uuid, p_branch uuid default null)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -631,7 +627,6 @@ create function public.item_movements(
   p_product uuid, p_variant uuid default null, p_branch uuid default null, p_limit int default 100, p_offset int default 0)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
