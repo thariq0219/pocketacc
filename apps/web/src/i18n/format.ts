@@ -27,3 +27,8 @@ export function formatNumber(value: string | number, lang: Language, decimals = 
 export function formatDate(iso: string, lang: Language, timeZone = 'Asia/Muscat'): string {
   return new Intl.DateTimeFormat(localeFor(lang), { dateStyle: 'medium', timeZone }).format(new Date(iso))
 }
+
+/** Quantities: up to 3 decimals, trailing zeros dropped ("10.000" → "10"). */
+export function formatQty(value: string | number, lang: Language): string {
+  return new Intl.NumberFormat(localeFor(lang), { minimumFractionDigits: 0, maximumFractionDigits: 3 }).format(value as number)
+}

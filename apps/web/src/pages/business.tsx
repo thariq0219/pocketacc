@@ -287,6 +287,25 @@ export function DashboardPage({ membership }: { membership: Membership }) {
         <Card>
           <h2 className="font-semibold">{name}</h2>
           <p className="mt-2 text-sm text-slate-600">{t('dashboard.comingSoon')}</p>
+          {membership.access !== 'none' && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {(
+                [
+                  ['/products', 'nav.products'],
+                  ['/stock', 'nav.stock'],
+                  ['/purchases', 'nav.purchases'],
+                ] as const
+              ).map(([to, key]) => (
+                <Link
+                  key={to}
+                  to={to}
+                  className="min-h-11 content-center rounded-lg bg-brand-50 px-4 text-sm font-semibold text-brand-800 hover:bg-brand-100"
+                >
+                  {t(key)}
+                </Link>
+              ))}
+            </div>
+          )}
         </Card>
       </div>
     </AppLayout>

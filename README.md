@@ -6,16 +6,17 @@ Multi-tenant, offline-first POS and inventory SaaS for small and medium business
 
 ## Current status
 
-**Phase 2 – Foundation: deployed. Pending: first live sign-up + admin approval test.** See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Phase 2 – Foundation: done (verified live). Phase 3 – Products & inventory: built, awaiting owner verification.** See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | Area | Status | Evidence |
 |---|---|---|
 | Architecture and design docs | ✅ Approved 2026-12-25 | `docs/` |
-| Tenancy, roles, RLS, registration, invitations (DB) | ✅ Implemented | 48 database security tests pass (`npm run test:db`) |
-| Web app shell: auth, onboarding, admin approval, EN/AR + RTL, PWA | ✅ Implemented | 39 unit tests pass, production build OK |
+| Tenancy, roles, RLS, registration, invitations (DB) | ✅ Implemented | Database tests pass (`npm run test:db`, 73 tests) |
+| Web app shell: auth, onboarding, admin approval, EN/AR + RTL, PWA | ✅ Implemented | 48 web unit tests pass, production build OK |
 | CI/CD workflows | ✅ Green on GitHub (CI: 4 jobs; Deploy: tests → migrations → build → Pages → health) | GitHub Actions |
 | Cloud deployment (Supabase + Pages) | ✅ Live at https://thariq0219.github.io/pocketacc/ ; anon lockdown verified on the live API | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| Products, inventory, POS, offline | ⬜ Phases 3–5 | |
+| Products, variants, barcodes, import, labels, stock ledger, adjustments, suppliers, purchase orders, purchases, returns, stock reports | 🟨 Phase 3 built | 24 Phase 3 DB tests (ledger, average cost, idempotency, partial receiving, returns, cost hiding, tenant isolation); CI green on the real Supabase stack |
+| POS, offline | ⬜ Phases 4–5 | |
 
 ## Quick start
 

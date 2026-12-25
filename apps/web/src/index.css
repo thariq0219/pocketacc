@@ -29,3 +29,28 @@ body {
   unicode-bidi: isolate;
   font-variant-numeric: tabular-nums;
 }
+
+/* Printing (barcode labels now; receipts in Phase 4): only .print-area is printed. */
+@media print {
+  @page {
+    margin: 5mm;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0;
+  }
+  .print-area .label {
+    break-inside: avoid;
+    border-color: transparent;
+  }
+  .no-print {
+    display: none;
+  }
+}

@@ -1,5 +1,17 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react'
 import { useTranslation } from 'react-i18next'
+import { NavLink } from 'react-router-dom'
+import type { Language } from '../i18n'
+import { formatMoney, formatQty } from '../i18n/format'
 import type { Tone } from './status'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -157,5 +169,171 @@ export function Badge({ children, tone = 'slate' }: { children: ReactNode; tone?
   }
   return (
     <span className={cx('inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>
+  )
+}
+
+export function TextArea({ label, error, optional, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId()
+  return (
+    <FieldWrapper id={id} label={label} error={error} optional={optional}>
+      <textarea id={id} rows={3} className={cx(inputClass(error), 'py-2')} {...rest} />
+    </FieldWrapper>
+  )
+}
+
+export function PageHeader({ title, actions, children }: { title: string; actions?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="mb-4 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{title}</h1>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/** Secondary navigation (tabs) between related pages. */
+export function SubNav({ items }: { items: { to: string; label: string; end?: boolean }[] }) {
+  return (
+    <nav className="mb-4 flex flex-wrap gap-1 border-b border-slate-200">
+      {items.map((i) => (
+        <NavLink
+          key={i.to}
+          to={i.to}
+          end={i.end}
+          className={({ isActive }) =>
+            cx(
+              '-mb-px min-h-11 content-center border-b-2 px-3 text-sm font-medium',
+              isActive ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-600 hover:text-slate-900',
+            )
+          }
+        >
+          {i.label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
+export function Table({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+      <table className="min-w-full divide-y divide-slate-200 text-sm">{children}</table>
+    </div>
+  )
+}
+
+export function Th({ children, end }: { children?: ReactNode; end?: boolean }) {
+  return (
+    <th scope="col" className={cx('whitespace-nowrap px-3 py-2 font-semibold text-slate-600', end ? 'text-end' : 'text-start')}>
+      {children}
+    </th>
+  )
+}
+
+export function Td({ children, end, className }: { children?: ReactNode; end?: boolean; className?: string }) {
+  return <td className={cx('px-3 py-2 align-middle', end && 'text-end tabular-nums', className)}>{children}</td>
+}
+
+export function EmptyState({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{children}</div>
+  )
+}
+
+export function Pagination({
+  offset,
+  limit,
+  total,
+  onChange,
+}: {
+  offset: number
+  limit: number
+  total: number
+  onChange: (offset: number) => void
+}) {
+  const { t } = useTranslation()
+  if (total <= limit) return null
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2 text-sm text-slate-600">
+      <span>{t('common.range', { from: offset + 1, to: Math.min(offset + limit, total), total })}</span>
+      <div className="flex gap-2">
+        <Button variant="secondary" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}>
+          {t('common.previous')}
+        </Button>
+        <Button variant="secondary" disabled={offset + limit >= total} onClick={() => onChange(offset + limit)}>
+          {t('common.next')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Accessible modal built on <dialog>. */
+export function Modal({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean
+  title: string
+  onClose: () => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) d.showModal()
+    if (!open && d.open) d.close()
+  }, [open])
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      className="m-auto w-full max-w-lg rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      aria-labelledby="modal-title"
+    >
+      {open && (
+        <div className="space-y-4 p-6">
+          <h2 id="modal-title" className="text-lg font-semibold">
+            {title}
+          </h2>
+          {children}
+        </div>
+      )}
+    </dialog>
+  )
+}
+
+/** Money for display only; the value stays a decimal string. */
+export function MoneyText({
+  value,
+  currency = 'OMR',
+  decimals = 3,
+}: {
+  value: string | null | undefined
+  currency?: string
+  decimals?: number
+}) {
+  const { i18n } = useTranslation()
+  if (value === null || value === undefined || value === '') return <span className="text-slate-400">—</span>
+  return <span className="tabular-nums">{formatMoney(value, currency, decimals, i18n.language as Language)}</span>
+}
+
+export function QtyText({ value, className }: { value: string | null | undefined; className?: string }) {
+  const { i18n } = useTranslation()
+  if (value === null || value === undefined) return <span className="text-slate-400">—</span>
+  return <span className={cx('tabular-nums', className)}>{formatQty(value, i18n.language as Language)}</span>
+}
+
+/** Codes (SKU, barcode, document numbers) always render LTR with Western digits. */
+export function Code({ children }: { children: ReactNode }) {
+  return (
+    <span dir="ltr" className="ltr-code font-mono text-xs">
+      {children}
+    </span>
   )
 }

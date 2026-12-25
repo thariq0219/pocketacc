@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { setLanguage, type Language } from '../i18n'
 import { useAuth } from './AuthProvider'
+import { usePermissions } from './business'
 
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
@@ -48,6 +49,44 @@ export function AuthLayout({ title, children }: { title: string; children: React
   )
 }
 
+/** Main sections, shown only for an approved business and only what the role may use (UI only; RLS enforces). */
+function BusinessNav() {
+  const { t } = useTranslation()
+  const { active } = useAuth()
+  const usable = active && active.access !== 'none' && !['pending_approval', 'rejected'].includes(active.business_status)
+  const perms = usePermissions(usable ? active.business_id : undefined)
+  if (!usable || !perms.data) return null
+  const granted = perms.data
+  const has = (...p: string[]) => p.some((x) => granted.includes(x))
+  const items = [
+    { to: '/', label: t('nav.dashboard'), show: true, end: true },
+    { to: '/products', label: t('nav.products'), show: has('product.read'), end: false },
+    { to: '/stock', label: t('nav.stock'), show: has('product.read'), end: false },
+    { to: '/purchases', label: t('nav.purchases'), show: has('purchase.receive', 'purchase.write'), end: false },
+    { to: '/suppliers', label: t('nav.suppliers'), show: has('supplier.write', 'purchase.write'), end: false },
+  ].filter((i) => i.show)
+  return (
+    <nav className="border-t border-slate-100" aria-label={t('nav.main')}>
+      <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4">
+        {items.map((i) => (
+          <NavLink
+            key={i.to}
+            to={i.to}
+            end={i.end}
+            className={({ isActive }) =>
+              `min-h-11 shrink-0 content-center border-b-2 px-3 text-sm font-medium ${
+                isActive ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`
+            }
+          >
+            {i.label}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
 export function AppLayout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation()
   const { active, memberships, profile, signOut } = useAuth()
@@ -90,6 +129,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </button>
           </nav>
         </div>
+        <BusinessNav />
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
     </div>

@@ -1,0 +1,18 @@
+import { lazy } from 'react'
+
+// Business pages load on demand to keep the first download small (POS devices on mobile data).
+export const ProductsPage = lazy(() => import('../pages/products').then((m) => ({ default: m.ProductsPage })))
+export const ProductEditorPage = lazy(() => import('../pages/products').then((m) => ({ default: m.ProductEditorPage })))
+export const CatalogMastersPage = lazy(() => import('../pages/products').then((m) => ({ default: m.CatalogMastersPage })))
+export const ImportPage = lazy(() => import('../pages/catalogTools').then((m) => ({ default: m.ImportPage })))
+export const LabelsPage = lazy(() => import('../pages/catalogTools').then((m) => ({ default: m.LabelsPage })))
+export const StockPage = lazy(() => import('../pages/stock').then((m) => ({ default: m.StockPage })))
+export const AdjustmentPage = lazy(() => import('../pages/stock').then((m) => ({ default: m.AdjustmentPage })))
+export const MovementsPage = lazy(() => import('../pages/stock').then((m) => ({ default: m.MovementsPage })))
+export const SuppliersPage = lazy(() => import('../pages/purchasing').then((m) => ({ default: m.SuppliersPage })))
+export const PurchasesPage = lazy(() => import('../pages/purchasing').then((m) => ({ default: m.PurchasesPage })))
+export const PurchaseEditorPage = lazy(() => import('../pages/purchasing').then((m) => ({ default: m.PurchaseEditorPage })))
+export const PurchaseOrdersPage = lazy(() => import('../pages/purchasing').then((m) => ({ default: m.PurchaseOrdersPage })))
+export const PurchaseOrderEditorPage = lazy(() =>
+  import('../pages/purchasing').then((m) => ({ default: m.PurchaseOrderEditorPage })),
+)

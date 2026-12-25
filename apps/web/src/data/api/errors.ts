@@ -1,31 +1,11 @@
+import en from '../../i18n/en'
+
 /**
  * Map backend errors to translation keys under `errors.*`.
  * Database business rules raise `app_error:<key>` (see app.raise_app_error).
  */
-const KNOWN = new Set([
-  'invalid_credentials',
-  'email_not_confirmed',
-  'weak_password',
-  'user_already_exists',
-  'over_email_send_rate_limit',
-  'not_authenticated',
-  'forbidden',
-  'registration_limit',
-  'unsupported_country',
-  'duplicate_cr',
-  'duplicate_vat',
-  'duplicate_business',
-  'invalid_business_data',
-  'invitation_invalid',
-  'invitation_email_mismatch',
-  'already_member',
-  'role_escalation',
-  'last_owner',
-  'user_limit_reached',
-  'branch_limit_reached',
-  'needs_subscription',
-  'invalid_email',
-])
+// Every key that has a translation under errors.* is a known, user-facing error.
+const KNOWN = new Set(Object.keys(en.errors))
 
 export class AppError extends Error {
   readonly key: string
@@ -46,6 +26,9 @@ export function toAppError(err: unknown): AppError {
   if (m) return new AppError(KNOWN.has(m[1]) ? m[1] : 'generic', message)
 
   if (e?.code && KNOWN.has(e.code)) return new AppError(e.code, message)
+  // Postgres: insufficient privilege / RLS check failed, and unique violations on direct table writes
+  if (e?.code === '42501' || /row-level security/i.test(message)) return new AppError('forbidden', message)
+  if (e?.code === '23505') return new AppError('duplicate_name', message)
   if (/invalid login credentials/i.test(message)) return new AppError('invalid_credentials', message)
   if (/email not confirmed/i.test(message)) return new AppError('email_not_confirmed', message)
   if (e?.name === 'TypeError' && /fetch|network/i.test(message)) return new AppError('network', message)

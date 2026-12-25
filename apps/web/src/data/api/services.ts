@@ -61,7 +61,7 @@ export interface AdminBusinessRow {
 
 const redirectBase = () => `${window.location.origin}${import.meta.env.BASE_URL}`
 
-async function unwrap<R extends { data: unknown; error: unknown }>(p: PromiseLike<R>): Promise<R['data']> {
+export async function unwrap<R extends { data: unknown; error: unknown }>(p: PromiseLike<R>): Promise<R['data']> {
   const { data, error } = await p
   if (error) throw toAppError(error)
   return data
