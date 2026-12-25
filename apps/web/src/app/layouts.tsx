@@ -133,10 +133,19 @@ function BusinessNav() {
   const has = (...p: string[]) => p.some((x) => granted.includes(x))
   const items = [
     { to: '/', label: t('nav.dashboard'), show: true, end: true },
+    { to: '/pos', label: t('nav.pos'), show: has('sale.create'), end: false },
+    { to: '/sales', label: t('nav.sales'), show: has('sale.view_all', 'sale.view_own'), end: false },
     { to: '/products', label: t('nav.products'), show: has('product.read'), end: false },
     { to: '/stock', label: t('nav.stock'), show: has('product.read'), end: false },
     { to: '/purchases', label: t('nav.purchases'), show: has('purchase.receive', 'purchase.write'), end: false },
     { to: '/suppliers', label: t('nav.suppliers'), show: has('supplier.write', 'purchase.write'), end: false },
+    { to: '/customers', label: t('nav.customers'), show: has('customer.write'), end: false },
+    {
+      to: '/settings',
+      label: t('nav.settings'),
+      show: has('business.settings', 'settings.print', 'settings.numbering'),
+      end: false,
+    },
   ].filter((i) => i.show)
   return (
     <nav className="border-t border-slate-100" aria-label={t('nav.main')}>

@@ -9,3 +9,4 @@ supabase/.branches/
 
 # Master business specification stays private (local only)
 Prompt.txt
+coverage/

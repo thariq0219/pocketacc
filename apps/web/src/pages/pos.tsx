@@ -1,0 +1,849 @@
+﻿import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../app/AuthProvider'
+import { useBranches, useBusiness, useBusinessProfile, useLocalName, useTaxes, useUnits } from '../app/business'
+import { AppLayout } from '../app/layouts'
+import { CartLines } from '../components/CartLines'
+import { CustomerPicker } from '../components/CustomerPicker'
+import { useErrorText } from '../components/hooks'
+import { ProductPicker } from '../components/ProductPicker'
+import { SalesNav } from '../components/SalesNav'
+import { SalePrint } from '../components/SalePrint'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Modal,
+  MoneyText,
+  PageHeader,
+  Spinner,
+  Table,
+  Td,
+  TextField,
+  Th,
+} from '../components/ui'
+import { toAppError } from '../data/api/errors'
+import { salesService, type CashSession, type SaleResult, type SessionSummary } from '../data/api/sales'
+import {
+  addItem,
+  amountValue,
+  cartTotals,
+  emptyCart,
+  needsDiscountPermission,
+  paymentPlan,
+  toCartItem,
+  toSaleLines,
+  type Cart,
+  type CartCustomer,
+  type TenderLine,
+} from '../domain/cart'
+import { Money, normalizeDigits } from '../domain/money'
+import type { Language } from '../i18n'
+
+const BRANCH_KEY = 'pocketacc.posBranch'
+const AMOUNT = /^\d+(\.\d{1,3})?$/
+const cleanAmount = (v: string) => normalizeDigits(v).replace(/[^\d.]/g, '')
+
+/** Branches this user can sell from, and the one chosen on this device. */
+function usePosBranch() {
+  const { businessId, membership } = useBusiness()
+  const branches = useBranches(businessId)
+  const [pref, setPref] = useState(() => localStorage.getItem(BRANCH_KEY) ?? '')
+  const usable = (branches.data ?? []).filter(
+    (b) => b.is_active && (!membership.branch_ids || membership.branch_ids.includes(b.id)),
+  )
+  const branchId = usable.find((b) => b.id === pref)?.id ?? usable[0]?.id ?? ''
+  const choose = (id: string) => {
+    localStorage.setItem(BRANCH_KEY, id)
+    setPref(id)
+  }
+  return { branches: usable, branchId, choose, loading: branches.isPending }
+}
+
+function useDrawer(branchId: string) {
+  const { businessId } = useBusiness()
+  const { session } = useAuth()
+  const userId = session?.user.id ?? ''
+  return useQuery({
+    queryKey: ['cash-session', businessId, branchId, userId],
+    queryFn: () => salesService.openSession(userId, businessId, branchId),
+    enabled: Boolean(branchId && userId),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// POS
+// ---------------------------------------------------------------------------
+export function PosPage() {
+  const [params] = useSearchParams()
+  const proformaId = params.get('proforma')
+  return proformaId ? <ProformaLoader key={proformaId} id={proformaId} /> : <PosScreen initial={emptyCart()} />
+}
+
+/** "Convert at POS": load a proforma into the cart at the prices approved on it. */
+function ProformaLoader({ id }: { id: string }) {
+  const errorText = useErrorText()
+  const name = useLocalName()
+  const pf = useQuery({ queryKey: ['proforma', id], queryFn: () => salesService.proforma(id) })
+  if (pf.isError)
+    return (
+      <AppLayout>
+        <Alert>{errorText(pf.error)}</Alert>
+      </AppLayout>
+    )
+  if (!pf.data) return <Spinner />
+  const { header, items } = pf.data
+  const cart: Cart = {
+    lines: items.map((i) => ({
+      ...toCartItem(
+        {
+          product_id: i.product_id,
+          variant_id: i.variant_id,
+          sku: i.sku,
+          label: name(i.name_en, i.name_ar),
+          selling_price: i.unit_price,
+          price_includes_vat: i.price_includes_vat,
+          tax_code: i.tax_code,
+        },
+        true,
+      ),
+      key: `${i.product_id}:${i.variant_id ?? ''}:${i.line_no}`,
+      quantity: i.quantity.replace(/\.?0+$/, ''),
+      price: i.unit_price,
+      discount: i.line_discount,
+      fixed_price: true,
+    })),
+    invoice_discount: header.invoice_discount,
+    customer:
+      header.customer_id && header.customer_snapshot
+        ? {
+            id: header.customer_id,
+            name: header.customer_snapshot.name,
+            mobile: header.customer_snapshot.mobile,
+            vat_number: header.customer_snapshot.vat_number,
+          }
+        : null,
+    proforma_id: header.id,
+  }
+  return <PosScreen initial={cart} proformaNumber={header.number} proformaStatus={header.status} />
+}
+
+function PosScreen({
+  initial,
+  proformaNumber,
+  proformaStatus,
+}: {
+  initial: Cart
+  proformaNumber?: string
+  proformaStatus?: string
+}) {
+  const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const { businessId, can, canWrite } = useBusiness()
+  const name = useLocalName()
+  const taxes = useTaxes(businessId)
+  const units = useUnits(businessId)
+  const profile = useBusinessProfile(businessId)
+  const pos = usePosBranch()
+  const drawer = useDrawer(pos.branchId)
+  const [cart, setCart] = useState<Cart>(initial)
+  const [picking, setPicking] = useState(false)
+  const [paying, setPaying] = useState(false)
+  const [opening, setOpening] = useState(false)
+  const [done, setDone] = useState<SaleResult | null>(null)
+
+  const rates = Object.fromEntries((taxes.data ?? []).map((x) => [x.code, x.rate]))
+  const vatRegistered = profile.data?.vat_registered ?? false
+  const requireSession = profile.data?.settings?.require_cash_session !== false
+  const totals = cartTotals(cart, rates, vatRegistered)
+  const canDiscount = can('sale.discount')
+  const discountBlocked = !canDiscount && needsDiscountPermission(cart)
+  const ready = taxes.isSuccess && profile.isSuccess && units.isSuccess && Boolean(pos.branchId)
+  const canSell = canWrite('sale.create')
+  const finished = proformaStatus === 'converted' || proformaStatus === 'cancelled'
+
+  const onPick = (p: Parameters<Parameters<typeof ProductPicker>[0]['onPick']>[0]) => {
+    const allows = units.data?.find((u) => u.id === p.unit_id)?.allows_decimal ?? false
+    setCart((c) => addItem(c, toCartItem(p, allows)))
+  }
+
+  const newSale = () => {
+    setDone(null)
+    if (proformaNumber) navigate('/pos', { replace: true })
+    else setCart(emptyCart())
+  }
+
+  return (
+    <AppLayout>
+      <PageHeader
+        title={t('pos.title')}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {pos.branches.length > 1 && (
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                {t('pos.branchLabel')}
+                <select
+                  className="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm"
+                  value={pos.branchId}
+                  onChange={(e) => pos.choose(e.target.value)}
+                >
+                  {pos.branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {name(b.name_en, b.name_ar)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {drawer.data ? (
+              <Link to="/pos/drawer" className="text-sm text-emerald-700 hover:underline">
+                {t('pos.sessionOpenSince', {
+                  time: new Date(drawer.data.opened_at).toLocaleTimeString(i18n.language === 'ar' ? 'ar-OM' : 'en-OM', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                })}
+              </Link>
+            ) : (
+              drawer.isSuccess &&
+              canSell && (
+                <Button variant="secondary" onClick={() => setOpening(true)}>
+                  {t('pos.openSession')}
+                </Button>
+              )
+            )}
+          </div>
+        }
+      />
+      <SalesNav />
+      {!pos.loading && !pos.branchId && <Alert>{t('errors.branch_not_in_business')}</Alert>}
+      {proformaNumber && (
+        <Alert tone={finished ? 'warning' : 'info'}>
+          {finished ? t('errors.proforma_already_converted') : t('pos.converting', { number: proformaNumber })}
+        </Alert>
+      )}
+      {drawer.isSuccess && !drawer.data && requireSession && canSell && (
+        <div className="mb-3">
+          <Alert tone="warning">{t('pos.sessionRequired')}</Alert>
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+        <section className="space-y-3" aria-label={t('pos.title')}>
+          {!proformaNumber && (
+            <Card>
+              <ProductPicker businessId={businessId} onPick={onPick} autoFocus />
+              <p className="mt-2 text-xs text-slate-500">{t('pos.scanHint')}</p>
+            </Card>
+          )}
+          <CartLines cart={cart} onChange={setCart} priced={totals.ok ? totals.priced : null} canDiscount={canDiscount} />
+        </section>
+
+        <aside className="space-y-3 lg:sticky lg:top-28 lg:self-start">
+          <Card>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs text-slate-500">{t('pos.customer')}</div>
+                <div className="truncate font-medium">{cart.customer?.name ?? t('pos.walkIn')}</div>
+              </div>
+              <div className="flex gap-1">
+                {cart.customer && !proformaNumber && (
+                  <Button variant="ghost" onClick={() => setCart({ ...cart, customer: null })}>
+                    {t('common.remove')}
+                  </Button>
+                )}
+                {!proformaNumber && (
+                  <Button variant="secondary" onClick={() => setPicking(true)}>
+                    {cart.customer ? t('pos.changeCustomer') : t('common.select')}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          <Card>
+            <dl className="space-y-1.5 text-sm">
+              {canDiscount && !proformaNumber && (
+                <label className="flex items-center justify-between gap-3">
+                  <span className="text-slate-600">{t('pos.invoiceDiscount')}</span>
+                  <input
+                    className="min-h-11 w-28 rounded-lg border border-slate-300 bg-white px-2 text-end tabular-nums"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={cart.invoice_discount}
+                    onChange={(e) => setCart({ ...cart, invoice_discount: cleanAmount(e.target.value) })}
+                  />
+                </label>
+              )}
+              {totals.ok && (
+                <>
+                  <TotalRow label={t('common.subtotal')} value={totals.priced.subtotal} />
+                  {!Money.of(totals.priced.discount_total).isZero() && (
+                    <TotalRow label={t('pos.discount')} value={`-${totals.priced.discount_total}`} />
+                  )}
+                  {vatRegistered && <TotalRow label={t('common.vat')} value={totals.priced.vat_total} />}
+                  <div className="flex items-baseline justify-between border-t border-slate-200 pt-2 text-xl font-bold">
+                    <dt>{t('common.total')}</dt>
+                    <dd>
+                      <MoneyText value={totals.priced.grand_total} />
+                    </dd>
+                  </div>
+                </>
+              )}
+            </dl>
+            {!totals.ok && <Alert>{t(`errors.${totals.error}`)}</Alert>}
+            {discountBlocked && <Alert tone="warning">{t('pos.discountLocked')}</Alert>}
+            <div className="mt-3 grid gap-2">
+              <Button
+                className="min-h-14 text-base"
+                disabled={!ready || !canSell || cart.lines.length === 0 || !totals.ok || discountBlocked || finished}
+                onClick={() => setPaying(true)}
+              >
+                {t('pos.charge')} {totals.ok && <MoneyText value={totals.priced.grand_total} />}
+              </Button>
+              {cart.lines.length > 0 && !proformaNumber && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    if (window.confirm(t('pos.clearConfirm'))) setCart(emptyCart())
+                  }}
+                >
+                  {t('pos.clear')}
+                </Button>
+              )}
+            </div>
+          </Card>
+        </aside>
+      </div>
+
+      <CustomerPicker
+        businessId={businessId}
+        open={picking}
+        canCreate={canWrite('customer.write')}
+        onClose={() => setPicking(false)}
+        onPick={(c: CartCustomer) => setCart((x) => ({ ...x, customer: c }))}
+      />
+      {opening && <OpenDrawerModal branchId={pos.branchId} onClose={() => setOpening(false)} />}
+      {paying && totals.ok && (
+        <PaymentModal
+          cart={cart}
+          branchId={pos.branchId}
+          due={totals.priced.grand_total}
+          drawerOpen={Boolean(drawer.data)}
+          requireSession={requireSession}
+          onOpenDrawer={() => setOpening(true)}
+          onClose={() => setPaying(false)}
+          onDone={(r) => {
+            setPaying(false)
+            setDone(r)
+          }}
+        />
+      )}
+      <Modal open={Boolean(done)} title={t('pos.completed')} onClose={newSale}>
+        {done && (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-emerald-50 p-4 text-center">
+              <div className="text-sm text-emerald-800">{done.invoice_number}</div>
+              {!Money.of(done.change).isZero() && (
+                <>
+                  <div className="mt-1 text-sm text-emerald-800">{t('pos.changeDue')}</div>
+                  <div className="text-3xl font-bold text-emerald-900">
+                    <MoneyText value={done.change} />
+                  </div>
+                </>
+              )}
+            </div>
+            <SalePrint businessId={businessId} saleId={done.id} compact />
+            <div className="flex justify-end">
+              <Button onClick={newSale} autoFocus>
+                {t('pos.newSale')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+      {!ready && (taxes.isPending || profile.isPending) && <Spinner />}
+    </AppLayout>
+  )
+}
+
+function TotalRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between">
+      <dt className="text-slate-600">{label}</dt>
+      <dd>
+        <MoneyText value={value} />
+      </dd>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Payment
+// ---------------------------------------------------------------------------
+const methods: TenderLine['method'][] = ['cash', 'card', 'bank_transfer']
+
+/** Bank-note shortcuts: the exact amount and the next round amounts above it. */
+function quickCash(due: string): string[] {
+  const n = Number(due)
+  const out = new Set<string>([Money.of(due).toString()])
+  for (const step of [1, 5, 10, 20, 50]) {
+    const v = Math.ceil(n / step) * step
+    if (v > n) out.add(Money.of(String(v)).toString())
+  }
+  return [...out].slice(0, 5)
+}
+
+function PaymentModal({
+  cart,
+  branchId,
+  due,
+  drawerOpen,
+  requireSession,
+  onOpenDrawer,
+  onClose,
+  onDone,
+}: {
+  cart: Cart
+  branchId: string
+  due: string
+  drawerOpen: boolean
+  requireSession: boolean
+  onOpenDrawer: () => void
+  onClose: () => void
+  onDone: (r: SaleResult) => void
+}) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const errorText = useErrorText()
+  const { businessId } = useBusiness()
+  const [tenders, setTenders] = useState<TenderLine[]>([{ method: 'cash', amount: due }])
+  // One id + idempotency key per payment attempt, so a retry after a timeout never sells twice.
+  const [ids] = useState(() => ({ id: crypto.randomUUID(), key: crypto.randomUUID() }))
+  const [error, setError] = useState('')
+
+  const safe = tenders.map((x) => ({ ...x, amount: AMOUNT.test(amountValue(x.amount)) ? amountValue(x.amount) : '0' }))
+  const plan = paymentPlan(due, safe)
+  const hasCash = plan.payments.some((p) => p.method === 'cash')
+  const needsDrawer = hasCash && requireSession && !drawerOpen
+  const onCredit = !Money.of(plan.remaining).isZero()
+  const blocked = Boolean(plan.error) || needsDrawer || (onCredit && !cart.customer)
+
+  const sale = useMutation({
+    mutationFn: () =>
+      salesService.createSale({
+        id: ids.id,
+        idempotency_key: ids.key,
+        business_id: businessId,
+        branch_id: branchId,
+        customer_id: cart.customer?.id ?? null,
+        proforma_id: cart.proforma_id,
+        invoice_discount: Money.of(amountValue(cart.invoice_discount)).toString(),
+        expected_total: due,
+        lines: toSaleLines(cart),
+        payments: plan.payments,
+      }),
+    onSuccess: async (r) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['sales', businessId] }),
+        qc.invalidateQueries({ queryKey: ['picker', businessId] }),
+        qc.invalidateQueries({ queryKey: ['stock', businessId] }),
+        qc.invalidateQueries({ queryKey: ['proformas', businessId] }),
+      ])
+      onDone(r)
+    },
+    onError: async (e) => {
+      if (toAppError(e).key === 'totals_mismatch') await qc.invalidateQueries({ queryKey: ['picker', businessId] })
+      setError(errorText(e))
+    },
+  })
+
+  const update = (i: number, patch: Partial<TenderLine>) => setTenders(tenders.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    if (!blocked) sale.mutate()
+  }
+
+  return (
+    <Modal open title={t('pos.payment')} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <div className="rounded-xl bg-slate-50 p-3 text-center">
+          <div className="text-sm text-slate-600">{t('pos.amountDue')}</div>
+          <div className="text-3xl font-bold">
+            <MoneyText value={due} />
+          </div>
+        </div>
+
+        <ul className="space-y-3">
+          {tenders.map((x, i) => (
+            <li key={i} className="space-y-2 rounded-xl p-3 ring-1 ring-slate-200">
+              <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t('pos.payment')}>
+                {methods.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={x.method === m}
+                    onClick={() => update(i, { method: m })}
+                    className={`min-h-11 rounded-lg px-3 text-sm font-medium ring-1 ${
+                      x.method === m ? 'bg-brand-50 text-brand-800 ring-brand-600' : 'text-slate-700 ring-slate-300'
+                    }`}
+                  >
+                    {t(`sales.method.${m}`)}
+                  </button>
+                ))}
+                {tenders.length > 1 && (
+                  <button
+                    type="button"
+                    className="ms-auto min-h-11 px-2 text-sm text-red-700"
+                    onClick={() => setTenders(tenders.filter((_, j) => j !== i))}
+                  >
+                    {t('common.remove')}
+                  </button>
+                )}
+              </div>
+              <TextField
+                label={x.method === 'cash' ? t('pos.tendered') : t('pos.paid')}
+                inputMode="decimal"
+                value={x.amount}
+                onChange={(e) => update(i, { amount: cleanAmount(e.target.value) })}
+                ltr
+              />
+              {x.method === 'cash' && (
+                <div className="flex flex-wrap gap-1">
+                  {quickCash(due).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      className="min-h-11 rounded-lg px-3 text-sm ring-1 ring-slate-300 hover:bg-slate-50"
+                      onClick={() => update(i, { amount: v })}
+                    >
+                      <MoneyText value={v} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {x.method !== 'cash' && (
+                <TextField
+                  label={t('pos.reference')}
+                  optional
+                  value={x.reference ?? ''}
+                  onChange={(e) => update(i, { reference: e.target.value })}
+                  ltr
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+        {tenders.length < 4 && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setTenders([...tenders, { method: 'card', amount: plan.remaining === '0.000' ? '' : plan.remaining }])}
+          >
+            + {t('pos.addPayment')}
+          </Button>
+        )}
+
+        <dl className="space-y-1 text-sm">
+          <TotalRow label={t('pos.paid')} value={plan.paid} />
+          {onCredit && <TotalRow label={t('pos.remaining')} value={plan.remaining} />}
+          {!Money.of(plan.change).isZero() && (
+            <div className="flex items-baseline justify-between text-lg font-bold text-emerald-800">
+              <dt>{t('pos.change')}</dt>
+              <dd>
+                <MoneyText value={plan.change} />
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        {plan.error && <Alert>{t(`errors.${plan.error}`)}</Alert>}
+        {onCredit &&
+          (cart.customer ? (
+            <Alert tone="info">{t('pos.creditBalance', { amount: plan.remaining })}</Alert>
+          ) : (
+            <Alert tone="warning">{t('pos.creditNeedsCustomer')}</Alert>
+          ))}
+        {needsDrawer && (
+          <Alert tone="warning">
+            {t('pos.sessionRequired')}{' '}
+            <button type="button" className="font-semibold underline" onClick={onOpenDrawer}>
+              {t('pos.openSession')}
+            </button>
+          </Alert>
+        )}
+        {error && <Alert>{error}</Alert>}
+
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" className="min-h-12" disabled={blocked} loading={sale.isPending}>
+            {t('pos.complete')}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Cash drawer
+// ---------------------------------------------------------------------------
+function OpenDrawerModal({ branchId, onClose }: { branchId: string; onClose: () => void }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const errorText = useErrorText()
+  const { businessId } = useBusiness()
+  const [amount, setAmount] = useState('')
+  const [error, setError] = useState('')
+  const open = useMutation({
+    mutationFn: () => salesService.startSession(businessId, branchId, Money.of(amount || '0').toString()),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['cash-session', businessId] })
+      onClose()
+    },
+    onError: (e) => setError(errorText(e)),
+  })
+  return (
+    <Modal open title={t('pos.openSession')} onClose={onClose}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          setError('')
+          if (amount && !AMOUNT.test(amount)) return setError(t('errors.invalid_amount'))
+          open.mutate()
+        }}
+      >
+        {error && <Alert>{error}</Alert>}
+        <TextField
+          label={t('pos.openingFloat')}
+          inputMode="decimal"
+          value={amount}
+          placeholder="0.000"
+          onChange={(e) => setAmount(cleanAmount(e.target.value))}
+          autoFocus
+          ltr
+        />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" loading={open.isPending}>
+            {t('pos.openSession')}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function SummaryList({ s }: { s: SessionSummary }) {
+  const { t } = useTranslation()
+  const rows: [string, string][] = [
+    [t('sessions.openingFloat'), s.opening_float],
+    [t('sessions.cashSales'), s.cash_sales],
+    [t('sessions.cashRefunds'), s.cash_refunds],
+    [t('sessions.expected'), s.expected_cash],
+    [t('sessions.card'), s.card],
+    [t('sessions.bankTransfer'), s.bank_transfer],
+    [t('sessions.onCredit'), s.on_credit],
+    [t('sessions.netSales'), s.net_sales],
+  ]
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-slate-600">{label}</dt>
+          <dd className="text-end">
+            <MoneyText value={value} />
+          </dd>
+        </div>
+      ))}
+      <dt className="text-slate-600">{t('sessions.invoices')}</dt>
+      <dd className="text-end tabular-nums">{s.invoices}</dd>
+      <dt className="text-slate-600">{t('sessions.creditNotes')}</dt>
+      <dd className="text-end tabular-nums">{s.credit_notes}</dd>
+      {s.counted_cash !== null && (
+        <>
+          <dt className="text-slate-600">{t('sessions.counted')}</dt>
+          <dd className="text-end">
+            <MoneyText value={s.counted_cash} />
+          </dd>
+          <dt className="font-semibold">{t('sessions.variance')}</dt>
+          <dd className="text-end font-semibold">
+            <MoneyText value={s.variance} />
+          </dd>
+        </>
+      )}
+    </dl>
+  )
+}
+
+export function CashDrawerPage() {
+  const { t, i18n } = useTranslation()
+  const qc = useQueryClient()
+  const errorText = useErrorText()
+  const { businessId, can, canWrite } = useBusiness()
+  const pos = usePosBranch()
+  const drawer = useDrawer(pos.branchId)
+  const [counted, setCounted] = useState('')
+  const [notes, setNotes] = useState('')
+  const [error, setError] = useState('')
+  const [closed, setClosed] = useState<SessionSummary | null>(null)
+  const [opening, setOpening] = useState(false)
+  const [view, setView] = useState<CashSession | null>(null)
+  const summary = useQuery({
+    queryKey: ['cash-summary', drawer.data?.id],
+    queryFn: () => salesService.sessionSummary(drawer.data!.id),
+    enabled: Boolean(drawer.data),
+  })
+  const history = useQuery({
+    queryKey: ['cash-sessions', businessId],
+    queryFn: () => salesService.sessions(businessId),
+  })
+  const viewSummary = useQuery({
+    queryKey: ['cash-summary', view?.id],
+    queryFn: () => salesService.sessionSummary(view!.id),
+    enabled: Boolean(view),
+  })
+  const close = useMutation({
+    mutationFn: () => salesService.closeSession(drawer.data!.id, Money.of(counted).toString(), notes),
+    onSuccess: async (s) => {
+      setClosed(s)
+      setCounted('')
+      setNotes('')
+      await qc.invalidateQueries({ queryKey: ['cash-session', businessId] })
+      await qc.invalidateQueries({ queryKey: ['cash-sessions', businessId] })
+    },
+    onError: (e) => setError(errorText(e)),
+  })
+  const lang = i18n.language as Language
+  const time = (iso: string) =>
+    new Date(iso).toLocaleString(lang === 'ar' ? 'ar-OM' : 'en-OM', { dateStyle: 'medium', timeStyle: 'short' })
+
+  return (
+    <AppLayout>
+      <PageHeader title={t('sessions.title')} />
+      <SalesNav />
+      {closed && (
+        <div className="mb-4">
+          <Alert tone="success">{t('sessions.closed', { variance: closed.variance ?? '0.000' })}</Alert>
+        </div>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="mb-3 text-lg font-semibold">{t('sessions.current')}</h2>
+          {drawer.isPending ? (
+            <Spinner />
+          ) : !drawer.data ? (
+            <div className="space-y-3">
+              <p className="text-sm text-slate-600">{t('sessions.none')}</p>
+              {canWrite('sale.create') && <Button onClick={() => setOpening(true)}>{t('pos.openSession')}</Button>}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-slate-600">
+                {t('sessions.openedAt')}: {time(drawer.data.opened_at)}
+              </p>
+              {summary.data ? <SummaryList s={summary.data} /> : <Spinner />}
+              <form
+                className="space-y-3 border-t border-slate-200 pt-3"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  setError('')
+                  if (!AMOUNT.test(counted)) return setError(t('errors.invalid_amount'))
+                  close.mutate()
+                }}
+              >
+                <p className="text-sm text-slate-600">{t('sessions.closeHelp')}</p>
+                {error && <Alert>{error}</Alert>}
+                <TextField
+                  label={t('sessions.counted')}
+                  inputMode="decimal"
+                  value={counted}
+                  onChange={(e) => setCounted(cleanAmount(e.target.value))}
+                  ltr
+                />
+                <TextField label={t('common.notes')} optional value={notes} onChange={(e) => setNotes(e.target.value)} />
+                <Button type="submit" loading={close.isPending}>
+                  {t('sessions.close')}
+                </Button>
+              </form>
+            </div>
+          )}
+        </Card>
+        {closed && (
+          <Card>
+            <h2 className="mb-3 text-lg font-semibold">{t('sessions.viewSummary')}</h2>
+            <SummaryList s={closed} />
+          </Card>
+        )}
+      </div>
+
+      <h2 className="mb-2 mt-6 text-lg font-semibold">{t('sessions.history')}</h2>
+      {history.isError && <Alert>{errorText(history.error)}</Alert>}
+      {history.data && history.data.length === 0 && <EmptyState>{t('sessions.emptyHistory')}</EmptyState>}
+      {history.data && history.data.length > 0 && (
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t('sessions.openedAt')}</Th>
+              <Th>{t('sessions.closedAt')}</Th>
+              <Th end>{t('sessions.openingFloat')}</Th>
+              <Th end>{t('sessions.expected')}</Th>
+              <Th end>{t('sessions.counted')}</Th>
+              <Th end>{t('sessions.variance')}</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {history.data.map((s) => (
+              <tr key={s.id}>
+                <Td>{time(s.opened_at)}</Td>
+                <Td>{s.closed_at ? time(s.closed_at) : <Badge tone="green">{t('sessions.open')}</Badge>}</Td>
+                <Td end>
+                  <MoneyText value={s.opening_float} />
+                </Td>
+                <Td end>
+                  <MoneyText value={s.expected_cash} />
+                </Td>
+                <Td end>
+                  <MoneyText value={s.counted_cash} />
+                </Td>
+                <Td end className={s.variance && Money.of(s.variance).isNegative() ? 'text-red-700' : ''}>
+                  <MoneyText value={s.variance} />
+                </Td>
+                <Td end>
+                  {(can('sale.view_all') || s.closed_at) && (
+                    <Button variant="ghost" onClick={() => setView(s)}>
+                      {t('sessions.viewSummary')}
+                    </Button>
+                  )}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      {opening && <OpenDrawerModal branchId={pos.branchId} onClose={() => setOpening(false)} />}
+      <Modal open={Boolean(view)} title={t('sessions.viewSummary')} onClose={() => setView(null)}>
+        {viewSummary.isError && <Alert>{errorText(viewSummary.error)}</Alert>}
+        {viewSummary.data ? <SummaryList s={viewSummary.data} /> : !viewSummary.isError && <Spinner />}
+        <div className="flex justify-end">
+          <Button variant="secondary" onClick={() => setView(null)}>
+            {t('common.close')}
+          </Button>
+        </div>
+      </Modal>
+    </AppLayout>
+  )
+}

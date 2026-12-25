@@ -134,6 +134,15 @@ export default function App() {
             <Route path="/purchases/orders/new" element={biz(<Pages.PurchaseOrderEditorPage />)} />
             <Route path="/purchases/orders/:id" element={biz(<Pages.PurchaseOrderEditorPage />)} />
             <Route path="/purchases/:id" element={biz(<Pages.PurchaseEditorPage />)} />
+            <Route path="/pos" element={biz(<Pages.PosPage />)} />
+            <Route path="/pos/drawer" element={biz(<Pages.CashDrawerPage />)} />
+            <Route path="/sales" element={biz(<Pages.SalesPage />)} />
+            <Route path="/sales/:id" element={biz(<Pages.SaleDetailPage />)} />
+            <Route path="/proformas" element={biz(<Pages.ProformasPage />)} />
+            <Route path="/proformas/new" element={biz(<Pages.ProformaEditorPage />)} />
+            <Route path="/proformas/:id" element={biz(<Pages.ProformaEditorPage />)} />
+            <Route path="/customers" element={biz(<Pages.CustomersPage />)} />
+            <Route path="/settings" element={biz(<Pages.SettingsPage />)} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AuthProvider>

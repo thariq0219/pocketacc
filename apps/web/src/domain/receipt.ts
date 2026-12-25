@@ -1,0 +1,195 @@
+import { Money } from './money'
+import type { BusinessProfile, PaymentMethod, ProformaHeader, ProformaItem, ReceiptPaper, SaleDetail } from '../data/api/sales'
+
+/**
+ * Print model for receipts (80 / 58 mm) and A4 invoices. Receipts are bilingual whatever the
+ * UI language, and print codes and amounts with Western digits (docs/TAX_INVOICING.md §5).
+ */
+export interface ReceiptModel {
+  kind: 'tax_invoice' | 'invoice' | 'credit_note' | 'proforma'
+  validUntil: string | null
+  number: string
+  issuedAt: string
+  originalNumber: string | null
+  voided: boolean
+  seller: {
+    name_en: string
+    name_ar: string | null
+    legal_name: string | null
+    vat_number: string | null
+    cr_number: string | null
+    address: string
+    mobile: string
+    branch: string
+  }
+  customer: { name: string; mobile: string | null; vat_number: string | null } | null
+  lines: {
+    no: number
+    name_en: string
+    name_ar: string | null
+    sku: string
+    qty: string
+    unit_price: string
+    discount: string
+    net: string
+    vat: string
+    rate: string
+    total: string
+  }[]
+  vatBreakdown: { rate: string; taxable: string; vat: string }[]
+  totals: { subtotal: string; discount: string; taxable: string; vat: string; rounding: string; total: string }
+  payments: { method: PaymentMethod; amount: string }[]
+  tendered: string | null
+  change: string
+  paid: string
+  balanceDue: string
+  footer_en: string
+  footer_ar: string
+  showSku: boolean
+  paper: ReceiptPaper
+}
+
+const abs = (v: string) => (v.startsWith('-') ? v.slice(1) : v)
+/** Quantities print without trailing zeros: "2.000" → "2", "0.750" → "0.75". */
+export const qtyText = (v: string) =>
+  abs(v)
+    .replace(/(\.\d*?)0+$/, '$1')
+    .replace(/\.$/, '')
+
+export function buildReceipt(detail: SaleDetail, business: BusinessProfile, branchName: string): ReceiptModel {
+  const h = detail.header
+  const credit = h.doc_type === 'credit_note'
+  const byRate = new Map<string, { taxable: Money; vat: Money }>()
+  for (const it of detail.items) {
+    const rate =
+      Money.of(it.tax_rate)
+        .toString()
+        .replace(/\.?0+$/, '') || '0'
+    const cur = byRate.get(rate) ?? { taxable: Money.zero(), vat: Money.zero() }
+    byRate.set(rate, { taxable: cur.taxable.plus(abs(it.line_net)), vat: cur.vat.plus(abs(it.line_vat)) })
+  }
+  const cash = detail.payments.filter((p) => p.method === 'cash')
+  const tendered = cash.some((p) => p.tendered)
+    ? cash.reduce((s, p) => s.plus(p.tendered ?? p.amount), Money.zero()).toString()
+    : null
+  const change = detail.payments.reduce((s, p) => s.plus(p.change_given), Money.zero()).toString()
+  const address = [business.address?.line1, business.address?.city].filter(Boolean).join(', ')
+  const settings = business.settings ?? {}
+
+  return {
+    kind: credit ? 'credit_note' : business.vat_registered ? 'tax_invoice' : 'invoice',
+    number: h.invoice_number,
+    validUntil: null,
+    issuedAt: h.created_at,
+    originalNumber: detail.original?.invoice_number ?? null,
+    voided: h.status === 'voided',
+    seller: {
+      name_en: business.name_en,
+      name_ar: business.name_ar,
+      legal_name: business.legal_name,
+      vat_number: business.vat_registered ? business.vat_number : null,
+      cr_number: business.cr_number,
+      address,
+      mobile: business.mobile,
+      branch: branchName,
+    },
+    customer: h.customer_snapshot
+      ? { name: h.customer_snapshot.name, mobile: h.customer_snapshot.mobile, vat_number: h.customer_snapshot.vat_number }
+      : null,
+    lines: detail.items.map((it) => ({
+      no: it.line_no,
+      name_en: it.name_en,
+      name_ar: it.name_ar,
+      sku: it.sku,
+      qty: qtyText(it.quantity),
+      unit_price: Money.of(it.unit_price).toString(),
+      discount: Money.of(abs(it.line_discount)).plus(abs(it.invoice_discount)).toString(),
+      net: abs(it.line_net),
+      vat: abs(it.line_vat),
+      rate:
+        Money.of(it.tax_rate)
+          .toString()
+          .replace(/\.?0+$/, '') || '0',
+      total: abs(it.line_total),
+    })),
+    vatBreakdown: [...byRate.entries()]
+      .sort(([a], [b]) => Number(b) - Number(a))
+      .map(([rate, v]) => ({ rate, taxable: v.taxable.toString(), vat: v.vat.toString() })),
+    totals: {
+      subtotal: abs(h.subtotal),
+      discount: abs(h.discount_total),
+      taxable: abs(h.taxable_total),
+      vat: abs(h.vat_total),
+      rounding: h.rounding_adjustment,
+      total: abs(h.grand_total),
+    },
+    payments: detail.payments.map((p) => ({ method: p.method, amount: abs(p.amount) })),
+    tendered,
+    change,
+    paid: abs(h.amount_paid),
+    balanceDue: abs(h.balance_due),
+    footer_en: String(settings.receipt_footer_en ?? ''),
+    footer_ar: String(settings.receipt_footer_ar ?? ''),
+    showSku: settings.receipt_show_sku === true,
+    paper: (settings.receipt_paper as ReceiptPaper | undefined) ?? '80mm',
+  }
+}
+
+/** Branch names print in both languages. */
+export const branchLabel = (b: { name_en: string; name_ar: string | null }) =>
+  b.name_ar && b.name_ar !== b.name_en ? `${b.name_en} · ${b.name_ar}` : b.name_en
+
+/** Proformas print with the same layout (no payments). */
+export function buildProformaReceipt(
+  header: ProformaHeader,
+  items: ProformaItem[],
+  business: BusinessProfile,
+  branchName: string,
+): ReceiptModel {
+  const asSale: SaleDetail = {
+    header: {
+      ...header,
+      cashier_id: '',
+      doc_type: 'invoice',
+      invoice_number: header.number,
+      original_sale_id: null,
+      proforma_id: null,
+      status: 'finalized',
+      rounding_adjustment: '0.000',
+      amount_paid: '0.000',
+      balance_due: header.grand_total,
+      payment_status: 'unpaid',
+      business_date: header.issue_date,
+      void_reason: null,
+      voided_at: null,
+    },
+    items: items.map((i) => ({ ...i, catalog_price: i.unit_price })),
+    payments: [],
+    creditNote: null,
+    original: null,
+  }
+  return {
+    ...buildReceipt(asSale, business, branchName),
+    kind: 'proforma',
+    validUntil: header.valid_until,
+    voided: header.status === 'cancelled',
+    balanceDue: '0.000',
+    paid: '0.000',
+    paper: 'a4',
+  }
+}
+
+/** Date and time in the business timezone, Western digits (e.g. 25/12/2026 14:05). */
+export function receiptDate(iso: string, timeZone = 'Asia/Muscat'): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+    .format(new Date(iso))
+    .replace(',', '')
+}

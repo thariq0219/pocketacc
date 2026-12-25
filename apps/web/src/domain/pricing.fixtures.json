@@ -1,0 +1,181 @@
+{
+  "_comment": "Shared by apps/web/src/domain/pricing.test.ts (TypeScript engine) and supabase/tests/sales.test.ts (SQL app.price_cart). Expected values are computed by hand from docs/TAX_INVOICING.md section 3.",
+  "cases": [
+    {
+      "name": "exclusive, simple",
+      "invoice_discount": "0",
+      "lines": [{ "qty": "2", "price": "1.250", "discount": "0", "rate": "5", "inclusive": false }],
+      "expect": {
+        "lines": [{ "gross": "2.500", "discount": "0.000", "net": "2.500", "vat": "0.125", "total": "2.625" }],
+        "subtotal": "2.500",
+        "discount_total": "0.000",
+        "taxable_total": "2.500",
+        "vat_total": "0.125",
+        "grand_total": "2.625"
+      }
+    },
+    {
+      "name": "inclusive, exact",
+      "invoice_discount": "0",
+      "lines": [{ "qty": "1", "price": "1.050", "discount": "0", "rate": "5", "inclusive": true }],
+      "expect": {
+        "lines": [{ "gross": "1.050", "discount": "0.000", "net": "1.000", "vat": "0.050", "total": "1.050" }],
+        "subtotal": "1.050",
+        "discount_total": "0.000",
+        "taxable_total": "1.000",
+        "vat_total": "0.050",
+        "grand_total": "1.050"
+      }
+    },
+    {
+      "name": "inclusive, VAT is the difference so net + vat = total",
+      "invoice_discount": "0",
+      "lines": [{ "qty": "3", "price": "0.333", "discount": "0", "rate": "5", "inclusive": true }],
+      "expect": {
+        "lines": [{ "gross": "0.999", "discount": "0.000", "net": "0.951", "vat": "0.048", "total": "0.999" }],
+        "subtotal": "0.999",
+        "discount_total": "0.000",
+        "taxable_total": "0.951",
+        "vat_total": "0.048",
+        "grand_total": "0.999"
+      }
+    },
+    {
+      "name": "exclusive with a line discount",
+      "invoice_discount": "0",
+      "lines": [{ "qty": "1", "price": "10.000", "discount": "1.000", "rate": "5", "inclusive": false }],
+      "expect": {
+        "lines": [{ "gross": "10.000", "discount": "1.000", "net": "9.000", "vat": "0.450", "total": "9.450" }],
+        "subtotal": "10.000",
+        "discount_total": "1.000",
+        "taxable_total": "9.000",
+        "vat_total": "0.450",
+        "grand_total": "9.450"
+      }
+    },
+    {
+      "name": "invoice discount split by largest remainder",
+      "invoice_discount": "0.100",
+      "lines": [
+        { "qty": "1", "price": "1.000", "discount": "0", "rate": "5", "inclusive": false },
+        { "qty": "1", "price": "2.000", "discount": "0", "rate": "5", "inclusive": false }
+      ],
+      "expect": {
+        "lines": [
+          { "gross": "1.000", "discount": "0.033", "net": "0.967", "vat": "0.048", "total": "1.015" },
+          { "gross": "2.000", "discount": "0.067", "net": "1.933", "vat": "0.097", "total": "2.030" }
+        ],
+        "subtotal": "3.000",
+        "discount_total": "0.100",
+        "taxable_total": "2.900",
+        "vat_total": "0.145",
+        "grand_total": "3.045"
+      }
+    },
+    {
+      "name": "invoice discount tie goes to the first line",
+      "invoice_discount": "0.010",
+      "lines": [
+        { "qty": "1", "price": "1.000", "discount": "0", "rate": "0", "inclusive": false },
+        { "qty": "1", "price": "1.000", "discount": "0", "rate": "0", "inclusive": false },
+        { "qty": "1", "price": "1.000", "discount": "0", "rate": "0", "inclusive": false }
+      ],
+      "expect": {
+        "lines": [
+          { "gross": "1.000", "discount": "0.004", "net": "0.996", "vat": "0.000", "total": "0.996" },
+          { "gross": "1.000", "discount": "0.003", "net": "0.997", "vat": "0.000", "total": "0.997" },
+          { "gross": "1.000", "discount": "0.003", "net": "0.997", "vat": "0.000", "total": "0.997" }
+        ],
+        "subtotal": "3.000",
+        "discount_total": "0.010",
+        "taxable_total": "2.990",
+        "vat_total": "0.000",
+        "grand_total": "2.990"
+      }
+    },
+    {
+      "name": "mixed inclusive standard-rated and exclusive zero-rated",
+      "invoice_discount": "0",
+      "lines": [
+        { "qty": "2", "price": "5.250", "discount": "0", "rate": "5", "inclusive": true },
+        { "qty": "1.5", "price": "2.000", "discount": "0", "rate": "0", "inclusive": false }
+      ],
+      "expect": {
+        "lines": [
+          { "gross": "10.500", "discount": "0.000", "net": "10.000", "vat": "0.500", "total": "10.500" },
+          { "gross": "3.000", "discount": "0.000", "net": "3.000", "vat": "0.000", "total": "3.000" }
+        ],
+        "subtotal": "13.500",
+        "discount_total": "0.000",
+        "taxable_total": "13.000",
+        "vat_total": "0.500",
+        "grand_total": "13.500"
+      }
+    },
+    {
+      "name": "decimal quantity rounds the gross first",
+      "invoice_discount": "0",
+      "lines": [{ "qty": "0.75", "price": "3.335", "discount": "0", "rate": "5", "inclusive": false }],
+      "expect": {
+        "lines": [{ "gross": "2.501", "discount": "0.000", "net": "2.501", "vat": "0.125", "total": "2.626" }],
+        "subtotal": "2.501",
+        "discount_total": "0.000",
+        "taxable_total": "2.501",
+        "vat_total": "0.125",
+        "grand_total": "2.626"
+      }
+    },
+    {
+      "name": "half-up on the VAT",
+      "invoice_discount": "0",
+      "lines": [{ "qty": "1", "price": "0.010", "discount": "0", "rate": "5", "inclusive": false }],
+      "expect": {
+        "lines": [{ "gross": "0.010", "discount": "0.000", "net": "0.010", "vat": "0.001", "total": "0.011" }],
+        "subtotal": "0.010",
+        "discount_total": "0.000",
+        "taxable_total": "0.010",
+        "vat_total": "0.001",
+        "grand_total": "0.011"
+      }
+    },
+    {
+      "name": "inclusive lines with an invoice discount",
+      "invoice_discount": "1.000",
+      "lines": [
+        { "qty": "1", "price": "5.000", "discount": "0", "rate": "5", "inclusive": true },
+        { "qty": "1", "price": "5.000", "discount": "0", "rate": "5", "inclusive": true }
+      ],
+      "expect": {
+        "lines": [
+          { "gross": "5.000", "discount": "0.500", "net": "4.286", "vat": "0.214", "total": "4.500" },
+          { "gross": "5.000", "discount": "0.500", "net": "4.286", "vat": "0.214", "total": "4.500" }
+        ],
+        "subtotal": "10.000",
+        "discount_total": "1.000",
+        "taxable_total": "8.572",
+        "vat_total": "0.428",
+        "grand_total": "9.000"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "name": "line discount larger than the line",
+      "invoice_discount": "0",
+      "lines": [{ "qty": "1", "price": "1.000", "discount": "1.500", "rate": "5", "inclusive": false }],
+      "error": "discount_exceeds_total"
+    },
+    {
+      "name": "invoice discount larger than the cart",
+      "invoice_discount": "5.000",
+      "lines": [{ "qty": "1", "price": "1.000", "discount": "0", "rate": "5", "inclusive": false }],
+      "error": "discount_exceeds_total"
+    },
+    {
+      "name": "zero quantity",
+      "invoice_discount": "0",
+      "lines": [{ "qty": "0", "price": "1.000", "discount": "0", "rate": "5", "inclusive": false }],
+      "error": "invalid_quantity"
+    }
+  ]
+}

@@ -33,3 +33,11 @@ describe('formatDocumentNumber', () => {
     expect(formatDocumentNumber('S{SEQ:2}', { seq: 12345, date, timeZone: 'Asia/Muscat' })).toBe('S12345')
   })
 })
+
+describe('formatDocumentNumber — device and missing codes', () => {
+  it('fills {DEVICE} and leaves absent branch/device codes empty', () => {
+    const date = new Date('2026-06-15T12:00:00Z')
+    expect(formatDocumentNumber('{DEVICE}-{SEQ}', { seq: 7, date, timeZone: 'Asia/Muscat', deviceCode: 'D03' })).toBe('D03-7')
+    expect(formatDocumentNumber('{BRANCH}{DEVICE}{SEQ:3}', { seq: 7, date, timeZone: 'Asia/Muscat' })).toBe('007')
+  })
+})

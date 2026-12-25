@@ -117,4 +117,21 @@ body {
   .no-print {
     display: none;
   }
+  /* Receipts / invoices: print only the portal, without the rest of the page or open dialogs. */
+  body.has-print-root > :not(.print-root) {
+    display: none !important;
+  }
+  .print-root {
+    position: static;
+  }
+  .receipt {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@media screen {
+  .print-only {
+    display: none !important;
+  }
 }

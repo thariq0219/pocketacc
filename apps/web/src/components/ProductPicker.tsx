@@ -14,6 +14,9 @@ export interface PickedItem {
   label: string
   purchase_price: string | null
   tax_code: string
+  selling_price: string
+  price_includes_vat: boolean
+  unit_id: string
 }
 
 /**
@@ -69,6 +72,9 @@ export function ProductPicker({
       label: name(p.name_en, p.name_ar),
       purchase_price: p.purchase_price,
       tax_code: p.tax_code,
+      selling_price: p.selling_price,
+      price_includes_vat: p.price_includes_vat,
+      unit_id: p.unit_id,
     })
     reset()
   }
@@ -81,6 +87,9 @@ export function ProductPicker({
       label: `${name(d.name_en, d.name_ar)} – ${name(v.name_en, v.name_ar)}`,
       purchase_price: v.purchase_price ?? d.purchase_price ?? null,
       tax_code: d.tax_code,
+      selling_price: v.selling_price ?? d.selling_price,
+      price_includes_vat: d.price_includes_vat,
+      unit_id: d.unit_id,
     })
     reset()
   }
@@ -105,6 +114,9 @@ export function ProductPicker({
           label: name(d.name_en, d.name_ar),
           purchase_price: d.purchase_price ?? null,
           tax_code: d.tax_code,
+          selling_price: d.selling_price,
+          price_includes_vat: d.price_includes_vat,
+          unit_id: d.unit_id,
         })
         return reset()
       }

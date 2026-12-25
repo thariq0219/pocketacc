@@ -6,17 +6,18 @@ Multi-tenant, offline-first POS and inventory SaaS for small and medium business
 
 ## Current status
 
-**Phase 2 – Foundation: done (verified live). Phase 3 – Products & inventory: built, awaiting owner verification.** See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Phases 2–3 (foundation, products & inventory): done and verified live. Phase 4 – POS & sales (online): built, awaiting owner review.** See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | Area | Status | Evidence |
 |---|---|---|
 | Architecture and design docs | ✅ Approved 2026-12-25 | `docs/` |
-| Tenancy, roles, RLS, registration, invitations (DB) | ✅ Implemented | Database tests pass (`npm run test:db`, 73 tests) |
-| Web app shell: auth, onboarding, admin approval, EN/AR + RTL, PWA | ✅ Implemented | 48 web unit tests pass, production build OK |
+| Tenancy, roles, RLS, registration, invitations (DB) | ✅ Implemented | Database tests pass (`npm run test:db`, 107 tests) |
+| Web app shell: auth, onboarding, admin approval, EN/AR + RTL, PWA | ✅ Implemented | 91 web tests pass, domain coverage 98.9%, production build OK |
 | CI/CD workflows | ✅ Green on GitHub (CI: 4 jobs; Deploy: tests → migrations → build → Pages → health) | GitHub Actions |
 | Cloud deployment (Supabase + Pages) | ✅ Live at https://thariq0219.github.io/pocketacc/ ; anon lockdown verified on the live API | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| Products, variants, barcodes, import, labels, stock ledger, adjustments, suppliers, purchase orders, purchases, returns, stock reports | 🟨 Phase 3 built | 24 Phase 3 DB tests (ledger, average cost, idempotency, partial receiving, returns, cost hiding, tenant isolation); CI green on the real Supabase stack |
-| POS, offline | ⬜ Phases 4–5 | |
+| Products, variants, barcodes, import, labels, stock ledger, adjustments, suppliers, purchase orders, purchases, returns, stock reports | ✅ Phase 3 done | 24 Phase 3 DB tests (ledger, average cost, idempotency, partial receiving, returns, cost hiding, tenant isolation); CI green on the real Supabase stack |
+| POS (scan, cart, discounts, cash/card/bank/split/credit payments), cash drawer sessions, receipts 80/58 mm + A4 invoice, voids by credit note, sales history, proformas, customers, settings | 🟨 Phase 4 built | 34 Phase 4 DB tests (server re-pricing, idempotency, permissions, RLS, voids, drawer variance, proforma conversion) + POS flow test; TS and SQL tax engines run the same fixtures |
+| Offline selling | ⬜ Phase 5 | |
 
 ## Quick start
 

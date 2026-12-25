@@ -5,3 +5,4 @@ package-lock.json
 Prompt.txt
 supabase/.temp
 supabase/config.jsonc
+coverage

@@ -291,6 +291,8 @@ export function DashboardPage({ membership }: { membership: Membership }) {
             <div className="mt-4 flex flex-wrap gap-2">
               {(
                 [
+                  ['/pos', 'nav.pos'],
+                  ['/sales', 'nav.sales'],
                   ['/products', 'nav.products'],
                   ['/stock', 'nav.stock'],
                   ['/purchases', 'nav.purchases'],

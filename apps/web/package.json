@@ -9,6 +9,7 @@
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings && node scripts/check-rtl-classes.mjs",
     "test": "vitest run",
+    "coverage": "vitest run --coverage src/domain",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -38,6 +39,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "oxlint": "^1.98.0",

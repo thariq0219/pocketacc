@@ -44,6 +44,13 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}'],
+      // Phase 4 exit criterion: the domain layer (money, tax, cart, numbering…) stays ≥ 95% covered.
+      coverage: {
+        provider: 'v8',
+        include: ['src/domain/**/*.ts'],
+        exclude: ['src/domain/**/*.test.ts'],
+        thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 },
+      },
     },
   }
 })

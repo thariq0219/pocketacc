@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { catalogService } from '../data/api/catalog'
 import { purchasingService } from '../data/api/purchasing'
+import { salesService } from '../data/api/sales'
 import { businessService, type Membership } from '../data/api/services'
 import type { Language } from '../i18n'
 import { useAuth } from './AuthProvider'
@@ -79,3 +80,10 @@ export function useLocalName() {
   const lang = i18n.language as Language
   return (en: string | null | undefined, ar: string | null | undefined) => (lang === 'ar' && ar) || en || ''
 }
+
+export const useBusinessProfile = (businessId: string) =>
+  useQuery({
+    queryKey: ['business-profile', businessId],
+    queryFn: () => salesService.business(businessId),
+    staleTime: masterStale,
+  })

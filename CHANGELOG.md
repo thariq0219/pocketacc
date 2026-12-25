@@ -15,5 +15,17 @@
   - RPCs: save/search/get product, barcode/SKU lookup, internal EAN-13 generation, bulk price update, batched CSV/Excel import with per-row errors, stock report, valuation, item movement history. Costs are returned only to users with product.write / report.inventory.
   - Web: permission-based navigation; products list and editor (variants, barcodes, image, VAT, warranty); categories and brands; CSV/XLSX import; barcode label printing; stock on hand with low/out/negative filters and valuation; adjustments; movement history; suppliers with balances and payments; purchase orders, receiving, purchases and returns. English and Arabic.
   - Tests: 24 new database tests (73 total), 8 new web unit tests (48 total), opt-in 10k-product import benchmark.
+
+- Appearance and import template:
+  - Arabic typography: Noto Sans Arabic (variable, all weights), slightly larger Arabic text sizes and line heights.
+  - Colour themes (7 accents) and light / dark / system mode, saved per device. Receipts and labels always print light.
+  - Self-explaining CSV/XLSX import template (required columns marked, example rows ignored on import) and a column guide on the import page.
+
+- Phase 4 POS and sales (online):
+  - Database: customers, cash drawer sessions (one open per user and branch, expected cash and variance on close), sales and credit notes (immutable; a void is a full credit note that refunds by the same method and restocks at the sale-time cost), sale lines with a cost snapshot hidden from API users, split payments (cash with tendered/change, card, bank transfer), credit sales that require a customer, proformas (edit while draft/sent, convert once), whitelisted receipt / drawer settings, sales summary report.
+  - Tax engine: `app.price_cart` on the server and `domain/pricing.ts` in the browser run the same fixture file, so preview and invoice agree to the baisa. The server re-prices every cart and rejects a client total that differs.
+  - Permissions: price changes and discounts need `sale.discount` (a cashier may convert a proforma at its approved prices); voids need `sale.void` and are allowed on the day of sale only; cashiers see only their own sales.
+  - Web: POS screen (scan or search, quantities, discounts, customer quick-add, payment dialog with quick cash amounts, change and credit warnings), cash drawer page and history, sales history with daily summary, sale detail with reprint and void, proformas list/editor with print and "convert at POS", customers with balances, settings (business profile, receipts, document numbering with live preview). Bilingual receipts (80 mm / 58 mm) and A4 invoices; A4 can be saved as PDF from the print dialog.
+  - Tests: 34 new database tests (107 total), 43 new web tests (91 total), POS flow test with mocked services, domain coverage gate (≥ 95% statements) in CI.
 ### Changed
 - Phase 1 approved (2026-12-25). Supabase Free for launch, per-business configurable invoice numbering with device number blocks, country-aware tax defaults (VAT 5% as a setting), Arabic-Indic digits in the Arabic UI.
