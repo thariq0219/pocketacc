@@ -289,7 +289,6 @@ set search_path = ''
 as $$
 declare
   n       int;
-  i       int;
   v_line  jsonb;
   v_qty   numeric;
   v_price numeric;
@@ -789,7 +788,6 @@ declare
   v_item      uuid;
   v_status    text;
   v_constraint text;
-  i           int;
 begin
   if not app.can_write(v_business, 'sale.create') then
     perform app.raise_app_error('forbidden');
@@ -1065,7 +1063,6 @@ declare
   v_pl       jsonb;
   v_number   text;
   v_version  int;
-  i          int;
 begin
   if not app.can_write(v_business, 'proforma.write') then
     perform app.raise_app_error('forbidden');
