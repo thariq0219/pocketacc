@@ -77,6 +77,8 @@ const ar: Dictionary = {
     title: 'تم استلام التسجيل',
     body: '{{name}} بانتظار الموافقة. ستتمكن من استخدام PocketAcc فور الموافقة عليه.',
     rejectedTitle: 'لم تتم الموافقة على التسجيل',
+    reviewAsAdmin: 'مراجعة طلبات التسجيل',
+    checkAgain: 'تحقق من الحالة مجددًا',
   },
   business: {
     select: 'اختر النشاط التجاري',

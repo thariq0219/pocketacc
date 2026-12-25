@@ -63,7 +63,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Link>
             {name && <span className="truncate text-sm text-slate-600">· {name}</span>}
           </div>
-          <nav className="flex items-center gap-1">
+          <nav className="flex flex-wrap items-center justify-end gap-1">
             {profile?.is_platform_admin && (
               <Link
                 to="/admin"

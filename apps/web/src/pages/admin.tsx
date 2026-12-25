@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../app/AuthProvider'
 import { AppLayout } from '../app/layouts'
 import { Alert, Badge, Button, Card, Spinner } from '../components/ui'
 import { toAppError } from '../data/api/errors'
@@ -13,6 +14,7 @@ const FILTERS: (BusinessStatus | 'all')[] = ['pending_approval', 'trial', 'activ
 /** Super Admin: review registrations. Every action is re-authorized by admin_set_business_status. */
 export function AdminBusinessesPage() {
   const { t, i18n } = useTranslation()
+  const { refresh: refreshMemberships } = useAuth()
   const lang = i18n.language as Language
   const [filter, setFilter] = useState<BusinessStatus | 'all'>('pending_approval')
   // Results are tagged with the filter and a reload counter; anything else shows the spinner.
@@ -50,6 +52,7 @@ export function AdminBusinessesPage() {
     setError(null)
     try {
       await adminService.setStatus(id, status, reason)
+      await refreshMemberships() // the admin may also own the business just approved
       load()
     } catch (err) {
       setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))

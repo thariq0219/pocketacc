@@ -186,6 +186,7 @@ export function OnboardingPage() {
 // ---------------------------------------------------------------------------
 export function PendingView({ membership }: { membership: Membership }) {
   const { t, i18n } = useTranslation()
+  const { profile, refresh } = useAuth()
   const name = (i18n.language === 'ar' && membership.name_ar) || membership.name_en
   const rejected = membership.business_status === 'rejected'
   return (
@@ -195,6 +196,19 @@ export function PendingView({ membership }: { membership: Membership }) {
         <p className="mt-3 text-slate-600">{t('pending.body', { name })}</p>
         <div className="mt-4">
           <Badge tone={statusTone(membership.business_status)}>{t(`business.statuses.${membership.business_status}`)}</Badge>
+        </div>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          {profile?.is_platform_admin && (
+            <Link
+              to="/admin"
+              className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
+            >
+              {t('pending.reviewAsAdmin')}
+            </Link>
+          )}
+          <Button variant="secondary" onClick={() => void refresh()}>
+            {t('pending.checkAgain')}
+          </Button>
         </div>
       </Card>
     </AppLayout>

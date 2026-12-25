@@ -75,6 +75,8 @@ const en = {
     title: 'Registration received',
     body: '{{name}} is waiting for approval. You will be able to use PocketAcc as soon as it is approved.',
     rejectedTitle: 'Registration not approved',
+    reviewAsAdmin: 'Review registrations',
+    checkAgain: 'Check status again',
   },
   business: {
     select: 'Choose a business',
