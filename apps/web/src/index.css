@@ -1,22 +1,86 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif;
-  --color-brand-50: #f0fdfa;
-  --color-brand-100: #ccfbf1;
-  --color-brand-600: #0d9488;
-  --color-brand-700: #0f766e;
-  --color-brand-800: #115e59;
+  --font-sans: 'Inter Variable', 'Noto Sans Arabic Variable', system-ui, sans-serif;
+  /* Accent colours come from the chosen theme (src/app/theme.ts); teal is the default. */
+  --color-brand-50: var(--accent-50, #f0fdfa);
+  --color-brand-100: var(--accent-100, #ccfbf1);
+  --color-brand-600: var(--accent-600, #0d9488);
+  --color-brand-700: var(--accent-700, #0f766e);
+  --color-brand-800: var(--accent-800, #115e59);
+  /* Text on accent / danger buttons: stays white in every mode. */
+  --color-on-brand: #ffffff;
 }
 
-/* Arabic text renders in IBM Plex Sans Arabic first. */
-html[dir='rtl'] {
-  --font-sans: 'IBM Plex Sans Arabic', 'Inter Variable', system-ui, sans-serif;
+/*
+ * Arabic typography. Noto Sans Arabic (variable, every weight) renders the Arabic script;
+ * Latin text and codes inside the Arabic UI keep Inter. Arabic needs a slightly larger size
+ * and taller lines to read comfortably, and must never be letter-spaced.
+ */
+html[lang='ar'] {
+  --font-sans: 'Noto Sans Arabic Variable', 'Inter Variable', system-ui, sans-serif;
+  font-size: 106.25%;
+  --text-xs--line-height: 1.7;
+  --text-sm--line-height: 1.7;
+  --text-base--line-height: 1.75;
+  --text-lg--line-height: 1.7;
+  --text-xl--line-height: 1.6;
+  --text-2xl--line-height: 1.5;
+  letter-spacing: 0;
+}
+html[lang='ar'] h1,
+html[lang='ar'] h2 {
+  font-weight: 700;
 }
 
 html {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  color-scheme: light;
+}
+
+/*
+ * Dark mode (screen only, so receipts and labels always print light): the neutral and status
+ * palettes are remapped, which re-colours every existing utility class.
+ */
+@media screen {
+  html[data-mode='dark'] {
+    color-scheme: dark;
+    --color-white: #111827;
+    --color-slate-50: #0b1120;
+    --color-slate-100: #1e293b;
+    --color-slate-200: #2d3a4f;
+    --color-slate-300: #475569;
+    --color-slate-400: #64748b;
+    --color-slate-500: #94a3b8;
+    --color-slate-600: #cbd5e1;
+    --color-slate-700: #e2e8f0;
+    --color-slate-800: #f1f5f9;
+    --color-slate-900: #f8fafc;
+    --color-brand-50: color-mix(in oklab, var(--accent-700, #0f766e) 22%, #111827);
+    --color-brand-100: color-mix(in oklab, var(--accent-700, #0f766e) 35%, #111827);
+    --color-brand-800: var(--accent-300, #5eead4);
+    --color-red-50: #2a1215;
+    --color-red-100: #3f1519;
+    --color-red-200: #5c1d23;
+    --color-red-600: #ef4444;
+    --color-red-700: #fca5a5;
+    --color-red-800: #fecaca;
+    --color-amber-50: #2a1f0a;
+    --color-amber-100: #3d2c0b;
+    --color-amber-200: #5c420f;
+    --color-amber-700: #fcd34d;
+    --color-amber-900: #fde68a;
+    --color-emerald-50: #0b2a20;
+    --color-emerald-100: #0f3a2b;
+    --color-emerald-200: #14533d;
+    --color-emerald-700: #6ee7b7;
+    --color-emerald-800: #a7f3d0;
+    --color-sky-50: #0b2233;
+    --color-sky-100: #0f3047;
+    --color-sky-200: #164766;
+    --color-sky-800: #bae6fd;
+  }
 }
 
 body {

@@ -27,9 +27,9 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean }) {
   const styles: Record<ButtonVariant, string> = {
-    primary: 'bg-brand-700 text-white hover:bg-brand-800 disabled:bg-slate-400',
+    primary: 'bg-brand-700 text-on-brand hover:bg-brand-800 disabled:bg-slate-400',
     secondary: 'bg-white text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50',
-    danger: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-slate-400',
+    danger: 'bg-red-600 text-on-brand hover:bg-red-700 disabled:bg-slate-400',
     ghost: 'text-brand-700 hover:bg-brand-50',
   }
   return (
@@ -293,7 +293,7 @@ export function Modal({
     <dialog
       ref={ref}
       onClose={onClose}
-      className="m-auto w-full max-w-lg rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-full max-w-lg rounded-2xl p-0 shadow-xl backdrop:bg-black/50"
       aria-labelledby="modal-title"
     >
       {open && (

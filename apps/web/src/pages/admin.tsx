@@ -72,7 +72,7 @@ export function AdminBusinessesPage() {
             role="tab"
             aria-selected={filter === f}
             onClick={() => setFilter(f)}
-            className={`min-h-11 rounded-full px-4 text-sm font-medium ${filter === f ? 'bg-brand-700 text-white' : 'bg-white ring-1 ring-slate-300'}`}
+            className={`min-h-11 rounded-full px-4 text-sm font-medium ${filter === f ? 'bg-brand-700 text-on-brand' : 'bg-white ring-1 ring-slate-300'}`}
           >
             {f === 'all' ? t('admin.filterAll') : t(`business.statuses.${f}`)}
           </button>

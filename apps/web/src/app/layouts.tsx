@@ -2,6 +2,9 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink } from 'react-router-dom'
 import { setLanguage, type Language } from '../i18n'
+import { useState } from 'react'
+import { Modal } from '../components/ui'
+import { ACCENTS, setAppearance, storedAccent, storedMode, type Accent, type Mode } from './theme'
 import { useAuth } from './AuthProvider'
 import { usePermissions } from './business'
 
@@ -17,6 +20,73 @@ export function LanguageToggle() {
     >
       {t('common.switchLanguage')}
     </button>
+  )
+}
+
+/** Accent colour + light/dark mode for this device. */
+export function AppearanceButton() {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [accent, setAccent] = useState<Accent>(storedAccent)
+  const [mode, setMode] = useState<Mode>(storedMode)
+  const choose = (a: Accent, m: Mode) => {
+    setAccent(a)
+    setMode(m)
+    setAppearance(a, m)
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
+      >
+        {t('appearance.title')}
+      </button>
+      <Modal open={open} title={t('appearance.title')} onClose={() => setOpen(false)}>
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-slate-700">{t('appearance.accent')}</legend>
+          <div className="flex flex-wrap gap-3">
+            {(Object.keys(ACCENTS) as Accent[]).map((a) => (
+              <label key={a} className="flex cursor-pointer flex-col items-center gap-1 text-xs text-slate-600">
+                <input type="radio" name="accent" className="sr-only" checked={accent === a} onChange={() => choose(a, mode)} />
+                <span
+                  className={`size-10 rounded-full ring-offset-2 ${accent === a ? 'ring-2 ring-slate-900' : 'ring-1 ring-slate-300'}`}
+                  style={{ background: ACCENTS[a][700] }}
+                  aria-hidden
+                />
+                {t(`appearance.accents.${a}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-slate-700">{t('appearance.mode')}</legend>
+          <div className="flex flex-wrap gap-2">
+            {(['light', 'dark', 'system'] as Mode[]).map((m) => (
+              <label
+                key={m}
+                className={`flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-medium ring-1 ${
+                  mode === m ? 'bg-brand-50 text-brand-800 ring-brand-600' : 'text-slate-700 ring-slate-300'
+                }`}
+              >
+                <input type="radio" name="mode" className="sr-only" checked={mode === m} onChange={() => choose(accent, m)} />
+                {t(`appearance.modes.${m}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="min-h-11 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-on-brand hover:bg-brand-800"
+          >
+            {t('common.close')}
+          </button>
+        </div>
+      </Modal>
+    </>
   )
 }
 
@@ -36,7 +106,10 @@ export function AuthLayout({ title, children }: { title: string; children: React
     <div className="flex min-h-dvh flex-col">
       <header className="flex items-center justify-between px-4 py-3">
         <Logo />
-        <LanguageToggle />
+        <div className="flex items-center gap-1">
+          <AppearanceButton />
+          <LanguageToggle />
+        </div>
       </header>
       <main className="flex flex-1 items-start justify-center px-4 pb-12 pt-6 sm:items-center">
         <div className="w-full max-w-md">
@@ -119,6 +192,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 {t('business.switch')}
               </Link>
             )}
+            <AppearanceButton />
             <LanguageToggle />
             <button
               type="button"

@@ -1,16 +1,19 @@
 import '@fontsource-variable/inter'
-import '@fontsource/ibm-plex-sans-arabic/400.css'
-import '@fontsource/ibm-plex-sans-arabic/600.css'
-import '@fontsource/ibm-plex-sans-arabic/700.css'
+import '@fontsource-variable/noto-sans-arabic'
 import './index.css'
 import './i18n'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import App from './app/App'
+import { applyAppearance, watchSystemMode } from './app/theme'
 
 // Service worker: caches the app shell so the PWA opens offline. Updates apply on next load.
 registerSW({ immediate: true })
+
+// Saved accent colour and light/dark mode, applied before the first paint.
+applyAppearance()
+watchSystemMode()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

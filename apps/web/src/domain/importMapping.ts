@@ -19,28 +19,45 @@ const ALIASES: Record<keyof ImportRow, string[]> = {
   description: ['description', 'details', 'الوصف'],
 }
 
+// "sku (required)", "Name *" and "name_en" all normalise to the same key.
 const norm = (h: string) =>
   h
+    .replace(/\(.*?\)|\*/g, '')
     .trim()
     .toLowerCase()
     .replace(/[_\s]+/g, ' ')
 
-export const TEMPLATE_HEADERS: (keyof ImportRow)[] = [
-  'sku',
-  'name_en',
-  'name_ar',
-  'category',
-  'brand',
-  'unit',
-  'barcode',
-  'selling_price',
-  'purchase_price',
-  'wholesale_price',
-  'tax_code',
-  'min_stock',
-  'warranty_months',
-  'description',
+export interface TemplateColumn {
+  key: keyof ImportRow
+  required: boolean
+  examples: [string, string]
+}
+
+/** The import template: column order, whether a value is required, and two example rows. */
+export const TEMPLATE_COLUMNS: TemplateColumn[] = [
+  { key: 'sku', required: true, examples: ['EXAMPLE-IPH15-128', 'EXAMPLE-CBL-USBC'] },
+  { key: 'name_en', required: true, examples: ['iPhone 15 128GB Black', 'USB-C cable 1 m'] },
+  { key: 'name_ar', required: false, examples: ['آيفون 15 سعة 128 جيجا أسود', 'كابل USB-C ‏1 متر'] },
+  { key: 'category', required: false, examples: ['Mobiles', 'Accessories'] },
+  { key: 'brand', required: false, examples: ['Apple', 'Anker'] },
+  { key: 'unit', required: false, examples: ['pcs', 'pcs'] },
+  { key: 'barcode', required: false, examples: ['0194253401230', ''] },
+  { key: 'selling_price', required: false, examples: ['329.000', '3.500'] },
+  { key: 'purchase_price', required: false, examples: ['295.0000', '1.2000'] },
+  { key: 'wholesale_price', required: false, examples: ['315.000', ''] },
+  { key: 'tax_code', required: false, examples: ['STD', 'STD'] },
+  { key: 'min_stock', required: false, examples: ['2', '10'] },
+  { key: 'warranty_months', required: false, examples: ['12', ''] },
+  { key: 'description', required: false, examples: ['', 'Fast charging, braided'] },
 ]
+
+/** CSV text for the downloadable template: labelled headers plus two example rows. */
+export function templateCsv(): string {
+  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+  const header = TEMPLATE_COLUMNS.map((c) => `${c.key} (${c.required ? 'required' : 'optional'})`)
+  const rows = [0, 1].map((i) => TEMPLATE_COLUMNS.map((c) => esc(c.examples[i])))
+  return [header, ...rows].map((r) => r.join(',')).join('\n') + '\n'
+}
 
 /** Map header cells to fields; unknown columns are ignored. */
 export function mapHeaders(headers: string[]): (keyof ImportRow | null)[] {
@@ -75,6 +92,7 @@ export function toImportRows(table: unknown[][]): { rows: ImportRow[]; fields: (
       if (v !== '') row[f] = v
     })
     if (Object.keys(row).length === 0) continue
+    if (row.sku && /^EXAMPLE-/i.test(row.sku)) continue // template example rows
     rows.push({ sku: '', name_en: '', ...row } as ImportRow)
   }
   return { rows, fields }

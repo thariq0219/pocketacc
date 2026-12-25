@@ -201,7 +201,7 @@ export function PendingView({ membership }: { membership: Membership }) {
           {profile?.is_platform_admin && (
             <Link
               to="/admin"
-              className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
+              className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-on-brand hover:bg-brand-800"
             >
               {t('pending.reviewAsAdmin')}
             </Link>

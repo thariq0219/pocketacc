@@ -8,9 +8,9 @@ import { useBusiness, useLocalName } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { useErrorText } from '../components/hooks'
 import { ProductPicker, type PickedItem } from '../components/ProductPicker'
-import { Alert, Button, Card, Checkbox, Code, EmptyState, MoneyText, PageHeader, Table, Td, Th } from '../components/ui'
+import { Alert, Badge, Button, Card, Checkbox, Code, EmptyState, MoneyText, PageHeader, Table, Td, Th } from '../components/ui'
 import { catalogService, type ImportResult, type ImportRow } from '../data/api/catalog'
-import { chunk, TEMPLATE_HEADERS, toImportRows } from '../domain/importMapping'
+import { chunk, TEMPLATE_COLUMNS, templateCsv, toImportRows } from '../domain/importMapping'
 import { isValidEan13 } from '../domain/lines'
 import { CatalogNav } from './products'
 
@@ -110,10 +110,7 @@ export function ImportPage() {
       <PageHeader
         title={t('importer.title')}
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => download('pocketacc-products-template.csv', TEMPLATE_HEADERS.join(',') + '\n')}
-          >
+          <Button variant="secondary" onClick={() => download('pocketacc-products-template.csv', templateCsv())}>
             {t('importer.template')}
           </Button>
         }
@@ -121,6 +118,7 @@ export function ImportPage() {
       <CatalogNav />
       <Card className="space-y-4">
         <p className="text-sm text-slate-600">{t('importer.intro')}</p>
+        <ColumnGuide />
         <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-4 text-sm font-semibold text-brand-700 ring-1 ring-slate-300 hover:bg-slate-50">
           {fileName || t('importer.chooseFile')}
           <input
@@ -367,5 +365,46 @@ export function LabelsPage() {
         )}
       </div>
     </AppLayout>
+  )
+}
+
+/** Which columns the import understands, which are required, and what goes in them. */
+function ColumnGuide() {
+  const { t } = useTranslation()
+  return (
+    <details className="rounded-xl ring-1 ring-slate-200" open>
+      <summary className="min-h-11 cursor-pointer content-center px-4 text-sm font-semibold">{t('importer.guideTitle')}</summary>
+      <div className="px-4 pb-4">
+        <Table>
+          <thead className="bg-slate-50">
+            <tr>
+              <Th>{t('importer.column')}</Th>
+              <Th>{t('importer.requiredQ')}</Th>
+              <Th>{t('importer.meaning')}</Th>
+              <Th>{t('importer.example')}</Th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {TEMPLATE_COLUMNS.map((c) => (
+              <tr key={c.key}>
+                <Td>
+                  <Code>{c.key}</Code>
+                </Td>
+                <Td>
+                  <Badge tone={c.required ? 'red' : 'slate'}>{t(c.required ? 'importer.required' : 'common.optional')}</Badge>
+                </Td>
+                <Td className="text-slate-600">{t(`importer.columns.${c.key}`)}</Td>
+                <Td>{c.examples[0] && <Code>{c.examples[0]}</Code>}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+        <ul className="mt-3 list-disc space-y-1 ps-5 text-xs text-slate-600">
+          <li>{t('importer.noteExamples')}</li>
+          <li>{t('importer.noteNumbers')}</li>
+          <li>{t('importer.noteExcel')}</li>
+        </ul>
+      </div>
+    </details>
   )
 }
