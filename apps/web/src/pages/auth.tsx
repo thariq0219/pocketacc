@@ -8,6 +8,14 @@ import { toAppError } from '../data/api/errors'
 import { authService } from '../data/api/services'
 import { emailSchema, mobileSchema, passwordSchema } from '../domain/validation'
 import type { Language } from '../i18n'
+import { pendingInvite } from '../lib/invite'
+import { APP_ORIGIN, hostSubdomain } from '../lib/tenantHost'
+
+/**
+ * A business address (<shop>.pocketacc.app) is for that business's team: there, only someone
+ * holding an invitation creates an account. Everyone else signs up at app.pocketacc.app.
+ */
+const signUpHere = (invited: boolean) => !hostSubdomain() || invited || Boolean(pendingInvite())
 
 function useErrorText() {
   const { t } = useTranslation()
@@ -73,12 +81,21 @@ export function LoginPage() {
           <Link to="/forgot-password" className="text-brand-700 hover:underline">
             {t('auth.forgotPassword')}
           </Link>
-          <span>
-            {t('auth.noAccount')}{' '}
-            <Link to="/signup" className="font-semibold text-brand-700 hover:underline">
-              {t('auth.createAccount')}
-            </Link>
-          </span>
+          {signUpHere(false) ? (
+            <span>
+              {t('auth.noAccount')}{' '}
+              <Link to="/signup" className="font-semibold text-brand-700 hover:underline">
+                {t('auth.createAccount')}
+              </Link>
+            </span>
+          ) : (
+            <span className="text-slate-600">
+              {t('auth.teamOnly')}{' '}
+              <a href={`${APP_ORIGIN}/signup`} className="font-semibold text-brand-700 hover:underline">
+                {t('auth.registerElsewhere')}
+              </a>
+            </span>
+          )}
         </div>
       </form>
     </AuthLayout>
@@ -129,6 +146,26 @@ export function SignUpPage() {
       setBusy(false)
     }
   }
+
+  if (!signUpHere(Boolean(invitedEmail)))
+    return (
+      <AuthLayout title={t('auth.signUpTitle')}>
+        <div className="space-y-4">
+          <Alert tone="info">{t('auth.signUpTeamOnly')}</Alert>
+          <a
+            href={`${APP_ORIGIN}/signup`}
+            className="flex min-h-11 items-center justify-center rounded-lg bg-brand-700 px-4 font-semibold text-on-brand hover:bg-brand-800"
+          >
+            {t('auth.registerElsewhere')}
+          </a>
+          <p className="text-center text-sm">
+            <Link to="/login" className="text-brand-700 hover:underline">
+              {t('auth.signIn')}
+            </Link>
+          </p>
+        </div>
+      </AuthLayout>
+    )
 
   return (
     <AuthLayout title={t('auth.signUpTitle')}>

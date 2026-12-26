@@ -77,6 +77,7 @@ export function OnboardingPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    if (hostSubdomain()) return
     const parsed = businessRegistrationSchema.safeParse({ ...form, subdomain })
     if (!parsed.success) {
       const errs: Record<string, string> = {}
@@ -123,6 +124,16 @@ export function OnboardingPage() {
     <AppLayout>
       <div className="mx-auto max-w-2xl">
         <h1 className="text-2xl font-bold">{t('onboarding.title')}</h1>
+        {hostSubdomain() && (
+          <div className="mt-3">
+            <Alert tone="info">
+              {t('onboarding.registerAtApp')}{' '}
+              <a href={`${APP_ORIGIN}/onboarding`} className="font-semibold underline">
+                app.pocketacc.app
+              </a>
+            </Alert>
+          </div>
+        )}
         <p className="mb-6 mt-1 text-sm text-slate-500">{t('onboarding.intro')}</p>
         <Card>
           <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2" noValidate>

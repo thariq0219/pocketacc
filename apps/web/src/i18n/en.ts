@@ -338,6 +338,10 @@ const en = {
     reference: 'Reference',
   },
   auth: {
+    teamOnly: "This address is for this business's team.",
+    registerElsewhere: 'Register a new business at app.pocketacc.app',
+    signUpTeamOnly:
+      'Accounts here are for staff invited by this business. Open the invitation link from your email, or register your own business at app.pocketacc.app.',
     linkExpired:
       'This email link has expired or was already used. If you already confirmed your email, just sign in; otherwise sign up again to get a new link.',
     linkFailed: 'This email link could not be used. Sign in, or ask for a new link.',
@@ -365,6 +369,7 @@ const en = {
     passwordUpdated: 'Your password has been updated.',
   },
   onboarding: {
+    registerAtApp: 'This address belongs to another business. Register a new business at',
     address: 'Your PocketAcc address',
     addressHelp: 'Your team signs in here; it shows your name and logo. It cannot be changed later.',
     title: 'Register your business',
