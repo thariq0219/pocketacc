@@ -107,7 +107,9 @@
 - Supplier payment vouchers (migration 30): every payment to a supplier gets a number (PV-2026-00001, also bills paid at once; earlier payments were numbered in date order). Print or share the voucher (80 mm, 58 mm or A4) right after recording a payment, or from the supplier statement. It shows the supplier, amount, method, reference, the bill paid, what is still owed, and signature lines.
 - Proformas: one-off lines (migration 31) for a service or an item not in the catalog: description, quantity, price and VAT, with no stock effect. When the proforma is converted, each one-off line is first turned into an item (quick add with its name and price) or matched to an existing item, then sold at the proforma price.
 - Sales screen shortcuts: F2 search, F4 pay, F6 customer, F9 clear sale. Quick buttons (Settings › Sales screen quick buttons, up to 24, owner or manager) add an item with one tap; Alt+1 to Alt+9 press the first nine.
+- Several of one item at once: type the quantity and * before scanning (12* then scan adds 12). Works with search too (3*cable).
 ### Fixed
+- Product import (migration 32): a unit is found by its code or name (pcs, Piece, Bag), and a unit the business does not have yet is created instead of failing with "Unknown unit". Barcodes that Excel turned into 6.29E+12 (digits lost) get a clear message and a warning before import: upload the .xlsx file, or format the barcode column as Text.
 - Product import: a file without a SKU column could not be started (SKUs are made from the names). A file whose column names are not recognised now says so instead of showing nothing. More column names are recognised (item, product, unit price, sale price, cost, bar code, …).
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.

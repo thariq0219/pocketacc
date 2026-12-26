@@ -406,6 +406,17 @@ describe('POS', () => {
     expect(screen.getByRole('combobox')).toHaveFocus()
   })
 
+  it('"3*" before a scan adds three of the item', async () => {
+    api.openSession.mockResolvedValue(session)
+    const user = userEvent.setup()
+    renderPos()
+    const box = await screen.findByRole('combobox')
+    await user.type(box, '3*6291041500213{Enter}')
+    await screen.findByText('Charger 20W')
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Charge(?!r)/ })).toHaveTextContent('3.150'))
+    expect(box).toHaveValue('')
+  })
+
   it('asks for the price of an open-price item; a cashier may set it', async () => {
     api.openSession.mockResolvedValue(session)
     const user = userEvent.setup()

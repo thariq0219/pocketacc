@@ -52,6 +52,8 @@ export function ImportPage() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
   const [error, setError] = useState('')
+  // Excel saves long numbers in CSV as 6.29E+12: the barcode digits are gone.
+  const scientific = rows.filter((r) => /^\d+([.,]\d+)?e\+?\d+$/i.test(r.barcode ?? '')).length
 
   const onFile = async (file: File) => {
     setError('')
@@ -137,6 +139,7 @@ export function ImportPage() {
             }}
           />
         </label>
+        {scientific > 0 && <Alert tone="warning">{t('importer.scientificBarcodes', { count: scientific })}</Alert>}
         {missing.length > 0 && <Alert>{t('importer.missingColumns', { columns: missing.join(', ') })}</Alert>}
         {rows.length > 0 && (
           <>

@@ -675,7 +675,7 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
     const allows = units.data?.find((u) => u.id === p.unit_id)?.allows_decimal ?? false
     const item = toCartItem(p, allows)
     if (item.open_price) setPricing(item)
-    else setCart((c) => addItem(c, item))
+    else setCart((c) => addItem(c, item, p.quantity ?? '1'))
   }
 
   const branchObj = branches.data?.find((b) => b.id === branch)

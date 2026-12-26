@@ -57,6 +57,18 @@ describe('product import', () => {
     ])
   })
 
+  it('warns when Excel turned barcodes into 6.29E+12', async () => {
+    const user = userEvent.setup()
+    const { container } = show()
+    await user.upload(
+      container.querySelector('input[type=file]')!,
+      csv(
+        'name_en,sku,unit,barcode,selling_price\nBlue Ballpoint Pen,PA-00008,pcs,6.29E+12,0.255\nLaundry Detergent 2kg,PA-00015,bag,6.29E+12,3.23\n',
+      ),
+    )
+    expect(await screen.findByText(/2 barcodes look like 6.29E\+12/)).toBeInTheDocument()
+  })
+
   it('explains a file whose columns it does not recognise', async () => {
     const user = userEvent.setup()
     const { container } = show()

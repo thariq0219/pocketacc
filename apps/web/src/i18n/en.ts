@@ -157,6 +157,8 @@ const en = {
     unreadable: 'This file could not be read. Use CSV (UTF-8) or .xlsx.',
     tooMany: 'At most {{max}} rows per file.',
     missingColumns: 'Missing required columns: {{columns}}',
+    scientificBarcodes:
+      '{{count}} barcodes look like 6.29E+12: Excel shortened them and the digits are lost, so those rows will not import. Upload the .xlsx file instead of a CSV saved by Excel, or format the barcode column as Text.',
     noRows:
       'No products found in this file. The first row must hold the column names (at least a name column, e.g. "name" or "item name"); download the template to see them.',
     rows: '{{count}} rows found. First 10:',
@@ -578,7 +580,8 @@ const en = {
     chooseCustomer: 'Choose customer',
     title: 'Point of sale',
     scanHint: 'Scan a barcode or search to add items.',
-    shortcuts: 'Keys: F2 search · F4 pay · F6 customer · F9 clear sale · Alt+1 to Alt+9 quick buttons',
+    shortcuts:
+      'Several of one item: type 12* then scan. Keys: F2 search · F4 pay · F6 customer · F9 clear sale · Alt+1 to Alt+9 quick buttons',
     quickButtons: 'Quick buttons',
     cartEmpty: 'The cart is empty.',
     price: 'Price',
@@ -1193,7 +1196,9 @@ const en = {
     variants_required: 'Add at least one variant.',
     too_many_variants: 'At most 200 variants per product.',
     invalid_product: 'Some product details are invalid.',
-    invalid_unit: 'Unknown unit.',
+    invalid_unit: 'Unknown unit (a unit name can have up to 40 characters).',
+    barcode_scientific:
+      'Excel changed this barcode to a short number like 6.29E+12 and its digits are lost. Upload the .xlsx file instead of CSV, or format the barcode column as Text and type the barcodes again.',
     invalid_tax_code: 'Unknown VAT code.',
     invalid_image_path: 'Invalid image.',
     product_not_found: 'Product not found.',

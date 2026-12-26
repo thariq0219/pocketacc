@@ -189,7 +189,7 @@ function PosScreen({
   const device = useLocalDevice(businessId, pos.branchId)
   const offlineIssue = offlineBlock(device)
 
-  const [pricing, setPricing] = useState<CartItemSource | null>(null)
+  const [pricing, setPricing] = useState<(CartItemSource & { quantity?: string }) | null>(null)
   // Quick add: staff who sell may create a missing item here (product.quick_add).
   const [quickAdd, setQuickAdd] = useState<string | null>(null)
   const canQuickAdd = canWrite('product.quick_add') || canWrite('product.write')
@@ -226,8 +226,8 @@ function PosScreen({
   const onPick = (p: Parameters<Parameters<typeof ProductPicker>[0]['onPick']>[0]) => {
     const allows = units.data?.find((u) => u.id === p.unit_id)?.allows_decimal ?? false
     const item = toCartItem(p, allows)
-    if (item.open_price) setPricing(item)
-    else setCart((c) => addItem(c, item))
+    if (item.open_price) setPricing({ ...item, quantity: p.quantity })
+    else setCart((c) => addItem(c, item, p.quantity ?? '1'))
   }
 
   const newSale = () => {
@@ -330,7 +330,7 @@ function PosScreen({
                   label={pricing.label}
                   onClose={() => setPricing(null)}
                   onConfirm={(price) => {
-                    setCart((c) => addItem(c, pricing, '1', price))
+                    setCart((c) => addItem(c, pricing, pricing.quantity ?? '1', price))
                     setPricing(null)
                   }}
                 />

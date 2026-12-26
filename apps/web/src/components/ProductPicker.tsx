@@ -9,6 +9,7 @@ import type { CachedItem } from '../lib/offline/db'
 import { useOnline } from '../lib/offline/hooks'
 import { useDebounced } from './hooks'
 import { Code } from './ui'
+import { splitQuantity } from '../domain/scanInput'
 
 /** Lets the sales screen focus the search box (F2) and add an item by its code (quick buttons). */
 export interface PickerHandle {
@@ -29,6 +30,8 @@ export interface PickedItem {
   price_includes_vat: boolean
   unit_id: string
   open_price: boolean
+  /** Typed before the code as "12*" (then scan): how many to add. */
+  quantity?: string
 }
 
 /**
@@ -59,7 +62,8 @@ export function ProductPicker({
   const [variantsOf, setVariantsOf] = useState<ProductDetail | null>(null)
   const [error, setError] = useState('')
   const [cachedChoices, setCachedChoices] = useState<CachedItem[] | null>(null)
-  const q = useDebounced(text.trim())
+  const { quantity, term } = splitQuantity(text)
+  const q = useDebounced(term)
   const input = useRef<HTMLInputElement>(null)
   const online = useOnline()
 
@@ -81,6 +85,9 @@ export function ProductPicker({
   })
   const hits = (results.data ?? []).filter((h) => !stockOnly || (h.kind === 'online' ? h.p.track_stock : h.item.track_stock))
 
+  // Adds the quantity typed before the code ("12*"), if any.
+  const emit = (item: PickedItem) => onPick(quantity ? { ...item, quantity } : item)
+
   const reset = () => {
     setText('')
     setVariantsOf(null)
@@ -89,7 +96,7 @@ export function ProductPicker({
   }
 
   const chooseCached = (i: CachedItem) => {
-    onPick({
+    emit({
       product_id: i.product_id,
       variant_id: i.variant_id,
       sku: i.sku,
@@ -114,7 +121,7 @@ export function ProductPicker({
       }
       return
     }
-    onPick({
+    emit({
       product_id: p.id,
       variant_id: null,
       sku: p.sku,
@@ -130,7 +137,7 @@ export function ProductPicker({
   }
 
   const chooseVariant = (d: ProductDetail, v: ProductDetail['variants'][number]) => {
-    onPick({
+    emit({
       product_id: d.id,
       variant_id: v.id,
       sku: v.sku,
@@ -158,7 +165,7 @@ export function ProductPicker({
 
   // Enter = scanner: exact barcode/SKU first, otherwise the single search result.
   // viaButton: a quick button on the sales screen (its SKU), not what was typed.
-  const onEnter = async (code = text.trim(), viaButton = false) => {
+  const onEnter = async (code = term, viaButton = false) => {
     if (!code) return
     const offlineLookup = async () => {
       const found = (await lookupCached(businessId, code)).filter((i) => !stockOnly || i.track_stock)
@@ -177,7 +184,7 @@ export function ProductPicker({
           if (v) return chooseVariant(d, v)
         }
         if (d.has_variants) return setVariantsOf(d)
-        onPick({
+        emit({
           product_id: d.id,
           variant_id: null,
           sku: d.sku,

@@ -198,7 +198,7 @@ describe('import', () => {
           business_id: biz,
           rows: [
             { sku: 'IMP-1', name_en: 'Imported 1', category: 'Chargers', brand: 'Anker', selling_price: '3.500' },
-            { sku: 'IMP-2', name_en: 'Imported 2', unit: 'nope' },
+            { sku: 'IMP-2', name_en: 'Imported 2', unit: 'x'.repeat(41) },
             { sku: 'IMP-1', name_en: 'Duplicate in file' },
             { sku: '', name_en: 'No SKU' },
           ],
