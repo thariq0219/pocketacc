@@ -108,7 +108,7 @@ declare
   v_open     numeric;
   v_credit   numeric;
   v_refund   numeric;
-  v_seen     int[] := '{}';
+  v_seen     int[] := '{}'::int[];
 begin
   select * into v_s from public.sales where id = v_sale for update;
   if not found or not app.can_write(v_s.business_id, 'sale.return')
