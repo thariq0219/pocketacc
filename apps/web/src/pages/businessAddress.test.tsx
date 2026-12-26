@@ -126,6 +126,7 @@ describe('business address', () => {
     renderWith(<SettingsPage />)
     expect(await screen.findByText('bliss.pocketacc.app')).toBeInTheDocument()
     expect(screen.getByText(/Your address is permanent/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'hello@pocketacc.app' })).toHaveAttribute('href', 'mailto:hello@pocketacc.app')
     expect(screen.queryByLabelText('Address')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Remove address' })).not.toBeInTheDocument()
   })

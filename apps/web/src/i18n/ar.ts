@@ -398,7 +398,7 @@ const ar: Dictionary = {
       rejected: 'مرفوض',
       suspended: 'موقوف',
     },
-    readOnlyBanner: 'هذا النشاط في وضع القراءة فقط. تواصل مع مسؤول المنصة للتجديد أو إعادة التفعيل.',
+    readOnlyBanner: 'هذا النشاط في وضع القراءة فقط. للتجديد أو إعادة التفعيل راسل PocketAcc على hello@pocketacc.app.',
   },
   dashboard: {
     title: 'لوحة التحكم',
@@ -468,8 +468,9 @@ const ar: Dictionary = {
     usage: 'المستخدمون في هذا النشاط',
     usageCount: '{{used}} من {{limit}}',
     full: 'تم بلوغ الحد',
-    limitHelp: 'يُحتسب الموظفون النشطون والدعوات المفتوحة ضمن الحد. تحتاج مستخدمين أكثر؟ تواصل مع PocketAcc لرفع الحد.',
-    fullHelp: 'كل الأماكن مشغولة. أوقف أحد الموظفين أو ألغِ دعوة، أو تواصل مع PocketAcc لرفع الحد.',
+    limitHelp:
+      'يُحتسب الموظفون النشطون والدعوات المفتوحة ضمن الحد. تحتاج مستخدمين أكثر؟ راسل PocketAcc على hello@pocketacc.app لرفع الحد.',
+    fullHelp: 'كل الأماكن مشغولة. أوقف أحد الموظفين أو ألغِ دعوة، أو راسل PocketAcc على hello@pocketacc.app لرفع الحد.',
     invite: 'إضافة موظف',
     inviteHelp: 'أدخل البريد الإلكتروني والدور. ستحصل على رابط ترسله له؛ يسجّل أو يدخل بهذا البريد ثم يفتح الرابط.',
     role: 'الدور',
@@ -825,7 +826,7 @@ const ar: Dictionary = {
       label: 'العنوان',
       current: 'العنوان الحالي:',
       saved: 'تم الحفظ. عنوانك هو {{address}}',
-      locked: 'عنوانك دائم. لتغييره تواصل مع دعم PocketAcc.',
+      locked: 'عنوانك دائم. لتغييره راسل دعم PocketAcc على hello@pocketacc.app.',
       confirm: 'استخدام {{address}} عنوانًا لك؟ لا يمكن تغييره لاحقًا.',
       status: {
         ok: 'متاح',
@@ -956,7 +957,7 @@ const ar: Dictionary = {
     method: { cash: 'نقدًا', card: 'بطاقة', bank_transfer: 'تحويل بنكي' },
   },
   errors: {
-    subdomain_locked: 'لا يمكن تغيير عنوانك. تواصل مع دعم PocketAcc.',
+    subdomain_locked: 'لا يمكن تغيير عنوانك. راسل دعم PocketAcc على hello@pocketacc.app.',
     invalid_subdomain: 'استخدم من 3 إلى 30 حرفًا إنجليزيًا (a–z) أو أرقامًا أو شرطات، دون شرطة في البداية أو النهاية.',
     subdomain_reserved: 'هذا العنوان محجوز. يُرجى اختيار عنوان آخر.',
     subdomain_taken: 'هذا العنوان مستخدم من قِبل نشاط آخر.',

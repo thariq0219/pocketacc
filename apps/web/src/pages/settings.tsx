@@ -5,7 +5,18 @@ import { useBranches, useBusiness, useBusinessProfile } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { DocumentDesignCard } from '../components/DocumentDesign'
 import { useDebounced, useErrorText } from '../components/hooks'
-import { Alert, Button, Card, Checkbox, PageHeader, SelectField, Spinner, TextArea, TextField } from '../components/ui'
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  PageHeader,
+  SelectField,
+  Spinner,
+  SupportText,
+  TextArea,
+  TextField,
+} from '../components/ui'
 import { AppError } from '../data/api/errors'
 import { salesService, type BusinessProfile, type NumberingSetting, type ReceiptPaper } from '../data/api/sales'
 import { formatDocumentNumber, templateError } from '../domain/numbering'
@@ -179,7 +190,9 @@ function AddressCard({ profile }: { profile: BusinessProfile }) {
       )}
       {current ? (
         <>
-          <p className="text-sm text-slate-600">{t('settings.address.locked')}</p>
+          <p className="text-sm text-slate-600">
+            <SupportText text={t('settings.address.locked')} />
+          </p>
           {msg && (
             <div className="mt-3">
               <Alert tone={msg.tone}>{msg.text}</Alert>

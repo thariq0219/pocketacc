@@ -5,7 +5,7 @@ import { useAuth } from '../app/AuthProvider'
 import { usePermissions } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { statusTone } from '../components/status'
-import { Alert, Badge, Button, Card, Checkbox, SelectField, Spinner, TextField } from '../components/ui'
+import { Alert, Badge, Button, Card, Checkbox, SelectField, Spinner, SupportText, TextField } from '../components/ui'
 import { toAppError } from '../data/api/errors'
 import { businessService, type Membership, type Subscription } from '../data/api/services'
 import { businessRegistrationSchema, type BusinessRegistrationForm } from '../domain/validation'
@@ -281,7 +281,11 @@ export function DashboardPage({ membership }: { membership: Membership }) {
   return (
     <AppLayout>
       <div className="space-y-4">
-        {membership.access === 'read_only' && <Alert tone="warning">{t('business.readOnlyBanner')}</Alert>}
+        {membership.access === 'read_only' && (
+          <Alert tone="warning">
+            <SupportText text={t('business.readOnlyBanner')} />
+          </Alert>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold">{t('dashboard.welcome', { name: profile?.full_name || name })}</h1>
           <Badge tone={statusTone(membership.business_status)}>{t(`business.statuses.${membership.business_status}`)}</Badge>

@@ -398,7 +398,7 @@ const en = {
       rejected: 'Rejected',
       suspended: 'Suspended',
     },
-    readOnlyBanner: 'This business is in read-only mode. Contact the platform administrator to renew or reactivate.',
+    readOnlyBanner: 'This business is in read-only mode. To renew or reactivate, email PocketAcc at hello@pocketacc.app.',
   },
   dashboard: {
     title: 'Dashboard',
@@ -469,8 +469,9 @@ const en = {
     usageCount: '{{used}} of {{limit}}',
     full: 'Limit reached',
     limitHelp:
-      'Active staff and open invitations count towards the limit. Need more users? Contact PocketAcc and we will raise it.',
-    fullHelp: 'All user places are taken. Suspend someone, cancel an invitation, or contact PocketAcc to raise the limit.',
+      'Active staff and open invitations count towards the limit. Need more users? Email PocketAcc at hello@pocketacc.app and we will raise it.',
+    fullHelp:
+      'All user places are taken. Suspend someone, cancel an invitation, or email PocketAcc at hello@pocketacc.app to raise the limit.',
     invite: 'Add a staff member',
     inviteHelp: 'Enter their email and role. You get a link to send them; they sign up or sign in with that email and open it.',
     role: 'Role',
@@ -828,7 +829,7 @@ const en = {
       label: 'Address',
       current: 'Current address:',
       saved: 'Saved. Your address is {{address}}',
-      locked: 'Your address is permanent. To change it, contact PocketAcc support.',
+      locked: 'Your address is permanent. To change it, email PocketAcc support at hello@pocketacc.app.',
       confirm: 'Use {{address}} as your address? It cannot be changed later.',
       status: {
         ok: 'Available',
@@ -959,7 +960,7 @@ const en = {
     method: { cash: 'Cash', card: 'Card', bank_transfer: 'Bank transfer' },
   },
   errors: {
-    subdomain_locked: 'Your address cannot be changed. Contact PocketAcc support.',
+    subdomain_locked: 'Your address cannot be changed. Email PocketAcc support at hello@pocketacc.app.',
     invalid_subdomain: 'Use 3–30 letters (a–z), numbers or dashes, not starting or ending with a dash.',
     subdomain_reserved: 'This address is reserved. Please choose another.',
     subdomain_taken: 'This address is already used by another business.',

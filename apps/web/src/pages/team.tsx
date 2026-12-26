@@ -15,6 +15,7 @@ import {
   PageHeader,
   SelectField,
   Spinner,
+  SupportText,
   TextField,
 } from '../components/ui'
 import { inviteLink, teamService, type TeamMember, type TeamRole } from '../data/api/team'
@@ -92,11 +93,17 @@ export function TeamPage() {
                   style={{ width: `${d.limit ? Math.min(100, Math.round((d.used / d.limit) * 100)) : 0}%` }}
                 />
               </div>
-              <p className="mt-2 text-xs text-slate-500">{t('team.limitHelp')}</p>
+              <p className="mt-2 text-xs text-slate-500">
+                <SupportText text={t('team.limitHelp')} />
+              </p>
             </Card>
 
             {writable && !full && <InviteCard roles={d.roles} branches={activeBranches} onDone={refresh} />}
-            {writable && full && <Alert tone="warning">{t('team.fullHelp')}</Alert>}
+            {writable && full && (
+              <Alert tone="warning">
+                <SupportText text={t('team.fullHelp')} />
+              </Alert>
+            )}
 
             <Card>
               <h2 className="mb-2 font-semibold">{t('team.members')}</h2>

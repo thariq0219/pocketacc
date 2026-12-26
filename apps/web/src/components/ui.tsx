@@ -337,3 +337,20 @@ export function Code({ children }: { children: ReactNode }) {
     </span>
   )
 }
+
+export const SUPPORT_EMAIL = 'hello@pocketacc.app'
+
+/** Text with the PocketAcc support address made into an email link. */
+export function SupportText({ text }: { text: string }) {
+  const at = text.indexOf(SUPPORT_EMAIL)
+  if (at < 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, at)}
+      <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium underline" dir="ltr">
+        {SUPPORT_EMAIL}
+      </a>
+      {text.slice(at + SUPPORT_EMAIL.length)}
+    </>
+  )
+}
