@@ -187,6 +187,15 @@ export interface CustomerReceipt {
   allocations: { sale_id: string; invoice_number: string; amount: string }[]
 }
 
+export interface StatementPeriod {
+  from: string | null
+  to: string
+  opening: string
+  closing: string
+  count: number
+  truncated: boolean
+}
+
 export interface CustomerStatement {
   customer: {
     id: string
@@ -197,6 +206,8 @@ export interface CustomerStatement {
     is_active: boolean
   }
   balance: string
+  /** The period shown: opening balance before `from`, closing balance at `to`. */
+  period: StatementPeriod
   open_invoices: {
     sale_id: string
     invoice_number: string
@@ -456,9 +467,14 @@ export const salesService = {
   },
 
   /** Balance, open invoices, account history and recent receipts of one customer. */
-  async customerStatement(businessId: string, customerId: string): Promise<CustomerStatement> {
+  async customerStatement(businessId: string, customerId: string, from?: string, to?: string): Promise<CustomerStatement> {
     return unwrap(
-      supabase.rpc('customer_statement', { p_business: businessId, p_customer: customerId }),
+      supabase.rpc('customer_statement', {
+        p_business: businessId,
+        p_customer: customerId,
+        p_from: from || null,
+        p_to: to || null,
+      }),
     ) as Promise<CustomerStatement>
   },
 
@@ -474,6 +490,8 @@ export const salesService = {
     tendered?: string
     reference?: string
     notes?: string
+    /** Lock the payment to these invoices (amounts must add up); omitted = oldest first. */
+    allocations?: { sale_id: string; amount: string }[]
   }): Promise<CustomerReceiptResult> {
     return unwrap(
       supabase.rpc('receive_customer_payment', {

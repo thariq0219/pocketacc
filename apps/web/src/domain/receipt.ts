@@ -293,3 +293,74 @@ export function buildPaymentReceipt(
     showLogo: settings.receipt_show_logo !== false,
   }
 }
+
+export type StatementEntryKind =
+  'invoice' | 'credit_note' | 'receipt' | 'receipt_void' | 'purchase' | 'purchase_return' | 'payment'
+
+/** Statement of account (customer or supplier) for a period, printed on A4. */
+export interface StatementModel {
+  party: 'customer' | 'supplier'
+  seller: ReceiptModel['seller']
+  name: string
+  mobile: string | null
+  vat_number: string | null
+  from: string | null
+  to: string
+  opening: string
+  closing: string
+  issuedAt: string
+  entries: {
+    date: string
+    kind: StatementEntryKind
+    number: string
+    note: string | null
+    debit: string | null
+    credit: string | null
+    balance: string
+  }[]
+  logo: string | null
+}
+
+export function buildStatement(
+  party: StatementModel['party'],
+  counterparty: { name: string; mobile: string | null; vat_number: string | null },
+  data: {
+    period: { from: string | null; to: string; opening: string; closing: string }
+    entries: {
+      date: string
+      kind: string
+      number: string
+      note: string | null
+      debit: string | null
+      credit: string | null
+      balance: string
+    }[]
+  },
+  business: BusinessProfile,
+  issuedAt: string,
+): StatementModel {
+  const opt = (v: string | null) => (v === null ? null : m(v))
+  return {
+    party,
+    seller: sellerOf(business, ''),
+    name: counterparty.name,
+    mobile: counterparty.mobile,
+    vat_number: counterparty.vat_number,
+    from: data.period.from,
+    to: data.period.to,
+    opening: Money.of(String(data.period.opening)).toString(),
+    closing: Money.of(String(data.period.closing)).toString(),
+    issuedAt,
+    entries: data.entries.map((e) => ({
+      date: e.date,
+      kind: e.kind as StatementEntryKind,
+      number: e.number,
+      // Payment methods are codes; only free-text notes print.
+      note: e.kind === 'receipt' || e.kind === 'payment' ? null : e.note,
+      debit: opt(e.debit),
+      credit: opt(e.credit),
+      balance: Money.of(String(e.balance)).toString(),
+    })),
+    logo: null,
+  }
+}

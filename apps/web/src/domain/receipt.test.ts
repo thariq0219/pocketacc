@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { BusinessProfile, SaleDetail } from '../data/api/sales'
-import { branchLabel, buildProformaReceipt, buildReceipt, qtyText, receiptDate, safeAccent, safeTemplate } from './receipt'
+import {
+  branchLabel,
+  buildPaymentReceipt,
+  buildProformaReceipt,
+  buildReceipt,
+  buildStatement,
+  qtyText,
+  receiptDate,
+  safeAccent,
+  safeTemplate,
+} from './receipt'
 
 const business: BusinessProfile = {
   id: 'b',
@@ -232,5 +242,57 @@ describe('receipt edge cases', () => {
       { id: 'b', method: 'cash', amount: '2.100', tendered: null, change_given: '0.000', reference: null, received_at: '' },
     ]
     expect(buildReceipt(d, business, 'Main').tendered).toBe('7.100')
+  })
+})
+
+describe('payment receipts and statements', () => {
+  it('payment receipt: 3-decimal amounts, the business paper and the remaining balance', () => {
+    const r = buildPaymentReceipt(
+      {
+        number: 'RCV-2026-00001',
+        created_at: '2026-12-26T08:00:00Z',
+        status: 'posted',
+        method: 'card',
+        amount: 12.5 as unknown as string,
+        reference: 'APP-1',
+        allocations: [{ sale_id: 's', invoice_number: 'INV-1', amount: '12.5' }],
+      },
+      { name: 'Salim', mobile: null },
+      business,
+      'Main',
+      '3.5',
+    )
+    expect(r).toMatchObject({
+      amount: '12.500',
+      balance: '3.500',
+      paper: '58mm',
+      voided: false,
+      allocations: [{ invoice_number: 'INV-1', amount: '12.500' }],
+    })
+    expect(r.seller).toMatchObject({ branch: 'Main', vat_number: 'OM1100223344' })
+    expect(
+      buildPaymentReceipt({ ...r, created_at: r.issuedAt, status: 'voided', allocations: [] }, r.customer, business, '', null),
+    ).toMatchObject({ voided: true, balance: null })
+  })
+
+  it('statement: amounts normalised; payment methods are not printed as notes', () => {
+    const s = buildStatement(
+      'customer',
+      { name: 'Salim', mobile: null, vat_number: null },
+      {
+        period: { from: '2026-12-01', to: '2026-12-31', opening: '5', closing: '7.25' },
+        entries: [
+          { date: '2026-12-02', kind: 'invoice', number: 'INV-1', note: null, debit: '10', credit: null, balance: '15' },
+          { date: '2026-12-03', kind: 'receipt', number: 'RCV-1', note: 'card', debit: null, credit: '7.75', balance: '7.25' },
+        ],
+      },
+      business,
+      '2026-12-31T10:00:00Z',
+    )
+    expect(s).toMatchObject({ opening: '5.000', closing: '7.250', party: 'customer' })
+    expect(s.entries.map((e) => [e.debit, e.credit, e.balance, e.note])).toEqual([
+      ['10.000', null, '15.000', null],
+      [null, '7.750', '7.250', null],
+    ])
   })
 })

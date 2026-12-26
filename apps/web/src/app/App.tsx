@@ -137,6 +137,7 @@ export default function App() {
             <Route path="/stock/adjust" element={biz(<Pages.AdjustmentPage />)} />
             <Route path="/stock/movements/:productId" element={biz(<Pages.MovementsPage />)} />
             <Route path="/suppliers" element={biz(<Pages.SuppliersPage />)} />
+            <Route path="/suppliers/:id/statement" element={biz(<Pages.SupplierStatementPage />)} />
             <Route path="/purchases" element={biz(<Pages.PurchasesPage />)} />
             <Route path="/purchases/new" element={biz(<Pages.PurchaseEditorPage />)} />
             <Route path="/purchases/orders" element={biz(<Pages.PurchaseOrdersPage />)} />

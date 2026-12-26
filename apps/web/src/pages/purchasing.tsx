@@ -178,6 +178,14 @@ export function SuppliersPage() {
                   )}
                   <Td end>
                     <div className="flex justify-end gap-1">
+                      {can('purchase.write') && (
+                        <Link
+                          to={`/suppliers/${s.id}/statement`}
+                          className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+                        >
+                          {t('statement.title')}
+                        </Link>
+                      )}
                       {canWrite('purchase.post') && (
                         <Button variant="ghost" onClick={() => setPay(s)}>
                           {t('suppliers.recordPayment')}

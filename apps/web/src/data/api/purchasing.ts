@@ -3,6 +3,7 @@ import { supabase } from './supabaseClient'
 import { unwrap } from './services'
 import { AppError } from './errors'
 import { ASSETS_BUCKET } from './storage'
+import type { StatementPeriod } from './sales'
 
 export interface Supplier {
   id: string
@@ -157,6 +158,23 @@ export const ATTACHMENT_TYPES: Record<string, string> = {
 }
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 
+export interface SupplierStatement {
+  supplier: { id: string; name: string; mobile: string | null; email: string | null; vat_number: string | null }
+  balance: string
+  period: StatementPeriod
+  entries: {
+    at: string
+    date: string
+    kind: 'purchase' | 'purchase_return' | 'payment'
+    id: string
+    number: string
+    debit: string | null
+    credit: string | null
+    balance: string
+    note: string | null
+  }[]
+}
+
 export const purchasingService = {
   async suppliers(businessId: string): Promise<Supplier[]> {
     return ((await unwrap(supabase.from('suppliers').select(supplierCols).eq('business_id', businessId).order('name'))) ??
@@ -171,6 +189,18 @@ export const purchasingService = {
 
   async balances(businessId: string): Promise<SupplierBalance[]> {
     return ((await unwrap(supabase.rpc('supplier_balances', { p_business: businessId }))) ?? []) as SupplierBalance[]
+  },
+
+  /** Statement of account for a supplier over a period (purchases, returns, payments). */
+  async supplierStatement(businessId: string, supplierId: string, from?: string, to?: string): Promise<SupplierStatement> {
+    return unwrap(
+      supabase.rpc('supplier_statement', {
+        p_business: businessId,
+        p_supplier: supplierId,
+        p_from: from || null,
+        p_to: to || null,
+      }),
+    ) as Promise<SupplierStatement>
   },
 
   async recordPayment(p: {

@@ -211,3 +211,100 @@ describe('receiving customer payments', () => {
     expect(summary.outstanding).toBe(total)
   })
 })
+
+describe('payments locked to chosen invoices', () => {
+  it('pays exactly the invoices picked, and the parts must add up', async () => {
+    const c = await newCustomer('Picked')
+    const a = await creditSale(c)
+    const b = await creditSale(c)
+    const r = await receive(c, '4.000', { allocations: [{ sale_id: b.id, amount: '4.000' }] })
+    expect(r.allocations.map((x) => [x.sale_id, x.amount])).toEqual([[b.id, '4.000']])
+    const st = await as<Statement>(owner, 'customer_statement', { p_business: biz, p_customer: c })
+    expect(st.open_invoices.map((o) => [o.sale_id, o.open])).toEqual([
+      [a.id, '10.000'],
+      [b.id, '6.000'],
+    ])
+    await expect(receive(c, '5.000', { allocations: [{ sale_id: b.id, amount: '4.000' }] })).rejects.toThrow(
+      /allocation_mismatch/,
+    )
+    await expect(receive(c, '7.000', { allocations: [{ sale_id: b.id, amount: '7.000' }] })).rejects.toThrow(/invalid_allocation/)
+    const other = await creditSale(await newCustomer('Someone else'))
+    await expect(receive(c, '1.000', { allocations: [{ sale_id: other.id, amount: '1.000' }] })).rejects.toThrow(
+      /invalid_allocation/,
+    )
+  })
+})
+
+describe('statements for a period', () => {
+  it('customer: opening balance before the period, entries inside it, closing at the end', async () => {
+    const c = await newCustomer('Period')
+    await creditSale(c)
+    await receive(c, '3.000')
+    const today = (await db.query<{ d: string }>('select app.business_today($1)::text d', [biz])).rows[0].d
+    const now = await as<Statement & { period: { opening: string; closing: string } }>(owner, 'customer_statement', {
+      p_business: biz,
+      p_customer: c,
+      p_from: today,
+      p_to: today,
+    })
+    expect(now.period).toMatchObject({ opening: '0.000', closing: '7.000' })
+    expect(now.entries.map((e) => e.balance)).toEqual(['10.000', '7.000'])
+    const later = await as<Statement & { period: { opening: string; closing: string } }>(owner, 'customer_statement', {
+      p_business: biz,
+      p_customer: c,
+      p_from: '2099-01-01',
+      p_to: '2099-01-31',
+    })
+    expect(later.period).toMatchObject({ opening: '7.000', closing: '7.000' })
+    expect(later.entries).toEqual([])
+    await expect(
+      as(owner, 'customer_statement', { p_business: biz, p_customer: c, p_from: today, p_to: '2000-01-01' }),
+    ).rejects.toThrow(/invalid_date_range/)
+  })
+
+  it('supplier: purchases, returns and payments with a running balance', async () => {
+    const supplier = await asUser(db, owner, async (tx) => {
+      const r = await tx.query<{ id: string }>(
+        `insert into public.suppliers (business_id, name) values ($1, 'Oman Wholesale') returning id`,
+        [biz],
+      )
+      return r.rows[0].id
+    })
+    const stocked = (
+      await as<{ id: string }>(owner, 'save_product', {
+        p: { business_id: biz, sku: 'BOXES', name_en: 'Boxes', unit_id: pcs, selling_price: '2', tax_code: 'ZERO' },
+      })
+    ).id
+    const purchase = await as<string>(owner, 'save_purchase', {
+      p: {
+        business_id: biz,
+        branch_id: branch,
+        supplier_id: supplier,
+        lines: [{ product_id: stocked, quantity: '10', unit_cost: '1', tax_code: 'ZERO' }],
+      },
+    })
+    await as(owner, 'post_purchase', { p_purchase: purchase })
+    const today = (await db.query<{ d: string }>('select app.business_today($1)::text d', [biz])).rows[0].d
+    await as(owner, 'record_supplier_payment', {
+      p: {
+        business_id: biz,
+        supplier_id: supplier,
+        amount: '4.000',
+        method: 'bank_transfer',
+        paid_at: today,
+        idempotency_key: uuid(),
+      },
+    })
+    const st = await as<{
+      balance: string
+      period: { opening: string; closing: string }
+      entries: { kind: string; debit: string | null; credit: string | null; balance: string }[]
+    }>(owner, 'supplier_statement', { p_business: biz, p_supplier: supplier, p_from: today, p_to: today })
+    expect(st.balance).toBe('6.000')
+    expect(st.entries.map((e) => [e.kind, e.debit, e.credit, e.balance])).toEqual([
+      ['purchase', '10.000', null, '10.000'],
+      ['payment', null, '4.000', '6.000'],
+    ])
+    await expect(as(cashier, 'supplier_statement', { p_business: biz, p_supplier: supplier })).rejects.toThrow(/forbidden/)
+  })
+})

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBranches, useBusiness, useBusinessLogo, useBusinessProfile } from '../app/business'
 import { salesService, type ReceiptPaper } from '../data/api/sales'
@@ -21,6 +21,15 @@ function ShareIcon() {
 
 /** A4 PDF of a document, shared (phones) or downloaded. */
 export function SharePdfButton({ model }: { model: ReceiptModel }) {
+  return (
+    <PdfShareButton fileName={model.number}>
+      <A4Invoice r={{ ...model, paper: 'a4' }} />
+    </PdfShareButton>
+  )
+}
+
+/** PDF of any document rendered off screen at A4 width; shared on phones, downloaded elsewhere. */
+export function PdfShareButton({ fileName, children }: { fileName: string; children: ReactNode }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
@@ -30,8 +39,9 @@ export function SharePdfButton({ model }: { model: ReceiptModel }) {
     setBusy(true)
     setError('')
     try {
-      const file = await elementToPdf(ref.current, `${model.number}.pdf`)
-      await shareOrDownload(file, model.number)
+      const safe = fileName.replace(/[^\w.-]+/g, '-') || 'document'
+      const file = await elementToPdf(ref.current, `${safe}.pdf`)
+      await shareOrDownload(file, fileName)
     } catch {
       setError(t('print.pdfFailed'))
     } finally {
@@ -55,7 +65,7 @@ export function SharePdfButton({ model }: { model: ReceiptModel }) {
       {/* Full-size A4 copy kept off screen; the PDF is drawn from it. */}
       <div aria-hidden="true" className="pointer-events-none fixed top-0" style={{ insetInlineStart: '-10000px' }}>
         <div ref={ref} className="bg-white">
-          <A4Invoice r={{ ...model, paper: 'a4' }} />
+          {children}
         </div>
       </div>
     </>

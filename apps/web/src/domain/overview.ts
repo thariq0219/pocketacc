@@ -26,3 +26,8 @@ export function barHeight(value: string, max: string): number {
 export function maxAmount(values: string[]): string {
   return values.reduce((m, v) => (Money.of(v).compare(m) > 0 ? Money.of(v) : m), Money.zero()).toString()
 }
+
+/** Today on this device as YYYY-MM-DD (statement "to" default). */
+export function localToday(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}

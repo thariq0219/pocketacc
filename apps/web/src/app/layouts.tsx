@@ -189,11 +189,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2">
           <div className="flex min-w-0 items-center gap-3">
-            <Link to="/">
-              <Logo />
+            {/* The shop's own brand; PocketAcc appears only in the footer. */}
+            <Link to="/" className="flex min-w-0 items-center gap-2">
+              {active ? <BusinessMark businessId={active.business_id} /> : <Logo />}
+              {name && <span className="truncate font-semibold text-slate-800">{name}</span>}
             </Link>
-            {active && <BusinessMark businessId={active.business_id} />}
-            {name && <span className="truncate text-sm text-slate-600">· {name}</span>}
           </div>
           <nav className="flex flex-wrap items-center justify-end gap-1">
             {profile?.is_platform_admin && (
@@ -227,6 +227,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <BusinessNav />
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <footer className="no-print pb-6 text-center text-xs text-slate-400">{t('receipt.poweredBy')}</footer>
     </div>
   )
 }

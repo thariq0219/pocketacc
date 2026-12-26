@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -6,7 +6,9 @@ import { useBranches, useBusiness, useBusinessLogo, useBusinessProfile } from '.
 import { AppLayout } from '../app/layouts'
 import { useErrorText } from '../components/hooks'
 import { PaymentReceiptDoc, PrintPortal } from '../components/Receipt'
+import { PdfShareButton } from '../components/SalePrint'
 import { SalesNav } from '../components/SalesNav'
+import { PeriodPicker, StatementToolbar } from '../components/StatementToolbar'
 import {
   Alert,
   Badge,
@@ -25,14 +27,22 @@ import {
   Th,
 } from '../components/ui'
 import { toAppError } from '../data/api/errors'
-import { salesService, type CustomerReceipt, type CustomerStatement, type PaymentMethod } from '../data/api/sales'
+import {
+  salesService,
+  type CustomerReceipt,
+  type CustomerStatement,
+  type PaymentMethod,
+  type ReceiptPaper,
+} from '../data/api/sales'
 import { parseDecimal } from '../domain/lines'
 import { Money, normalizeDigits } from '../domain/money'
-import { branchLabel, buildPaymentReceipt, type PaymentReceiptModel } from '../domain/receipt'
+import { localToday } from '../domain/overview'
+import { branchLabel, buildPaymentReceipt, buildStatement, type PaymentReceiptModel } from '../domain/receipt'
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
 
 const METHODS: PaymentMethod[] = ['cash', 'card', 'bank_transfer']
+const PAPERS: ReceiptPaper[] = ['80mm', '58mm', 'a4']
 
 /**
  * One customer's account: what they owe, open invoices, history, and payments received against
@@ -46,9 +56,15 @@ export function CustomerAccountPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { businessId, canWrite } = useBusiness()
+  const profile = useBusinessProfile(businessId)
+  const logo = useBusinessLogo(businessId)
+  // Statement period: "from" empty = since the first entry; "to" defaults to today.
+  const [period, setPeriod] = useState(() => ({ from: '', to: localToday() }))
+  const [openedAt] = useState(() => new Date().toISOString())
   const st = useQuery({
-    queryKey: ['customer-statement', businessId, id],
-    queryFn: () => salesService.customerStatement(businessId, id),
+    queryKey: ['customer-statement', businessId, id, period.from, period.to],
+    queryFn: () => salesService.customerStatement(businessId, id, period.from, period.to),
+    placeholderData: keepPreviousData,
   })
   const [receiving, setReceiving] = useState(false)
   const [printing, setPrinting] = useState<{ receipt: CustomerReceipt; balance: string | null } | null>(null)
@@ -76,7 +92,12 @@ export function CustomerAccountPage() {
     )
   const s = st.data
   const owes = Money.of(s.balance).compare(Money.zero()) > 0
-  const history = [...s.entries].reverse()
+  const statement = profile.data
+    ? {
+        ...buildStatement('customer', s.customer, s, profile.data, openedAt),
+        logo: logo.logo ?? null,
+      }
+    : null
 
   return (
     <AppLayout>
@@ -223,45 +244,64 @@ export function CustomerAccountPage() {
         </section>
 
         <section className="space-y-2">
-          <h2 className="font-semibold">{t('account.history')}</h2>
-          {history.length === 0 ? (
-            <EmptyState>{t('account.noHistory')}</EmptyState>
-          ) : (
-            <Table>
-              <thead>
-                <tr>
-                  <Th>{t('common.date')}</Th>
-                  <Th>{t('account.entry')}</Th>
-                  <Th end>{t('account.debit')}</Th>
-                  <Th end>{t('account.credit')}</Th>
-                  <Th end>{t('account.balance')}</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {history.map((e) => (
-                  <tr key={`${e.kind}-${e.id}`}>
-                    <Td>{formatDate(e.at, lang)}</Td>
-                    <Td>
-                      {t(`account.kind.${e.kind}`)}{' '}
-                      {e.kind === 'invoice' || e.kind === 'credit_note' ? (
-                        <Link to={`/sales/${e.id}`} className="text-brand-700 hover:underline">
-                          <Code>{e.number}</Code>
-                        </Link>
-                      ) : (
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 className="font-semibold">{t('statement.title')}</h2>
+            {statement && <StatementToolbar model={statement} />}
+          </div>
+          <PeriodPicker from={period.from} to={period.to} onChange={(from, to) => setPeriod({ from, to })} />
+          <Table>
+            <thead>
+              <tr>
+                <Th>{t('common.date')}</Th>
+                <Th>{t('account.entry')}</Th>
+                <Th end>{t('account.debit')}</Th>
+                <Th end>{t('account.credit')}</Th>
+                <Th end>{t('account.balance')}</Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              <tr>
+                <Td>{s.period.from ? formatDate(s.period.from, lang) : ''}</Td>
+                <Td className="font-medium">{t('statement.opening')}</Td>
+                <Td />
+                <Td />
+                <Td end className="font-medium">
+                  <MoneyText value={s.period.opening} />
+                </Td>
+              </tr>
+              {s.entries.map((e) => (
+                <tr key={`${e.kind}-${e.id}`}>
+                  <Td>{formatDate(e.date, lang)}</Td>
+                  <Td>
+                    {t(`account.kind.${e.kind}`)}{' '}
+                    {e.kind === 'invoice' || e.kind === 'credit_note' ? (
+                      <Link to={`/sales/${e.id}`} className="text-brand-700 hover:underline">
                         <Code>{e.number}</Code>
-                      )}
-                    </Td>
-                    <Td end>{e.debit ? <MoneyText value={e.debit} /> : ''}</Td>
-                    <Td end>{e.credit ? <MoneyText value={e.credit} /> : ''}</Td>
-                    <Td end className="font-medium">
-                      <MoneyText value={e.balance} />
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          )}
-          {s.entries.length >= 300 && <p className="text-xs text-slate-500">{t('account.historyLimit')}</p>}
+                      </Link>
+                    ) : (
+                      <Code>{e.number}</Code>
+                    )}
+                  </Td>
+                  <Td end>{e.debit ? <MoneyText value={e.debit} /> : ''}</Td>
+                  <Td end>{e.credit ? <MoneyText value={e.credit} /> : ''}</Td>
+                  <Td end className="font-medium">
+                    <MoneyText value={e.balance} />
+                  </Td>
+                </tr>
+              ))}
+              <tr>
+                <Td>{formatDate(s.period.to, lang)}</Td>
+                <Td className="font-semibold">{t('statement.closing')}</Td>
+                <Td />
+                <Td />
+                <Td end className="font-semibold">
+                  <MoneyText value={s.period.closing} />
+                </Td>
+              </tr>
+            </tbody>
+          </Table>
+          {s.entries.length === 0 && <p className="text-sm text-slate-500">{t('statement.noEntries')}</p>}
+          {s.period.truncated && <p className="text-xs text-slate-500">{t('statement.truncated')}</p>}
         </section>
       </div>
 
@@ -314,18 +354,38 @@ function ReceivePaymentModal({
   const [needsDrawer, setNeedsDrawer] = useState(false)
   // One key per form, so pressing again after a timeout never records the payment twice.
   const [key] = useState(() => crypto.randomUUID())
+  // "Choose invoices": the payment is locked to the invoices picked, with an amount for each.
+  const [choose, setChoose] = useState(false)
+  const [picks, setPicks] = useState<Record<string, string>>({})
 
   const clean = (v: string) => normalizeDigits(v).replace(/,/g, '').trim()
-  const value = parseDecimal(clean(amount), 3)
+  const openOf = (saleId: string) => statement.open_invoices.find((o) => o.sale_id === saleId)
+  const chosen = Object.entries(picks)
+    .filter(([, v]) => v.trim() !== '')
+    .map(([saleId, v]) => ({ sale_id: saleId, amount: parseDecimal(clean(v), 3) }))
+  const badPick = chosen.find(
+    (p) =>
+      p.amount === null ||
+      Money.of(p.amount).compare(Money.zero()) <= 0 ||
+      Money.of(p.amount).compare(Money.of(openOf(p.sale_id)?.open ?? '0')) > 0,
+  )
+  const pickedTotal = chosen.reduce((sum, p) => (p.amount === null ? sum : sum.plus(p.amount)), Money.zero()).toString()
+  const value = choose ? (chosen.length > 0 && !badPick ? pickedTotal : null) : parseDecimal(clean(amount), 3)
   const tenderedValue = tendered.trim() ? parseDecimal(clean(tendered), 3) : null
   const problem =
-    value === null || Money.of(value).compare(Money.zero()) <= 0
-      ? t('errors.invalid_amount')
-      : Money.of(value).compare(Money.of(statement.balance)) > 0
-        ? t('account.tooMuch', { amount: statement.balance })
-        : method === 'cash' && tendered.trim() && (tenderedValue === null || Money.of(tenderedValue).compare(Money.of(value)) < 0)
-          ? t('account.tenderedTooLow')
-          : ''
+    choose && chosen.length === 0
+      ? t('account.pickOne')
+      : choose && badPick
+        ? t('account.pickTooMuch', { number: openOf(badPick.sale_id)?.invoice_number ?? '' })
+        : value === null || Money.of(value).compare(Money.zero()) <= 0
+          ? t('errors.invalid_amount')
+          : Money.of(value).compare(Money.of(statement.balance)) > 0
+            ? t('account.tooMuch', { amount: statement.balance })
+            : method === 'cash' &&
+                tendered.trim() &&
+                (tenderedValue === null || Money.of(tenderedValue).compare(Money.of(value)) < 0)
+              ? t('account.tenderedTooLow')
+              : ''
   const change =
     method === 'cash' && value !== null && tenderedValue !== null && Money.of(tenderedValue).compare(Money.of(value)) >= 0
       ? Money.of(tenderedValue).minus(Money.of(value)).toString()
@@ -342,6 +402,7 @@ function ReceivePaymentModal({
         amount: value!,
         tendered: method === 'cash' && tenderedValue ? tenderedValue : undefined,
         reference: method === 'cash' ? undefined : reference.trim() || undefined,
+        allocations: choose ? chosen.map((p) => ({ sale_id: p.sale_id, amount: p.amount! })) : undefined,
       }),
     onSuccess: (r) =>
       onDone(
@@ -391,14 +452,77 @@ function ReceivePaymentModal({
             ))}
           </SelectField>
         )}
-        <TextField
-          label={t('account.amount')}
-          inputMode="decimal"
-          ltr
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          hint={t('account.amountHint')}
-        />
+        <div role="radiogroup" aria-label={t('account.applyTo')} className="flex flex-wrap gap-2">
+          {[false, true].map((c) => (
+            <button
+              key={String(c)}
+              type="button"
+              role="radio"
+              aria-checked={choose === c}
+              onClick={() => setChoose(c)}
+              className={`min-h-11 rounded-lg px-3 text-sm font-medium ring-1 ${
+                choose === c ? 'bg-brand-50 text-brand-800 ring-brand-600' : 'text-slate-700 ring-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {c ? t('account.chooseInvoices') : t('account.oldestFirst')}
+            </button>
+          ))}
+        </div>
+        {choose ? (
+          <fieldset className="space-y-2">
+            <legend className="mb-1 text-sm font-medium text-slate-700">{t('account.pickHint')}</legend>
+            <ul className="max-h-64 divide-y divide-slate-100 overflow-auto rounded-lg ring-1 ring-slate-200">
+              {statement.open_invoices.map((o) => {
+                const picked = picks[o.sale_id] !== undefined
+                return (
+                  <li key={o.sale_id} className="flex flex-wrap items-center gap-3 px-3 py-2">
+                    <label className="flex min-w-0 flex-1 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-5"
+                        checked={picked}
+                        onChange={(e) => {
+                          const next = { ...picks }
+                          if (e.target.checked) next[o.sale_id] = o.open
+                          else delete next[o.sale_id]
+                          setPicks(next)
+                        }}
+                      />
+                      <span className="min-w-0">
+                        <Code>{o.invoice_number}</Code>
+                        <span className="block text-xs text-slate-500">
+                          {t('account.open')}: <MoneyText value={o.open} />
+                        </span>
+                      </span>
+                    </label>
+                    {picked && (
+                      <input
+                        aria-label={t('account.amountFor', { number: o.invoice_number })}
+                        inputMode="decimal"
+                        dir="ltr"
+                        value={picks[o.sale_id]}
+                        onChange={(e) => setPicks({ ...picks, [o.sale_id]: e.target.value })}
+                        className="min-h-11 w-28 rounded-lg px-2 text-end tabular-nums ring-1 ring-slate-300"
+                      />
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="text-sm font-semibold">
+              {t('account.pickedTotal')} <MoneyText value={pickedTotal} />
+            </p>
+          </fieldset>
+        ) : (
+          <TextField
+            label={t('account.amount')}
+            inputMode="decimal"
+            ltr
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            hint={t('account.amountHint')}
+          />
+        )}
         <div role="radiogroup" aria-label={t('account.method')} className="flex flex-wrap gap-2">
           {METHODS.map((m) => (
             <button
@@ -473,22 +597,39 @@ function ReceiptPrintModal({
   const profile = useBusinessProfile(businessId)
   const branches = useBranches(businessId)
   const logo = useBusinessLogo(businessId)
+  const [paper, setPaper] = useState<ReceiptPaper | null>(null)
   if (!profile.data) return null
   const branch = branches.data?.find((b) => b.id === receipt.branch_id) ?? branches.data?.[0]
-  const model: PaymentReceiptModel = {
-    ...buildPaymentReceipt(receipt, customer, profile.data, branch ? branchLabel(branch) : '', balance),
-    logo: logo.logo ?? null,
-  }
+  const base = buildPaymentReceipt(receipt, customer, profile.data, branch ? branchLabel(branch) : '', balance)
+  const model: PaymentReceiptModel = { ...base, paper: paper ?? base.paper, logo: logo.logo ?? null }
   return (
     <Modal open title={t('account.receiptTitle', { number: receipt.number })} onClose={onClose}>
       <div className="space-y-3">
         {balance !== null && <Alert tone="success">{t('account.received', { amount: receipt.amount, balance })}</Alert>}
-        <div className="no-print flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.close')}
-          </Button>
+        <div className="no-print flex flex-wrap items-center gap-2">
+          {PAPERS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPaper(p)}
+              aria-pressed={model.paper === p}
+              className={`min-h-11 rounded-lg px-3 text-sm font-medium ring-1 ${
+                model.paper === p
+                  ? 'bg-brand-50 text-brand-800 ring-brand-600'
+                  : 'text-slate-700 ring-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {t(`settings.paperOptions.${p}`)}
+            </button>
+          ))}
           <Button onClick={() => window.print()} disabled={logo.loading}>
             {t('account.print')}
+          </Button>
+          <PdfShareButton fileName={receipt.number}>
+            <PaymentReceiptDoc r={{ ...model, paper: 'a4' }} />
+          </PdfShareButton>
+          <Button variant="secondary" onClick={onClose}>
+            {t('common.close')}
           </Button>
         </div>
         <div className="max-h-[50vh] overflow-auto rounded-lg bg-slate-100 p-3" aria-hidden="true">

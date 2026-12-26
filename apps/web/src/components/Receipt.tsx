@@ -1,7 +1,7 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReceiptPaper } from '../data/api/sales'
-import type { PaymentReceiptModel, ReceiptModel } from '../domain/receipt'
+import type { PaymentReceiptModel, ReceiptModel, StatementModel } from '../domain/receipt'
 import { receiptDate } from '../domain/receipt'
 import ar from '../i18n/ar'
 import en from '../i18n/en'
@@ -10,7 +10,7 @@ import en from '../i18n/en'
  * Printed documents. Receipts are bilingual (English + Arabic) whatever the UI language and
  * always lay out left-to-right; Arabic text is set in RTL spans. Amounts use Western digits.
  */
-type Key = Exclude<keyof typeof en.receipt, 'method'>
+type Key = Exclude<keyof typeof en.receipt, 'method' | 'entryKind'>
 
 function Bi({ k, vars, className }: { k: Key; vars?: Record<string, string>; className?: string }) {
   const fill = (s: string) => Object.entries(vars ?? {}).reduce((out, [n, v]) => out.replace(`{{${n}}}`, v), s)
@@ -523,6 +523,106 @@ export function PaymentReceiptDoc({ r }: { r: PaymentReceiptModel }) {
         </>
       )}
       <PoweredBy className="mt-2" />
+    </div>
+  )
+}
+
+const isoDate = (d: string) => d.split('-').reverse().join('/')
+
+/** Statement of account for a period (A4), for customers and suppliers. */
+export function StatementDoc({ s }: { s: StatementModel }) {
+  const th = 'border-b border-black px-1.5 py-1 text-start align-bottom font-semibold'
+  const thEnd = `${th} text-end`
+  const td = 'border-b border-slate-300 px-1.5 py-1 align-top'
+  const tdEnd = `${td} text-end tabular-nums`
+  const money = (v: string | null) => (v === null ? '' : grp(v))
+  return (
+    <div dir="ltr" className="receipt mx-auto w-[186mm] bg-white text-[11px] leading-snug text-black">
+      <div className="flex items-start justify-between gap-6">
+        <div className="flex items-start gap-3">
+          {s.logo && <img src={s.logo} alt="" className="max-h-[22mm] max-w-[40mm] object-contain" />}
+          <SellerBlock r={s} />
+        </div>
+        <div className="text-end">
+          <div className="text-[22px] font-bold">{en.receipt.statement}</div>
+          <div className="text-[20px] font-bold" dir="rtl" lang="ar">
+            {ar.receipt.statement}
+          </div>
+          <div className="mt-2">
+            <Bi k="date" />: {receiptDate(s.issuedAt)}
+          </div>
+          <div>
+            <Bi k="period" />: {s.from ? `${isoDate(s.from)} – ${isoDate(s.to)}` : <Bi k="allDates" />}
+            {!s.from && ` – ${isoDate(s.to)}`}
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 rounded border border-black p-2">
+        <div className="font-semibold">
+          <Bi k={s.party === 'customer' ? 'customer' : 'supplier'} />
+        </div>
+        <div className="text-[13px] font-bold" dir="auto">
+          {s.name}
+        </div>
+        {s.mobile && <div dir="ltr">{s.mobile}</div>}
+        {s.vat_number && (
+          <div>
+            <Bi k="vatNo" />: <span dir="ltr">{s.vat_number}</span>
+          </div>
+        )}
+      </div>
+      <table className="mt-4 w-full border-collapse">
+        <thead>
+          <tr>
+            <th className={th}>
+              <Bi k="date" />
+            </th>
+            <th className={th}>
+              <Bi k="details" />
+            </th>
+            <th className={thEnd}>
+              <Bi k="debit" />
+            </th>
+            <th className={thEnd}>
+              <Bi k="credit" />
+            </th>
+            <th className={thEnd}>
+              <Bi k="runningBalance" />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td className={td}>{s.from ? isoDate(s.from) : ''}</td>
+            <td className={`${td} font-semibold`}>
+              <Bi k="openingBalance" />
+            </td>
+            <td className={tdEnd} />
+            <td className={tdEnd} />
+            <td className={`${tdEnd} font-semibold`}>{grp(s.opening)}</td>
+          </tr>
+          {s.entries.map((e, i) => (
+            <tr key={i}>
+              <td className={`${td} whitespace-nowrap`}>{isoDate(e.date)}</td>
+              <td className={td}>
+                {en.receipt.entryKind[e.kind]} ·{' '}
+                <span dir="rtl" lang="ar">
+                  {ar.receipt.entryKind[e.kind]}
+                </span>{' '}
+                {e.number && <span dir="ltr">{e.number}</span>}
+                {e.note && <div className="text-[0.9em] text-slate-600">{e.note}</div>}
+              </td>
+              <td className={tdEnd}>{money(e.debit)}</td>
+              <td className={tdEnd}>{money(e.credit)}</td>
+              <td className={tdEnd}>{grp(e.balance)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="ms-auto mt-3 w-[80mm]">
+        <Row strong label={<Bi k="closingBalance" />} value={`OMR ${grp(s.closing)}`} />
+      </div>
+      <PoweredBy className="mt-6" />
     </div>
   )
 }

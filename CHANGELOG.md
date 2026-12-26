@@ -65,13 +65,19 @@
   - Users with `sale.void` can void a payment receipt (with a reason). The balance comes back and cash leaves the drawer. An invoice with later payments can be voided only after those payments are voided.
   - The invoice page shows "Paid later" and "Still owed". Printed invoices are unchanged.
   - Tests: 6 new database tests (150 total), 3 new web tests (115 total).
+
+- Statements and chosen invoices (Phase 6b):
+  - "Receive payment" can be locked to chosen invoices: tick the invoices and change an amount for a part payment. The amounts must add up and none can be more than is still owed. The default is still oldest first.
+  - Payment receipts print on 80 mm, 58 mm or A4, and can be shared as a PDF.
+  - Statement of account for customers (on their account page) and suppliers (Suppliers → Statement). Choose a period from one date to another; the statement shows an opening balance, every entry with a running balance, and a closing balance. Print it or share it as a bilingual A4 PDF.
+  - Branding: the app header shows only the shop's own logo and name. "Powered by PocketAcc" is in the page footer and on printed documents.
+  - Tests: 3 new database tests (153 total), 4 new web tests (123 total).
 ### Fixed
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.
 - A4 printing no longer adds the browser header and footer (page title, web address, date, page numbers).
 - "Share PDF" is now a compact share icon.
 - Shared PDFs and printed A4 invoices no longer split an invoice line across two pages. Column headings repeat on each printed page.
-- The business logo now appears in the app header next to the business name.
 - The public invoice page (QR link) asks search engines not to index or archive it.
 - Stock quantities now refresh on every screen (products list, product page, movements, valuation, overview, POS search) right after a sale, void, purchase, purchase return or stock adjustment. Before, some screens showed the old quantity until the page was reloaded; the stock itself was always recorded correctly.
 ### Changed

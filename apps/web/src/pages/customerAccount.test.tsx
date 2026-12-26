@@ -68,6 +68,7 @@ const { CustomerAccountPage } = await import('./customerAccount')
 const statement = {
   customer: { id: 'c1', name: 'Salim', mobile: '+96899112233', email: null, vat_number: null, is_active: true },
   balance: '16.000',
+  period: { from: null, to: '2026-12-26', opening: '0.000', closing: '16.000', count: 1, truncated: false },
   open_invoices: [
     {
       sale_id: 's1',
@@ -189,5 +190,43 @@ describe('Customer account', () => {
     )
     expect(await screen.findByText(/Balance remaining: 3.500/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Print receipt' })).toBeInTheDocument()
+  })
+})
+
+describe('Customer account: choose invoices', () => {
+  it('locks the payment to the invoices ticked, with their amounts', async () => {
+    api.receive.mockResolvedValue({
+      id: 'r2',
+      number: 'RCV-2026-00002',
+      amount: '6.000',
+      change: '0.000',
+      balance: '10.000',
+      allocations: [{ sale_id: 's2', invoice_number: 'INV-2026-000002', amount: '6.000' }],
+      replayed: false,
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Receive payment' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('radio', { name: 'Choose invoices' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Record payment' }))
+    expect(await within(dialog).findByText('Tick at least one invoice.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('checkbox', { name: /INV-2026-000002/ }))
+    expect(within(dialog).getByLabelText('Amount for INV-2026-000002')).toHaveValue('6.000')
+    await user.click(within(dialog).getByRole('radio', { name: 'Card' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Record payment' }))
+    expect(api.receive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: '6.000',
+        allocations: [{ sale_id: 's2', amount: '6.000' }],
+      }),
+    )
+  })
+
+  it('shows the statement with opening and closing balances', async () => {
+    renderPage()
+    expect(await screen.findByText('Opening balance')).toBeInTheDocument()
+    expect(screen.getByText('Closing balance')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Print statement' })).toBeInTheDocument()
   })
 })

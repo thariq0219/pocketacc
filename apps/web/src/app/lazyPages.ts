@@ -10,6 +10,9 @@ export const StockPage = lazy(() => import('../pages/stock').then((m) => ({ defa
 export const AdjustmentPage = lazy(() => import('../pages/stock').then((m) => ({ default: m.AdjustmentPage })))
 export const MovementsPage = lazy(() => import('../pages/stock').then((m) => ({ default: m.MovementsPage })))
 export const SuppliersPage = lazy(() => import('../pages/purchasing').then((m) => ({ default: m.SuppliersPage })))
+export const SupplierStatementPage = lazy(() =>
+  import('../pages/supplierStatement').then((m) => ({ default: m.SupplierStatementPage })),
+)
 export const PurchasesPage = lazy(() => import('../pages/purchasing').then((m) => ({ default: m.PurchasesPage })))
 export const PurchaseEditorPage = lazy(() => import('../pages/purchasing').then((m) => ({ default: m.PurchaseEditorPage })))
 export const PurchaseOrdersPage = lazy(() => import('../pages/purchasing').then((m) => ({ default: m.PurchaseOrdersPage })))
