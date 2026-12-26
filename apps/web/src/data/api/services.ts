@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { toAppError } from './errors'
 import { supabase } from './supabaseClient'
+import { APP_ORIGIN, ROOT_DOMAIN } from '../../lib/tenantHost'
 
 // ---------------------------------------------------------------------------
 // Types shared with the UI
@@ -76,7 +77,15 @@ export interface AdminBusinessRow {
   edition: Edition
 }
 
-const redirectBase = () => `${window.location.origin}${import.meta.env.BASE_URL}`
+/**
+ * Where links in account emails (confirm sign-up, reset password) open. On pocketacc.app always the
+ * shared app address: an account belongs to no business, and a link to the business address the form
+ * happened to be opened on confuses people. After sign-in the app moves to the right address.
+ */
+export function redirectBase(hostname: string = window.location.hostname): string {
+  if (hostname === ROOT_DOMAIN || hostname.endsWith(`.${ROOT_DOMAIN}`)) return `${APP_ORIGIN}/`
+  return `${window.location.origin}${import.meta.env.BASE_URL}`
+}
 
 export async function unwrap<R extends { data: unknown; error: unknown }>(p: PromiseLike<R>): Promise<R['data']> {
   const { data, error } = await p

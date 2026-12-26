@@ -14,6 +14,18 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      // Public Supabase address and publishable key for the Worker (business branding on <shop>.pocketacc.app).
+      {
+        name: 'public-config',
+        apply: 'build',
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'public-config.json',
+            source: JSON.stringify({ url: env.VITE_SUPABASE_URL ?? '', key: env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '' }),
+          })
+        },
+      },
       VitePWA({
         registerType: 'prompt',
         includeAssets: ['favicon.svg'],
@@ -49,7 +61,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.test.{ts,tsx}'],
+      include: ['src/**/*.test.{ts,tsx}', 'worker/**/*.test.js'],
       // Phase 4 exit criterion: the domain layer (money, tax, cart, numbering…) stays ≥ 95% covered.
       coverage: {
         provider: 'v8',

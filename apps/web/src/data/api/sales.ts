@@ -334,6 +334,8 @@ export interface BusinessSettings {
   require_cash_session?: boolean
   /** "<business>/branding/<file>" in the private assets bucket. */
   logo_path?: string | null
+  /** Square PNG made from the logo, used as the home-screen icon on the business address. */
+  app_icon_path?: string | null
   receipt_show_logo?: boolean
   invoice_template?: InvoiceTemplate
   invoice_accent?: string
@@ -756,6 +758,13 @@ export const salesService = {
     const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
     const path = `${businessId}/branding/logo-${crypto.randomUUID().slice(0, 8)}.${ext}`
     await unwrap(supabase.storage.from(ASSETS_BUCKET).upload(path, file, { contentType: file.type, upsert: false }))
+    return path
+  },
+
+  /** Uploads the home-screen icon (a square PNG) next to the logo; returns the object path. */
+  async uploadAppIcon(businessId: string, icon: Blob): Promise<string> {
+    const path = `${businessId}/branding/icon-${crypto.randomUUID().slice(0, 8)}.png`
+    await unwrap(supabase.storage.from(ASSETS_BUCKET).upload(path, icon, { contentType: 'image/png', upsert: false }))
     return path
   },
 

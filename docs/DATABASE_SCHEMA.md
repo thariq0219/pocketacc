@@ -328,3 +328,7 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 - `register_business` accepts `subdomain` (same rules as `set_business_subdomain`: `invalid_subdomain`, `subdomain_reserved`, `subdomain_taken`). It is optional in the database so older clients still register; the app requires it.
 - `subdomain_free(p_subdomain)` → `ok | invalid | reserved | taken`, for a signed-in user before the business exists.
 - `admin_activate_business(p_business, p_days = 365, p_price = 0)` (platform admin): a new current subscription on the `standard` plan, status `active`, grace 7 days; the business becomes `active`. An active subscription is renewed from its end date. User, branch and device limits keep the larger of the plan's and the previous subscription's. Events `activated` / `renewed`; audited as `business.activated`.
+
+## Home-screen icon (migration 34)
+- `settings.app_icon_path`: a square PNG made from the logo by the app (`<business>/branding/icon-*.png`, public like the logo). Set with `business.settings`, same folder check as `logo_path`.
+- `business_by_subdomain` also returns `icon_path`. The Worker uses it on `<shop>.pocketacc.app` to serve a manifest with the business name and icon, `/app-icon.png`, and the iPhone `apple-touch-icon` tag. The public Supabase address and publishable key reach the Worker as `public-config.json` in the build.

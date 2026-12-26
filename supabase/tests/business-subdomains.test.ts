@@ -34,7 +34,7 @@ describe('business subdomains', () => {
     // Signed out, the address brands the sign-in page: id, names and logo only.
     const pub = await as<Record<string, unknown>>(null, 'business_by_subdomain', { p_subdomain: 'BLISS' })
     expect(pub).toMatchObject({ id: biz })
-    expect(Object.keys(pub).sort()).toEqual(['id', 'logo_path', 'name_ar', 'name_en'])
+    expect(Object.keys(pub).sort()).toEqual(['icon_path', 'id', 'logo_path', 'name_ar', 'name_en'])
     expect(await as(null, 'business_by_subdomain', { p_subdomain: 'nobody' })).toBeNull()
 
     // Another business cannot take it.
@@ -109,5 +109,17 @@ describe('business subdomains', () => {
     expect(await as<{ id: string }>(null, 'business_by_subdomain', { p_subdomain: 'gulf-mobiles-2' })).toMatchObject({
       id: bizB,
     })
+  })
+  it('the home-screen icon is kept in the branding folder and shown on the address', async () => {
+    await expect(
+      as(owner, 'update_business_settings', { p_business: biz, p_settings: { app_icon_path: `${bizB}/branding/icon.png` } }),
+    ).rejects.toThrow(/invalid_setting/)
+    await expect(
+      as(cashier, 'update_business_settings', { p_business: biz, p_settings: { app_icon_path: `${biz}/branding/icon.png` } }),
+    ).rejects.toThrow(/forbidden/)
+    await as(owner, 'update_business_settings', { p_business: biz, p_settings: { app_icon_path: `${biz}/branding/icon-1.png` } })
+    const row = await db.query<{ subdomain: string }>('select subdomain from public.businesses where id = $1', [biz])
+    const pub = await as<Record<string, unknown>>(null, 'business_by_subdomain', { p_subdomain: row.rows[0].subdomain })
+    expect(pub).toMatchObject({ id: biz, icon_path: `${biz}/branding/icon-1.png` })
   })
 })

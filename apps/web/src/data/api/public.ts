@@ -21,6 +21,8 @@ export interface HostBusiness {
   name_en: string
   name_ar: string | null
   logo_path: string | null
+  /** Home-screen icon (square PNG), when the business has one. */
+  icon_path?: string | null
 }
 
 /** An address that was replaced: it forwards to the new one (migration 23). */

@@ -4,7 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { useBusiness, useBusinessLogo } from '../app/business'
 import { salesService, type BusinessProfile, type InvoiceTemplate } from '../data/api/sales'
 import { arabicDocs, DEFAULT_ACCENT, safeAccent, safeTemplate, sellerOf, type ReceiptModel } from '../domain/receipt'
+import { AppError } from '../data/api/errors'
+import { squareIcon } from '../lib/appIcon'
 import { qrDataUrl } from '../lib/pdf'
+import { ROOT_DOMAIN } from '../lib/tenantHost'
 import { useErrorText } from './hooks'
 import { A4Invoice } from './Receipt'
 import { Alert, Button, Card, Checkbox, TextArea } from './ui'
@@ -81,6 +84,12 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
   const canGeneral = canWrite('business.settings')
   const { logo } = useBusinessLogo(businessId)
   const s = profile.settings ?? {}
+  const icon = useQuery({
+    queryKey: ['business-logo', s.app_icon_path],
+    queryFn: () => salesService.logoDataUrl(s.app_icon_path!),
+    enabled: Boolean(s.app_icon_path),
+    staleTime: Infinity,
+  })
   const [template, setTemplate] = useState<InvoiceTemplate>(safeTemplate(s.invoice_template))
   const [accent, setAccent] = useState(safeAccent(s.invoice_accent))
   const [termsEn, setTermsEn] = useState(String(s.invoice_terms_en ?? ''))
@@ -101,16 +110,31 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
   }
   const fail = (e: unknown) => setMsg({ tone: 'error', text: errorText(e) })
 
+  // The home-screen icon is made from the logo; a logo the browser cannot draw just has none.
+  const makeIcon = async (logoImage: Blob | string) => {
+    const icon = await squareIcon(logoImage).catch(() => null)
+    return icon ? salesService.uploadAppIcon(businessId, icon) : null
+  }
   const upload = useMutation({
     mutationFn: async (file: File) => {
       const path = await salesService.uploadLogo(businessId, file)
-      await salesService.updateSettings(businessId, { logo_path: path })
+      const icon = await makeIcon(file)
+      await salesService.updateSettings(businessId, { logo_path: path, app_icon_path: icon })
     },
     onSuccess: done,
     onError: fail,
   })
   const removeLogo = useMutation({
-    mutationFn: () => salesService.updateSettings(businessId, { logo_path: null }),
+    mutationFn: () => salesService.updateSettings(businessId, { logo_path: null, app_icon_path: null }),
+    onSuccess: done,
+    onError: fail,
+  })
+  const iconFromLogo = useMutation({
+    mutationFn: async () => {
+      const icon = logo ? await makeIcon(logo) : null
+      if (!icon) throw new AppError('image_unreadable')
+      await salesService.updateSettings(businessId, { app_icon_path: icon })
+    },
     onSuccess: done,
     onError: fail,
   })
@@ -182,6 +206,28 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
               )}
             </div>
             <p className="text-xs text-slate-500">{t('settings.logoHint')}</p>
+            {logo && (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+                  {icon.data ? (
+                    <img src={icon.data} alt={t('settings.appIcon')} className="h-full w-full" />
+                  ) : (
+                    <span className="sr-only">{t('settings.noAppIcon')}</span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 text-xs text-slate-600">
+                  <div className="font-medium text-slate-800">{t('settings.appIcon')}</div>
+                  {t(profile.subdomain ? 'settings.appIconHelp' : 'settings.appIconNeedsAddress', {
+                    address: profile.subdomain ? `${profile.subdomain}.${ROOT_DOMAIN}` : '',
+                  })}
+                </div>
+                {canGeneral && !s.app_icon_path && (
+                  <Button variant="secondary" loading={iconFromLogo.isPending} onClick={() => iconFromLogo.mutate()}>
+                    {t('settings.makeAppIcon')}
+                  </Button>
+                )}
+              </div>
+            )}
           </section>
 
           <fieldset disabled={!canPrint} className="space-y-5">

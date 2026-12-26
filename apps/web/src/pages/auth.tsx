@@ -21,7 +21,11 @@ export function LoginPage() {
   const location = useLocation()
   const [email, setEmail] = useState(() => (location.state as { email?: string } | null)?.email ?? '')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  // An email link that failed (expired, or already used) comes back with error_code in the address.
+  const [error, setError] = useState<string | null>(() => {
+    const code = linkErrorCode(location.search, location.hash)
+    return code ? t(code === 'otp_expired' ? 'auth.linkExpired' : 'auth.linkFailed') : null
+  })
   const [busy, setBusy] = useState(false)
 
   const from = (location.state as { from?: string } | null)?.from ?? '/'
@@ -303,4 +307,9 @@ export function ResetPasswordPage() {
       )}
     </AuthLayout>
   )
+}
+
+/** error_code from a Supabase email link (in the query or the hash), or null. */
+function linkErrorCode(search: string, hash: string): string | null {
+  return new URLSearchParams(search).get('error_code') ?? new URLSearchParams(hash.replace(/^#/, '')).get('error_code')
 }

@@ -338,6 +338,9 @@ const en = {
     reference: 'Reference',
   },
   auth: {
+    linkExpired:
+      'This email link has expired or was already used. If you already confirmed your email, just sign in; otherwise sign up again to get a new link.',
+    linkFailed: 'This email link could not be used. Sign in, or ask for a new link.',
     atShop: 'Sign in to {{name}} on PocketAcc',
     signInTitle: 'Sign in',
     signIn: 'Sign in',
@@ -1027,6 +1030,12 @@ const en = {
     noLogo: 'No logo',
     uploadLogo: 'Upload logo',
     uploading: 'Uploading…',
+    appIcon: 'Home-screen icon',
+    noAppIcon: 'No icon yet',
+    appIconHelp: 'Made from your logo. Phones that add {{address}} to the home screen show this icon and your business name.',
+    appIconNeedsAddress:
+      'Made from your logo. It is used once your business has its own address (see “Your shop address” in Settings).',
+    makeAppIcon: 'Make icon from logo',
     logoHint: 'PNG, JPG or WebP, up to 2 MB. A wide logo on a white or transparent background prints best.',
     showLogoOnReceipt: 'Print the logo on receipts (80 mm and 58 mm)',
     designTemplate: 'A4 design',
@@ -1211,6 +1220,7 @@ const en = {
     kind: { cost_of_sales: 'Cost of sales (goods to sell)', expense: 'Running expense' },
   },
   errors: {
+    image_unreadable: 'This image could not be read. Try a PNG or JPG file.',
     invalid_days: 'Enter a number of days from 1 to 3660.',
     day_has_sales: 'This day already has sales made in the app, so totals cannot be typed for it.',
     day_has_manual_totals: 'Totals were typed for this day, so sales cannot be made in the app for it.',
