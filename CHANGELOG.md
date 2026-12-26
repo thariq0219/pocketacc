@@ -109,6 +109,7 @@
 - Sales screen shortcuts: F2 search, F4 pay, F6 customer, F9 clear sale. Quick buttons (Settings › Sales screen quick buttons, up to 24, owner or manager) add an item with one tap; Alt+1 to Alt+9 press the first nine.
 - Several of one item at once: type the quantity and * before scanning (12* then scan adds 12). Works with search too (3*cable).
 ### Fixed
+- Sales screen: the search results can be chosen with the arrow keys and Enter. The button is now called **Pay**. The payment window starts in the amount box, and Enter completes the sale (from a payment method button too). Before, the focus landed on the Cash button, so Enter did nothing useful.
 - Product import (migration 32): a unit is found by its code or name (pcs, Piece, Bag), and a unit the business does not have yet is created instead of failing with "Unknown unit". Barcodes that Excel turned into 6.29E+12 (digits lost) get a clear message and a warning before import: upload the .xlsx file, or format the barcode column as Text.
 - Product import: a file without a SKU column could not be started (SKUs are made from the names). A file whose column names are not recognised now says so instead of showing nothing. More column names are recognised (item, product, unit price, sale price, cost, bar code, …).
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.

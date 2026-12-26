@@ -257,7 +257,7 @@ describe('POS', () => {
     expect(screen.queryByText('Open the cash drawer to take cash payments.')).not.toBeInTheDocument()
     await scanCharger(user)
 
-    const charge = screen.getByRole('button', { name: /^Charge/ })
+    const charge = screen.getByRole('button', { name: /^Pay(?!ment)/ })
     await waitFor(() => expect(charge).toBeEnabled())
     await user.click(charge)
     const dialog = await screen.findByRole('dialog', { name: 'Payment' })
@@ -295,7 +295,7 @@ describe('POS', () => {
     renderPos()
     await waitFor(async () => expect((await localDevice('biz', 'br1'))?.numbers).toHaveLength(2))
     await scanCharger(user)
-    const charge = screen.getByRole('button', { name: /^Charge/ })
+    const charge = screen.getByRole('button', { name: /^Pay(?!ment)/ })
     await waitFor(() => expect(charge).toBeEnabled())
     await user.click(charge)
     const dialog = await screen.findByRole('dialog', { name: 'Payment' })
@@ -324,7 +324,7 @@ describe('POS', () => {
     renderPos()
     await scanCharger(user)
 
-    const charge = await screen.findByRole('button', { name: /^Charge/ })
+    const charge = await screen.findByRole('button', { name: /^Pay(?!ment)/ })
     await waitFor(() => expect(charge).toBeEnabled())
     expect(charge).toHaveTextContent('1.050')
     await user.click(charge)
@@ -361,7 +361,7 @@ describe('POS', () => {
     renderPos()
     expect(await screen.findByText('Open the cash drawer to take cash payments.')).toBeInTheDocument()
     await scanCharger(user)
-    const charge = screen.getByRole('button', { name: /^Charge/ })
+    const charge = screen.getByRole('button', { name: /^Pay(?!ment)/ })
     await waitFor(() => expect(charge).toBeEnabled())
     await user.click(charge)
     const dialog = await screen.findByRole('dialog', { name: 'Payment' })
@@ -378,6 +378,25 @@ describe('POS', () => {
     expect(api.createSale).not.toHaveBeenCalled()
   })
 
+  it('Enter on the payment screen completes the sale, even from a payment method button', async () => {
+    api.openSession.mockResolvedValue(session)
+    api.createSale.mockResolvedValue({
+      id: 's1',
+      invoice_number: 'INV-2026-000001',
+      grand_total: '1.050',
+      change: '0.000',
+      replayed: false,
+    })
+    const user = userEvent.setup()
+    renderPos()
+    await scanCharger(user)
+    await user.keyboard('{F4}')
+    const pay = await screen.findByRole('dialog', { name: 'Payment' })
+    within(pay).getByRole('radio', { name: 'Cash' }).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.createSale).toHaveBeenCalledTimes(1))
+  })
+
   it('quick buttons and keys: Alt+1 adds the item, F4 pays, F9 clears, F2 goes to search', async () => {
     api.openSession.mockResolvedValue(session)
     business.settings = { ...business.settings, pos_favourites: [{ sku: '6291041500213', label: 'Charger' }] }
@@ -390,10 +409,12 @@ describe('POS', () => {
     await user.click(within(buttons).getByRole('button', { name: /Charger/ }))
     await screen.findByText('Charger 20W')
     await user.keyboard('{Alt>}1{/Alt}')
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Charge(?!r)/ })).toHaveTextContent('2.100'))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Pay(?!ment)/ })).toHaveTextContent('2.100'))
 
     await user.keyboard('{F4}')
     const pay = await screen.findByRole('dialog', { name: 'Payment' })
+    // The amount box has the focus, so the cashier can type the cash received straight away.
+    expect(within(pay).getByLabelText('Cash received')).toHaveFocus()
     await user.click(within(pay).getByRole('button', { name: 'Cancel' }))
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -413,7 +434,7 @@ describe('POS', () => {
     const box = await screen.findByRole('combobox')
     await user.type(box, '3*6291041500213{Enter}')
     await screen.findByText('Charger 20W')
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Charge(?!r)/ })).toHaveTextContent('3.150'))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Pay(?!ment)/ })).toHaveTextContent('3.150'))
     expect(box).toHaveValue('')
   })
 
@@ -430,7 +451,7 @@ describe('POS', () => {
     await user.click(within(ask).getByRole('button', { name: 'Add' }))
     await screen.findByText('Recharge card')
     expect(screen.getByLabelText('Price')).toHaveValue('5.000')
-    const charge = screen.getByRole('button', { name: /^Charge/ })
+    const charge = screen.getByRole('button', { name: /^Pay(?!ment)/ })
     await waitFor(() => expect(charge).toHaveTextContent('5.000'))
   })
 
@@ -466,7 +487,7 @@ describe('POS', () => {
         selling_price: '12.5',
         barcode: '6291234567894',
       })
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Charge/ })).toHaveTextContent('12.500'))
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Pay(?!ment)/ })).toHaveTextContent('12.500'))
     } finally {
       perms.list = perms.list.filter((p) => p !== 'product.quick_add')
     }
@@ -477,7 +498,7 @@ describe('POS', () => {
     const user = userEvent.setup()
     renderPos()
     await scanCharger(user)
-    const charge = screen.getByRole('button', { name: /^Charge/ })
+    const charge = screen.getByRole('button', { name: /^Pay(?!ment)/ })
     await waitFor(() => expect(charge).toBeEnabled())
     await user.click(charge)
     const dialog = await screen.findByRole('dialog', { name: 'Payment' })
@@ -504,7 +525,7 @@ describe('POS', () => {
     await scanCharger(user)
     const discount = await screen.findByLabelText('Discount')
     await user.type(discount, '0.05')
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Charge/ })).toHaveTextContent('1.000'))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Pay(?!ment)/ })).toHaveTextContent('1.000'))
     perms.list = perms.list.filter((p) => p !== 'sale.discount')
   })
 })

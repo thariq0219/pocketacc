@@ -646,12 +646,31 @@ function PaymentModal({
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!blocked) sale.mutate()
+    if (!blocked && !sale.isPending) sale.mutate()
   }
+
+  // Start in the first amount box (after the dialog has opened, so the focus is not lost):
+  // the cashier types the cash received and presses Enter.
+  const tenderList = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    tenderList.current?.querySelector('input')?.focus()
+  }, [])
 
   return (
     <Modal open title={t('pos.payment')} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <form
+        onSubmit={submit}
+        className="space-y-4"
+        noValidate
+        // Enter completes the sale from anywhere in the form (the payment method buttons too).
+        onKeyDown={(e) => {
+          const el = e.target as HTMLElement
+          if (e.key === 'Enter' && el.getAttribute('role') === 'radio') {
+            e.preventDefault()
+            e.currentTarget.requestSubmit()
+          }
+        }}
+      >
         <div className="rounded-xl bg-slate-50 p-3 text-center">
           <div className="text-sm text-slate-600">{t('pos.amountDue')}</div>
           <div className="text-3xl font-bold">
@@ -659,7 +678,7 @@ function PaymentModal({
           </div>
         </div>
 
-        <ul className="space-y-3">
+        <ul ref={tenderList} className="space-y-3">
           {tenders.map((x, i) => (
             <li key={i} className="space-y-2 rounded-xl p-3 ring-1 ring-slate-200">
               <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t('pos.payment')}>
@@ -692,6 +711,7 @@ function PaymentModal({
                 inputMode="decimal"
                 value={x.amount}
                 onChange={(e) => update(i, { amount: cleanAmount(e.target.value) })}
+                onFocus={(e) => e.target.select()}
                 ltr
               />
               {x.method === 'cash' && (

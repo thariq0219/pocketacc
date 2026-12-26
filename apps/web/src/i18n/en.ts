@@ -590,7 +590,7 @@ const en = {
     invoiceDiscount: 'Invoice discount',
     clear: 'Clear',
     clearConfirm: 'Remove all items from the cart?',
-    charge: 'Charge',
+    charge: 'Pay',
     customer: 'Customer',
     walkIn: 'Walk-in customer',
     changeCustomer: 'Change',

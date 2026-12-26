@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocalName } from '../app/business'
 import { catalogService, type ProductDetail, type ProductListItem } from '../data/api/catalog'
@@ -62,6 +62,7 @@ export function ProductPicker({
   const [variantsOf, setVariantsOf] = useState<ProductDetail | null>(null)
   const [error, setError] = useState('')
   const [cachedChoices, setCachedChoices] = useState<CachedItem[] | null>(null)
+  const [active, setActive] = useState(-1)
   const { quantity, term } = splitQuantity(text)
   const q = useDebounced(term)
   const input = useRef<HTMLInputElement>(null)
@@ -90,6 +91,7 @@ export function ProductPicker({
 
   const reset = () => {
     setText('')
+    setActive(-1)
     setVariantsOf(null)
     setCachedChoices(null)
     setError('')
@@ -206,6 +208,36 @@ export function ProductPicker({
     }
   }
 
+  // What the list shows, in order: variants of the chosen product, several codes found offline,
+  // or the search results. Arrow keys move through it; Enter picks the highlighted one.
+  const options: { key: string; label: ReactNode; sku: string; choose: () => void }[] = variantsOf
+    ? variantsOf.variants
+        .filter((v) => v.is_active)
+        .map((v) => ({ key: v.id, label: name(v.name_en, v.name_ar), sku: v.sku, choose: () => chooseVariant(variantsOf, v) }))
+    : (cachedChoices ? cachedChoices.map((item): Hit => ({ kind: 'cached', item })) : q.length >= 2 ? hits : []).map((h) =>
+        h.kind === 'online'
+          ? {
+              key: h.p.id,
+              label: (
+                <>
+                  {name(h.p.name_en, h.p.name_ar)}
+                  {h.p.has_variants && <span className="ms-2 text-xs text-slate-500">({t('products.variants')})</span>}
+                </>
+              ),
+              sku: h.p.sku,
+              choose: () => void choose(h.p),
+            }
+          : {
+              key: h.item.key,
+              label: h.item.product_en
+                ? `${name(h.item.product_en, h.item.product_ar)} – ${name(h.item.name_en, h.item.name_ar)}`
+                : name(h.item.name_en, h.item.name_ar),
+              sku: h.item.sku,
+              choose: () => chooseCached(h.item),
+            },
+      )
+  const current = active < options.length ? active : -1
+
   useImperativeHandle(handle, () => ({
     focus: () => input.current?.focus(),
     pickCode: (code: string) => void onEnter(code, true),
@@ -223,23 +255,31 @@ export function ProductPicker({
         autoFocus={autoFocus}
         onChange={(e) => {
           setText(e.target.value)
+          setActive(-1)
           setVariantsOf(null)
           setCachedChoices(null)
           setError('')
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+          if (e.key === 'ArrowDown' && options.length > 0) {
             e.preventDefault()
-            void onEnter()
-          }
-          if (e.key === 'Escape') reset()
+            setActive(Math.min(current + 1, options.length - 1))
+          } else if (e.key === 'ArrowUp' && options.length > 0) {
+            e.preventDefault()
+            setActive(Math.max(current - 1, -1))
+          } else if (e.key === 'Enter') {
+            e.preventDefault()
+            if (current >= 0) options[current].choose()
+            else void onEnter()
+          } else if (e.key === 'Escape') reset()
         }}
         placeholder={t('products.searchPlaceholder')}
         autoComplete="off"
         className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100 sm:text-sm"
         role="combobox"
-        aria-expanded={hits.length > 0 || Boolean(variantsOf) || Boolean(cachedChoices)}
+        aria-expanded={options.length > 0}
         aria-controls={`${id}-list`}
+        aria-activedescendant={current >= 0 ? `${id}-opt-${current}` : undefined}
       />
       {error && (
         <p className="mt-1 text-xs text-red-600" role="alert">
@@ -263,59 +303,36 @@ export function ProductPicker({
             {t('quickAdd.offer', { text: text.trim() })}
           </button>
         )}
-      {(variantsOf || cachedChoices || (q.length >= 2 && hits.length > 0)) && (
+      {options.length > 0 && (
         <ul
           id={`${id}-list`}
           role="listbox"
           className="absolute inset-x-0 z-20 mt-1 max-h-72 overflow-auto rounded-lg bg-white py-1 shadow-lg ring-1 ring-slate-200"
         >
-          {variantsOf
-            ? variantsOf.variants
-                .filter((v) => v.is_active)
-                .map((v) => (
-                  <li key={v.id} role="option" aria-selected={false}>
-                    <button
-                      type="button"
-                      className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-start text-sm hover:bg-slate-50"
-                      onClick={() => chooseVariant(variantsOf, v)}
-                    >
-                      <span>{name(v.name_en, v.name_ar)}</span>
-                      <Code>{v.sku}</Code>
-                    </button>
-                  </li>
-                ))
-            : (cachedChoices ? cachedChoices.map((item): Hit => ({ kind: 'cached', item })) : hits).map((h) =>
-                h.kind === 'online' ? (
-                  <li key={h.p.id} role="option" aria-selected={false}>
-                    <button
-                      type="button"
-                      className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-start text-sm hover:bg-slate-50"
-                      onClick={() => void choose(h.p)}
-                    >
-                      <span>
-                        {name(h.p.name_en, h.p.name_ar)}
-                        {h.p.has_variants && <span className="ms-2 text-xs text-slate-500">({t('products.variants')})</span>}
-                      </span>
-                      <Code>{h.p.sku}</Code>
-                    </button>
-                  </li>
-                ) : (
-                  <li key={h.item.key} role="option" aria-selected={false}>
-                    <button
-                      type="button"
-                      className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-start text-sm hover:bg-slate-50"
-                      onClick={() => chooseCached(h.item)}
-                    >
-                      <span>
-                        {h.item.product_en
-                          ? `${name(h.item.product_en, h.item.product_ar)} – ${name(h.item.name_en, h.item.name_ar)}`
-                          : name(h.item.name_en, h.item.name_ar)}
-                      </span>
-                      <Code>{h.item.sku}</Code>
-                    </button>
-                  </li>
-                ),
-              )}
+          {options.map((o, i) => (
+            <li
+              key={o.key}
+              id={`${id}-opt-${i}`}
+              role="option"
+              aria-selected={i === current}
+              ref={(el) => {
+                if (el && i === current) el.scrollIntoView?.({ block: 'nearest' })
+              }}
+            >
+              <button
+                type="button"
+                tabIndex={-1}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 text-start text-sm hover:bg-slate-50 ${
+                  i === current ? 'bg-brand-50' : ''
+                }`}
+                onMouseEnter={() => setActive(i)}
+                onClick={o.choose}
+              >
+                <span>{o.label}</span>
+                <Code>{o.sku}</Code>
+              </button>
+            </li>
+          ))}
         </ul>
       )}
     </div>
