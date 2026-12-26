@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { authService, businessService, type Membership, type Profile } from '../data/api/services'
-import { setLanguage } from '../i18n'
+import { ARABIC_UI, setLanguage } from '../i18n'
 import { clearSavedData, savedUser, saveUser } from '../lib/offline/persist'
 import { publicService, type HostBusiness } from '../data/api/public'
 import { hostSubdomain } from '../lib/tenantHost'
@@ -106,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const apply = useCallback((uid: string, p: Profile | null, m: Membership[]) => {
     setLoaded({ userId: uid, profile: p, memberships: m })
-    if (p && !localStorage.getItem('pocketacc.language')) setLanguage(p.preferred_language)
+    if (ARABIC_UI && p && !localStorage.getItem('pocketacc.language')) setLanguage(p.preferred_language)
   }, [])
 
   /** Awaitable reload, e.g. after registering a business, before navigating. */

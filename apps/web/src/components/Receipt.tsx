@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReceiptPaper } from '../data/api/sales'
 import type { PaymentReceiptModel, ReceiptModel, StatementModel } from '../domain/receipt'
@@ -7,13 +7,22 @@ import ar from '../i18n/ar'
 import en from '../i18n/en'
 
 /**
- * Printed documents. Receipts are bilingual (English + Arabic) whatever the UI language and
- * always lay out left-to-right; Arabic text is set in RTL spans. Amounts use Western digits.
+ * Printed documents, in English; with "Arabic on documents" on (seller.arabic) every label and name
+ * also prints in Arabic. Always laid out left-to-right; Arabic text is set in RTL spans. Amounts use
+ * Western digits.
  */
 type Key = Exclude<keyof typeof en.receipt, 'method' | 'entryKind'>
 
+const ArabicDocs = createContext(false)
+const useArabic = () => useContext(ArabicDocs)
+const WithArabic = ({ on, children }: { on: boolean; children: ReactNode }) => (
+  <ArabicDocs.Provider value={on}>{children}</ArabicDocs.Provider>
+)
+
 function Bi({ k, vars, className }: { k: Key; vars?: Record<string, string>; className?: string }) {
   const fill = (s: string) => Object.entries(vars ?? {}).reduce((out, [n, v]) => out.replace(`{{${n}}}`, v), s)
+  const arabic = useArabic()
+  if (!arabic) return <span className={className}>{fill(en.receipt[k])}</span>
   return (
     <span className={className}>
       {fill(en.receipt[k])}
@@ -26,6 +35,8 @@ function Bi({ k, vars, className }: { k: Key; vars?: Record<string, string>; cla
 }
 
 function BiMethod({ m }: { m: keyof typeof en.receipt.method }) {
+  const arabic = useArabic()
+  if (!arabic) return <span>{en.receipt.method[m]}</span>
   return (
     <span>
       {en.receipt.method[m]} ·{' '}
@@ -53,10 +64,11 @@ const AMOUNT = /^-?\d+(\.\d+)?$/
 const nonZero = (v: string) => !/^-?0(\.0+)?$/.test(v)
 
 function SellerBlock({ r, center }: { r: { seller: ReceiptModel['seller'] }; center?: boolean }) {
+  const arabic = useArabic()
   return (
     <div className={center ? 'text-center' : ''}>
       <div className="text-[1.2em] font-bold">{r.seller.name_en}</div>
-      {r.seller.name_ar && (
+      {arabic && r.seller.name_ar && (
         <div className="text-[1.15em] font-bold" dir="rtl" lang="ar">
           {r.seller.name_ar}
         </div>
@@ -80,6 +92,15 @@ function SellerBlock({ r, center }: { r: { seller: ReceiptModel['seller'] }; cen
 
 /** 80 mm / 58 mm thermal receipt. */
 export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | '58mm' }) {
+  return (
+    <WithArabic on={r.seller.arabic}>
+      <ThermalBody r={r} paper={paper} />
+    </WithArabic>
+  )
+}
+
+function ThermalBody({ r, paper }: { r: ReceiptModel; paper: '80mm' | '58mm' }) {
+  const arabic = useArabic()
   const width = paper === '58mm' ? 'w-[48mm] text-[10px]' : 'w-[72mm] text-[11px]'
   return (
     <div dir="ltr" className={`receipt mx-auto bg-white p-[2mm] leading-snug text-black ${width}`}>
@@ -93,7 +114,8 @@ export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | 
       </div>
       {r.voided && (
         <div className="text-center font-bold">
-          *** {en.receipt.voided} · {ar.receipt.voided} ***
+          *** {en.receipt.voided}
+          {arabic && ` · ${ar.receipt.voided}`} ***
         </div>
       )}
       <Row label={<Bi k="number" />} value={r.number} />
@@ -120,7 +142,7 @@ export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | 
         {r.lines.map((l) => (
           <li key={l.no}>
             <div className="font-semibold">{l.name_en}</div>
-            {l.name_ar && (
+            {arabic && l.name_ar && (
               <div dir="rtl" lang="ar">
                 {l.name_ar}
               </div>
@@ -149,11 +171,11 @@ export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | 
       {r.tendered && <Row label={<Bi k="tendered" />} value={r.tendered} />}
       {nonZero(r.change) && <Row label={<Bi k="change" />} value={r.change} />}
       {nonZero(r.balanceDue) && <Row strong label={<Bi k="balanceDue" />} value={r.balanceDue} />}
-      {(r.footer_en || r.footer_ar) && (
+      {(r.footer_en || (arabic && r.footer_ar)) && (
         <>
           <hr className="my-1.5 border-dashed border-black" />
           {r.footer_en && <div className="text-center whitespace-pre-line">{r.footer_en}</div>}
-          {r.footer_ar && (
+          {arabic && r.footer_ar && (
             <div className="text-center whitespace-pre-line" dir="rtl" lang="ar">
               {r.footer_ar}
             </div>
@@ -171,12 +193,15 @@ export function ThermalReceipt({ r, paper }: { r: ReceiptModel; paper: '80mm' | 
 }
 
 function HeadLabel({ k }: { k: Key }) {
+  const arabic = useArabic()
   return (
     <>
       <div>{en.receipt[k]}</div>
-      <div dir="rtl" lang="ar">
-        {ar.receipt[k]}
-      </div>
+      {arabic && (
+        <div dir="rtl" lang="ar">
+          {ar.receipt[k]}
+        </div>
+      )}
     </>
   )
 }
@@ -205,15 +230,19 @@ function Logo({ r, className }: { r: ReceiptModel; className: string }) {
 }
 
 function DocTitle({ r, color, center }: { r: ReceiptModel; color?: string; center?: boolean }) {
+  const arabic = useArabic()
   return (
     <div className={center ? 'text-center' : 'text-end'} style={color ? { color } : undefined}>
       <div className="text-[22px] font-bold">{en.receipt[r.kind]}</div>
-      <div className="text-[20px] font-bold" dir="rtl" lang="ar">
-        {ar.receipt[r.kind]}
-      </div>
+      {arabic && (
+        <div className="text-[20px] font-bold" dir="rtl" lang="ar">
+          {ar.receipt[r.kind]}
+        </div>
+      )}
       {r.voided && (
         <div className="mt-1 text-[14px] font-bold">
-          {en.receipt.voided} · {ar.receipt.voided}
+          {en.receipt.voided}
+          {arabic && ` · ${ar.receipt.voided}`}
         </div>
       )}
     </div>
@@ -253,6 +282,7 @@ function Buyer({ r, className, style }: { r: ReceiptModel; className: string; st
 type TableStyle = { head: string; headStyle?: CSSProperties; cell: string }
 
 function Lines({ r, s }: { r: ReceiptModel; s: TableStyle }) {
+  const arabic = useArabic()
   const th = `px-1.5 py-1 text-start align-bottom font-semibold ${s.head}`
   const thEnd = `${th} text-end`
   const td = `px-1.5 py-1 align-top ${s.cell}`
@@ -279,7 +309,7 @@ function Lines({ r, s }: { r: ReceiptModel; s: TableStyle }) {
             <td className={td}>{l.no}</td>
             <td className={td}>
               <div>{l.name_en}</div>
-              {l.name_ar && (
+              {arabic && l.name_ar && (
                 <div dir="rtl" lang="ar" className="text-start">
                   {l.name_ar}
                 </div>
@@ -332,25 +362,26 @@ function Totals({ r, totalClass, totalStyle }: { r: ReceiptModel; totalClass: st
 }
 
 function Closing({ r, rule }: { r: ReceiptModel; rule: string }) {
+  const arabic = useArabic()
   return (
     <>
-      {(r.terms_en || r.terms_ar) && (
+      {(r.terms_en || (arabic && r.terms_ar)) && (
         <div className={`mt-6 pt-2 ${rule}`}>
           <div className="font-semibold">
             <Bi k="terms" />
           </div>
           {r.terms_en && <div className="whitespace-pre-line">{r.terms_en}</div>}
-          {r.terms_ar && (
+          {arabic && r.terms_ar && (
             <div className="whitespace-pre-line" dir="rtl" lang="ar">
               {r.terms_ar}
             </div>
           )}
         </div>
       )}
-      {(r.footer_en || r.footer_ar) && (
+      {(r.footer_en || (arabic && r.footer_ar)) && (
         <div className={`mt-6 pt-2 text-center ${rule}`}>
           {r.footer_en && <div className="whitespace-pre-line">{r.footer_en}</div>}
-          {r.footer_ar && (
+          {arabic && r.footer_ar && (
             <div className="whitespace-pre-line" dir="rtl" lang="ar">
               {r.footer_ar}
             </div>
@@ -367,6 +398,14 @@ const tint = (hex: string, alpha: string) => `${hex}${alpha}`
 
 /** A4 invoice / credit note / proforma in the business's chosen design. */
 export function A4Invoice({ r }: { r: ReceiptModel }) {
+  return (
+    <WithArabic on={r.seller.arabic}>
+      <A4Body r={r} />
+    </WithArabic>
+  )
+}
+
+function A4Body({ r }: { r: ReceiptModel }) {
   const root = 'receipt mx-auto w-[186mm] bg-white text-[11px] leading-snug text-black'
 
   if (r.template === 'modern') {
@@ -468,6 +507,14 @@ export function PrintPortal({ paper, children }: { paper: ReceiptPaper; children
 
 /** Payment receipt (RCV-…) for money received against a customer's credit; roll or A4. */
 export function PaymentReceiptDoc({ r }: { r: PaymentReceiptModel }) {
+  return (
+    <WithArabic on={r.seller.arabic}>
+      <PaymentReceiptBody r={r} />
+    </WithArabic>
+  )
+}
+
+function PaymentReceiptBody({ r }: { r: PaymentReceiptModel }) {
   const a4 = r.paper === 'a4'
   const width = a4 ? 'w-[186mm] text-[12px]' : r.paper === '58mm' ? 'w-[48mm] text-[10px]' : 'w-[72mm] text-[11px]'
   return (
@@ -531,6 +578,15 @@ const isoDate = (d: string) => d.split('-').reverse().join('/')
 
 /** Statement of account for a period (A4), for customers and suppliers. */
 export function StatementDoc({ s }: { s: StatementModel }) {
+  return (
+    <WithArabic on={s.seller.arabic}>
+      <StatementBody s={s} />
+    </WithArabic>
+  )
+}
+
+function StatementBody({ s }: { s: StatementModel }) {
+  const arabic = useArabic()
   const th = 'border-b border-black px-1.5 py-1 text-start align-bottom font-semibold'
   const thEnd = `${th} text-end`
   const td = 'border-b border-slate-300 px-1.5 py-1 align-top'
@@ -545,9 +601,11 @@ export function StatementDoc({ s }: { s: StatementModel }) {
         </div>
         <div className="text-end">
           <div className="text-[22px] font-bold">{en.receipt.statement}</div>
-          <div className="text-[20px] font-bold" dir="rtl" lang="ar">
-            {ar.receipt.statement}
-          </div>
+          {arabic && (
+            <div className="text-[20px] font-bold" dir="rtl" lang="ar">
+              {ar.receipt.statement}
+            </div>
+          )}
           <div className="mt-2">
             <Bi k="date" />: {receiptDate(s.issuedAt)}
           </div>
@@ -605,10 +663,15 @@ export function StatementDoc({ s }: { s: StatementModel }) {
             <tr key={i}>
               <td className={`${td} whitespace-nowrap`}>{isoDate(e.date)}</td>
               <td className={td}>
-                {en.receipt.entryKind[e.kind]} ·{' '}
-                <span dir="rtl" lang="ar">
-                  {ar.receipt.entryKind[e.kind]}
-                </span>{' '}
+                {en.receipt.entryKind[e.kind]}
+                {arabic && (
+                  <>
+                    {' · '}
+                    <span dir="rtl" lang="ar">
+                      {ar.receipt.entryKind[e.kind]}
+                    </span>
+                  </>
+                )}{' '}
                 {e.number && <span dir="ltr">{e.number}</span>}
                 {e.note && <div className="text-[0.9em] text-slate-600">{e.note}</div>}
               </td>

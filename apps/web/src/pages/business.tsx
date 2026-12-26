@@ -112,14 +112,6 @@ export function OnboardingPage() {
               onChange={set('name_en')}
               error={errors.name_en}
             />
-            <TextField
-              label={t('onboarding.businessNameAr')}
-              dir="rtl"
-              lang="ar"
-              optional
-              value={form.name_ar}
-              onChange={set('name_ar')}
-            />
             <SelectField label={t('onboarding.businessType')} value={form.business_type} onChange={set('business_type')}>
               {BUSINESS_TYPES.map((bt) => (
                 <option key={bt} value={bt}>

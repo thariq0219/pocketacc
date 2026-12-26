@@ -11,8 +11,9 @@ import type {
 } from '../data/api/sales'
 
 /**
- * Print model for receipts (80 / 58 mm) and A4 invoices. Receipts are bilingual whatever the
- * UI language, and print codes and amounts with Western digits (docs/TAX_INVOICING.md §5).
+ * Print model for receipts (80 / 58 mm) and A4 invoices. Documents are English; they add Arabic
+ * when the business turns on "Arabic on documents". Codes and amounts use Western digits
+ * (docs/TAX_INVOICING.md §5).
  */
 export interface ReceiptModel {
   kind: 'tax_invoice' | 'invoice' | 'credit_note' | 'proforma'
@@ -30,6 +31,8 @@ export interface ReceiptModel {
     address: string
     mobile: string
     branch: string
+    /** Print Arabic beside English (business setting documents_arabic). */
+    arabic: boolean
   }
   customer: { name: string; mobile: string | null; vat_number: string | null } | null
   lines: {
@@ -106,7 +109,6 @@ export function buildReceipt(detail: SaleDetail, business: BusinessProfile, bran
     ? cash.reduce((s, p) => s.plus(p.tendered ?? p.amount), Money.zero()).toString()
     : null
   const change = detail.payments.reduce((s, p) => s.plus(p.change_given), Money.zero()).toString()
-  const address = [business.address?.line1, business.address?.city].filter(Boolean).join(', ')
   const settings = business.settings ?? {}
 
   return {
@@ -116,16 +118,7 @@ export function buildReceipt(detail: SaleDetail, business: BusinessProfile, bran
     issuedAt: h.created_at,
     originalNumber: detail.original?.invoice_number ?? null,
     voided: h.status === 'voided',
-    seller: {
-      name_en: business.name_en,
-      name_ar: business.name_ar,
-      legal_name: business.legal_name,
-      vat_number: business.vat_registered ? business.vat_number : null,
-      cr_number: business.cr_number,
-      address,
-      mobile: business.mobile,
-      branch: branchName,
-    },
+    seller: sellerOf(business, branchName),
     customer: h.customer_snapshot
       ? { name: h.customer_snapshot.name, mobile: h.customer_snapshot.mobile, vat_number: h.customer_snapshot.vat_number }
       : null,
@@ -178,8 +171,9 @@ export function buildReceipt(detail: SaleDetail, business: BusinessProfile, bran
 }
 
 /** Branch names print in both languages. */
-export const branchLabel = (b: { name_en: string; name_ar: string | null }) =>
-  b.name_ar && b.name_ar !== b.name_en ? `${b.name_en} · ${b.name_ar}` : b.name_en
+/** Branch name for a document: English, with the Arabic name added when Arabic is on. */
+export const branchLabel = (b: { name_en: string; name_ar: string | null }, arabic = false) =>
+  arabic && b.name_ar && b.name_ar !== b.name_en ? `${b.name_en} · ${b.name_ar}` : b.name_en
 
 /** Proformas print with the same layout (no payments). */
 export function buildProformaReceipt(
@@ -237,6 +231,9 @@ export function receiptDate(iso: string, timeZone = 'Asia/Muscat'): string {
     .replace(',', '')
 }
 
+/** Arabic on documents is off unless the business turns it on. */
+export const arabicDocs = (settings: BusinessProfile['settings'] | null | undefined) => settings?.documents_arabic === true
+
 /** The seller block printed on every document. */
 export function sellerOf(business: BusinessProfile, branchName: string): ReceiptModel['seller'] {
   return {
@@ -248,6 +245,7 @@ export function sellerOf(business: BusinessProfile, branchName: string): Receipt
     address: [business.address?.line1, business.address?.city].filter(Boolean).join(', '),
     mobile: business.mobile,
     branch: branchName,
+    arabic: arabicDocs(business.settings),
   }
 }
 

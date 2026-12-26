@@ -109,3 +109,18 @@ describe('public invoice view', () => {
     await expect(asUser(db, null, (tx) => tx.query('select * from public.sales'))).rejects.toThrow(/permission denied/)
   })
 })
+
+describe('Arabic on documents (migration 29)', () => {
+  it('is off unless the owner turns it on, and the public copy follows the setting', async () => {
+    expect((await anon<PublicDoc>(token)).business.settings).not.toHaveProperty('documents_arabic')
+    const s = await as<Record<string, unknown>>(owner, 'update_business_settings', {
+      p_business: biz,
+      p_settings: { documents_arabic: true },
+    })
+    expect(s.documents_arabic).toBe(true)
+    expect((await anon<PublicDoc>(token)).business.settings.documents_arabic).toBe(true)
+    await expect(
+      as(owner, 'update_business_settings', { p_business: biz, p_settings: { documents_arabic: 'yes' } }),
+    ).rejects.toThrow(/invalid_setting/)
+  })
+})

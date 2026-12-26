@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBusiness, useBusinessLogo } from '../app/business'
 import { salesService, type BusinessProfile, type InvoiceTemplate } from '../data/api/sales'
-import { DEFAULT_ACCENT, safeAccent, safeTemplate, type ReceiptModel } from '../domain/receipt'
+import { arabicDocs, DEFAULT_ACCENT, safeAccent, safeTemplate, sellerOf, type ReceiptModel } from '../domain/receipt'
 import { qrDataUrl } from '../lib/pdf'
 import { useErrorText } from './hooks'
 import { A4Invoice } from './Receipt'
@@ -24,16 +24,7 @@ function sampleModel(
     issuedAt: '2026-12-25T09:30:00Z',
     originalNumber: null,
     voided: false,
-    seller: {
-      name_en: p.name_en,
-      name_ar: p.name_ar,
-      legal_name: p.legal_name,
-      vat_number: p.vat_registered ? p.vat_number : null,
-      cr_number: p.cr_number,
-      address: [p.address?.line1, p.address?.city].filter(Boolean).join(', '),
-      mobile: p.mobile,
-      branch: 'Main',
-    },
+    seller: sellerOf(p, 'Main'),
     customer: { name: 'Customer name', mobile: '+968 9000 0000', vat_number: null },
     lines: [
       {
@@ -260,14 +251,16 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
               value={termsEn}
               onChange={(e) => setTermsEn(e.target.value)}
             />
-            <TextArea
-              label={t('settings.termsAr')}
-              optional
-              maxLength={600}
-              dir="rtl"
-              value={termsAr}
-              onChange={(e) => setTermsAr(e.target.value)}
-            />
+            {arabicDocs(profile.settings) && (
+              <TextArea
+                label={t('settings.termsAr')}
+                optional
+                maxLength={600}
+                dir="rtl"
+                value={termsAr}
+                onChange={(e) => setTermsAr(e.target.value)}
+              />
+            )}
           </fieldset>
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
           {canPrint && (

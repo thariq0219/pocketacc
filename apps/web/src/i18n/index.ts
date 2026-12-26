@@ -6,7 +6,15 @@ import en from './en'
 export type Language = 'en' | 'ar'
 const STORAGE_KEY = 'pocketacc.language'
 
+/**
+ * The Arabic screen language is switched off for now: the app shows English everywhere. The Arabic
+ * translations stay complete (tests keep them in step) so it can be turned back on. Arabic on printed
+ * documents is a separate business setting (documents_arabic).
+ */
+export const ARABIC_UI = false
+
 function initialLanguage(): Language {
+  if (!ARABIC_UI) return 'en'
   const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null
   if (stored === 'en' || stored === 'ar') return stored
   return typeof navigator !== 'undefined' && navigator.language?.startsWith('ar') ? 'ar' : 'en'

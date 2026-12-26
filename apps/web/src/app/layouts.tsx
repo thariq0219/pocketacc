@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink } from 'react-router-dom'
-import { setLanguage, type Language } from '../i18n'
+import { ARABIC_UI, setLanguage, type Language } from '../i18n'
 import { useState } from 'react'
 import { Modal } from '../components/ui'
 import { ACCENTS, setAppearance, storedAccent, storedMode, type Accent, type Mode } from './theme'
@@ -16,6 +16,7 @@ import type { HostBusiness } from '../data/api/public'
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
   const next: Language = i18n.language === 'ar' ? 'en' : 'ar'
+  if (!ARABIC_UI) return null
   return (
     <button
       type="button"

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useBrands, useBusiness, useCategories, useLocalName, useTaxes, useUnits } from '../app/business'
+import { useArabicDocs, useBrands, useBusiness, useCategories, useLocalName, useTaxes, useUnits } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { useDebounced, useErrorText } from '../components/hooks'
 import {
@@ -519,6 +519,7 @@ function ProductEditor({ detail, initial }: { detail: ProductDetail | null; init
   const qc = useQueryClient()
   const errorText = useErrorText()
   const { businessId, canWrite, can } = useBusiness()
+  const arabic = useArabicDocs()
   const units = useUnits(businessId)
   const taxes = useTaxes(businessId)
   const categories = useCategories(businessId)
@@ -611,14 +612,16 @@ function ProductEditor({ detail, initial }: { detail: ProductDetail | null; init
                 error={err('name_en')}
                 required
               />
-              <TextField
-                label={t('common.nameAr')}
-                value={f.name_ar}
-                onChange={(e) => set('name_ar', e.target.value)}
-                dir="rtl"
-                lang="ar"
-                optional
-              />
+              {arabic && (
+                <TextField
+                  label={t('common.nameAr')}
+                  value={f.name_ar}
+                  onChange={(e) => set('name_ar', e.target.value)}
+                  dir="rtl"
+                  lang="ar"
+                  optional
+                />
+              )}
               <TextField
                 label={t('products.sku')}
                 value={f.sku}
@@ -881,13 +884,15 @@ function ProductEditor({ detail, initial }: { detail: ProductDetail | null; init
                       value={v.name_en}
                       onChange={(e) => setVariant(i, { name_en: e.target.value })}
                     />
-                    <TextField
-                      label={t('common.nameAr')}
-                      dir="rtl"
-                      value={v.name_ar}
-                      onChange={(e) => setVariant(i, { name_ar: e.target.value })}
-                      optional
-                    />
+                    {arabic && (
+                      <TextField
+                        label={t('common.nameAr')}
+                        dir="rtl"
+                        value={v.name_ar}
+                        onChange={(e) => setVariant(i, { name_ar: e.target.value })}
+                        optional
+                      />
+                    )}
                     <TextField
                       label={t('products.sellingPrice')}
                       inputMode="decimal"
@@ -1050,6 +1055,7 @@ export function CatalogMastersPage() {
 function CategoriesCard() {
   const { t } = useTranslation()
   const name = useLocalName()
+  const arabic = useArabicDocs()
   const qc = useQueryClient()
   const errorText = useErrorText()
   const { businessId, canWrite } = useBusiness()
@@ -1129,13 +1135,15 @@ function CategoriesCard() {
               onChange={(e) => setEdit({ ...edit, name_en: e.target.value })}
               required
             />
-            <TextField
-              label={t('common.nameAr')}
-              dir="rtl"
-              value={edit.name_ar}
-              onChange={(e) => setEdit({ ...edit, name_ar: e.target.value })}
-              optional
-            />
+            {arabic && (
+              <TextField
+                label={t('common.nameAr')}
+                dir="rtl"
+                value={edit.name_ar}
+                onChange={(e) => setEdit({ ...edit, name_ar: e.target.value })}
+                optional
+              />
+            )}
             <SelectField
               label={t('catalog.parent')}
               value={edit.parent_id}

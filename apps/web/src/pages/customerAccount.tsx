@@ -37,7 +37,7 @@ import {
 import { parseDecimal } from '../domain/lines'
 import { Money, normalizeDigits } from '../domain/money'
 import { localToday } from '../domain/overview'
-import { branchLabel, buildPaymentReceipt, buildStatement, type PaymentReceiptModel } from '../domain/receipt'
+import { arabicDocs, branchLabel, buildPaymentReceipt, buildStatement, type PaymentReceiptModel } from '../domain/receipt'
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
 
@@ -600,7 +600,13 @@ function ReceiptPrintModal({
   const [paper, setPaper] = useState<ReceiptPaper | null>(null)
   if (!profile.data) return null
   const branch = branches.data?.find((b) => b.id === receipt.branch_id) ?? branches.data?.[0]
-  const base = buildPaymentReceipt(receipt, customer, profile.data, branch ? branchLabel(branch) : '', balance)
+  const base = buildPaymentReceipt(
+    receipt,
+    customer,
+    profile.data,
+    branch ? branchLabel(branch, arabicDocs(profile.data.settings)) : '',
+    balance,
+  )
   const model: PaymentReceiptModel = { ...base, paper: paper ?? base.paper, logo: logo.logo ?? null }
   return (
     <Modal open title={t('account.receiptTitle', { number: receipt.number })} onClose={onClose}>

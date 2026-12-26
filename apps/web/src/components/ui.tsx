@@ -119,13 +119,14 @@ export function SelectField({ label, error, optional, children, ...rest }: Field
   )
 }
 
-export function Checkbox({ label, ...rest }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
+export function Checkbox({ label, hint, ...rest }: { label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId()
   return (
     <div className="flex min-h-11 items-center gap-3">
       <input id={id} type="checkbox" className="size-5 rounded border-slate-300 text-brand-700 focus:ring-brand-600" {...rest} />
       <label htmlFor={id} className="text-sm text-slate-700">
         {label}
+        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
       </label>
     </div>
   )

@@ -6,7 +6,7 @@
     <title>PocketAcc – POS, invoices and stock for shops in Oman</title>
     <meta
       name="description"
-      content="PocketAcc is a point of sale, invoicing and inventory app for small businesses in Oman. Bilingual English/Arabic receipts with VAT, works offline, runs on any phone or computer."
+      content="PocketAcc is a point of sale, invoicing and inventory app for small businesses in Oman. VAT invoices and receipts, with Arabic text optional, works offline, runs on any phone or computer."
     />
     <meta property="og:title" content="PocketAcc – POS, invoices and stock for shops in Oman" />
     <meta
@@ -492,7 +492,7 @@
           <a class="link hide-sm" href="#features"><span lang="en">Features</span><span lang="ar">المزايا</span></a>
           <a class="link hide-sm" href="#how"><span lang="en">How it works</span><span lang="ar">كيف يعمل</span></a>
           <a class="link hide-sm" href="#pricing"><span lang="en">Pricing</span><span lang="ar">الأسعار</span></a>
-          <button class="lang" type="button" id="lang-toggle" aria-label="Language / اللغة">
+          <button class="lang" type="button" id="lang-toggle" aria-label="Language / اللغة" hidden>
             <span lang="en">العربية</span><span lang="ar">English</span>
           </button>
           <a class="link" href="https://app.pocketacc.app/login"
@@ -605,13 +605,14 @@
                   <path d="M14 2v6h6M9 13h8M9 17h6" />
                 </svg>
               </div>
-              <h3><span lang="en">Bilingual invoices with VAT</span><span lang="ar">فواتير ثنائية اللغة مع الضريبة</span></h3>
+              <h3><span lang="en">Invoices with VAT</span><span lang="ar">فواتير مع الضريبة</span></h3>
               <p>
                 <span lang="en"
-                  >English and Arabic on every receipt. Print on 80 mm, 58 mm or A4, or share as PDF with a QR link.</span
+                  >English receipts and invoices, with Arabic added if you want it. Print on 80 mm, 58 mm or A4, or share as PDF
+                  with a QR link.</span
                 >
                 <span lang="ar"
-                  >العربية والإنجليزية في كل فاتورة. اطبع على ورق 80 أو 58 ملم أو A4، أو شاركها PDF مع رابط QR.</span
+                  >فواتير بالإنجليزية، مع العربية إن رغبت. اطبع على ورق 80 أو 58 ملم أو A4، أو شاركها PDF مع رابط QR.</span
                 >
               </p>
             </div>
@@ -913,11 +914,13 @@
               ? 'PocketAcc – نقطة بيع وفواتير ومخزون للمحلات في عُمان'
               : 'PocketAcc – POS, invoices and stock for shops in Oman'
         }
+        // The Arabic version is switched off for now (the toggle is hidden): English only.
+        var ARABIC = false
         var saved = null
         try {
           saved = localStorage.getItem(KEY)
         } catch (e) {}
-        apply(saved === 'ar' || saved === 'en' ? saved : /^ar/i.test(navigator.language || '') ? 'ar' : 'en')
+        apply(!ARABIC ? 'en' : saved === 'ar' || saved === 'en' ? saved : /^ar/i.test(navigator.language || '') ? 'ar' : 'en')
         document.getElementById('lang-toggle').addEventListener('click', function () {
           var next = root.lang === 'ar' ? 'en' : 'ar'
           apply(next)

@@ -53,7 +53,7 @@ import {
   type CartItemSource,
 } from '../domain/cart'
 import { Money, normalizeDigits } from '../domain/money'
-import { branchLabel, buildProformaReceipt, receiptDate } from '../domain/receipt'
+import { arabicDocs, branchLabel, buildProformaReceipt, receiptDate } from '../domain/receipt'
 import { normalizeMobile } from '../domain/validation'
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
@@ -695,7 +695,12 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
   const branchObj = branches.data?.find((b) => b.id === branch)
   const model =
     header && items && profile.data
-      ? buildProformaReceipt(header, items, profile.data, branchObj ? branchLabel(branchObj) : '')
+      ? buildProformaReceipt(
+          header,
+          items,
+          profile.data,
+          branchObj ? branchLabel(branchObj, arabicDocs(profile.data.settings)) : '',
+        )
       : null
 
   return (

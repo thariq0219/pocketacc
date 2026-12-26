@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocalName } from '../app/business'
+import { useArabicDocs, useLocalName } from '../app/business'
 import { catalogService } from '../data/api/catalog'
 import { normalizeDigits } from '../domain/money'
 import { useErrorText } from './hooks'
@@ -42,6 +42,7 @@ function QuickAddForm({
   onAdded: (item: PickedItem) => void
 }) {
   const { t } = useTranslation()
+  const arabic = useArabicDocs()
   const name = useLocalName()
   const errorText = useErrorText()
   const scanned = looksLikeBarcode(text)
@@ -91,7 +92,9 @@ function QuickAddForm({
       <form className="space-y-3" onSubmit={submit} noValidate>
         <p className="text-sm text-slate-600">{t('quickAdd.help')}</p>
         <TextField label={t('quickAdd.name')} value={nameEn} onChange={(e) => setNameEn(e.target.value)} autoFocus={!nameEn} />
-        <TextField label={t('quickAdd.nameAr')} optional dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+        {arabic && (
+          <TextField label={t('quickAdd.nameAr')} optional dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+        )}
         <TextField
           label={t('quickAdd.price')}
           inputMode="decimal"

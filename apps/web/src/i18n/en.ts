@@ -157,6 +157,8 @@ const en = {
     unreadable: 'This file could not be read. Use CSV (UTF-8) or .xlsx.',
     tooMany: 'At most {{max}} rows per file.',
     missingColumns: 'Missing required columns: {{columns}}',
+    noRows:
+      'No products found in this file. The first row must hold the column names (at least a name column, e.g. "name" or "item name"); download the template to see them.',
     rows: '{{count}} rows found. First 10:',
     updateExisting: 'Update products whose SKU already exists',
     start: 'Start import',
@@ -977,6 +979,8 @@ const en = {
     footerEn: 'Receipt footer (English)',
     footerAr: 'Receipt footer (Arabic)',
     showSku: 'Print SKU on receipts',
+    arabicDocs: 'Arabic on documents',
+    arabicDocsHint: 'Print Arabic beside English on receipts, invoices and statements, and show Arabic name fields.',
     requireSession: 'Cash sales need an open cash drawer',
     template: 'Template',
     scope: 'Counter',

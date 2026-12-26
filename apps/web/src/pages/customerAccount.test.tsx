@@ -225,8 +225,8 @@ describe('Customer account: choose invoices', () => {
 
   it('shows the statement with opening and closing balances', async () => {
     renderPage()
-    expect(await screen.findByText('Opening balance')).toBeInTheDocument()
-    expect(screen.getByText('Closing balance')).toBeInTheDocument()
+    expect((await screen.findAllByText('Opening balance')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Closing balance').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Print statement' })).toBeInTheDocument()
   })
 })

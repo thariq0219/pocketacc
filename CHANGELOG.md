@@ -100,7 +100,12 @@
 - Tests: 8 new database tests (170 total), 2 new web tests (161 total).
 - Reports (migration 26), new **Reports** menu: daily and monthly sales, sales by cashier, sales and profit by product and by category, payments by method (refunds included), purchases by supplier, a purchase register for auditors (date, supplier, VAT number, supplier invoice, net, VAT, total) and a VAT summary (VAT on sales by rate, VAT on purchases, payable or refundable). Any period up to a year, any branch. Export CSV or print / save as PDF. Sales reports need report.sales; purchases, VAT, cost and profit need report.financial.
   - Tests: 6 new database tests (176 total), 5 new web tests (166 total). All reports reconcile against each other on the same data.
+- Simple accounts, database part (migration 27): bills and expenses by category (supplier by name, paid now or on credit, void), typed daily sales totals per branch and day, and reports that include them, plus profit and loss and expenses by category. The screens follow.
+- Staff invitations (migration 28): the invitation link shows the business and role, and guides the person to create an account with the invited email or to sign in.
+- Sales screen: a scanned barcode that is not found opens the quick add form at once, with the barcode filled in.
+- **Arabic on documents** setting (migration 29, Settings › Receipts, owner): off by default. Off: receipts, invoices, statements, payment receipts and the public invoice page are English only, and the Arabic name fields are hidden. On: Arabic prints beside English as before.
 ### Fixed
+- Product import: a file without a SKU column could not be started (SKUs are made from the names). A file whose column names are not recognised now says so instead of showing nothing. More column names are recognised (item, product, unit price, sale price, cost, bar code, …).
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.
 - A4 printing no longer adds the browser header and footer (page title, web address, date, page numbers).
@@ -109,4 +114,5 @@
 - The public invoice page (QR link) asks search engines not to index or archive it.
 - Stock quantities now refresh on every screen (products list, product page, movements, valuation, overview, POS search) right after a sale, void, purchase, purchase return or stock adjustment. Before, some screens showed the old quantity until the page was reloaded; the stock itself was always recorded correctly.
 ### Changed
+- The screens and the marketing site are English only for now (the language switch is hidden). The Arabic translations stay complete so they can be turned back on.
 - Phase 1 approved (2026-12-25). Supabase Free for launch, per-business configurable invoice numbering with device number blocks, country-aware tax defaults (VAT 5% as a setting), Arabic-Indic digits in the Arabic UI.

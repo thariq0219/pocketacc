@@ -5,6 +5,7 @@ import { purchasingService } from '../data/api/purchasing'
 import { salesService } from '../data/api/sales'
 import { businessService, type Membership } from '../data/api/services'
 import type { Language } from '../i18n'
+import { arabicDocs } from '../domain/receipt'
 import { useAuth } from './AuthProvider'
 
 /**
@@ -87,6 +88,12 @@ export const useBusinessProfile = (businessId: string) =>
     queryFn: () => salesService.business(businessId),
     staleTime: masterStale,
   })
+
+/** Arabic on documents is on for this business: show the Arabic name and text fields. */
+export function useArabicDocs(): boolean {
+  const { businessId } = useBusiness()
+  return arabicDocs(useBusinessProfile(businessId).data?.settings)
+}
 
 /** The business logo as a data URL (null when none is set). Cached for the session. */
 export function useBusinessLogo(businessId: string) {

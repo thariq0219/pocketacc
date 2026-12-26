@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import '../i18n'
 import i18n from '../i18n'
 
@@ -122,7 +122,7 @@ const business = {
   address: { city: 'Muscat' },
   timezone: 'Asia/Muscat',
   currency: 'OMR',
-  settings: { require_cash_session: true },
+  settings: { require_cash_session: true } as Record<string, unknown>,
 }
 vi.mock('../data/api/sales', () => ({
   salesService: {
@@ -271,7 +271,9 @@ describe('POS', () => {
     expect(within(done).getByText(/Saved on this device/)).toBeInTheDocument()
     expect(within(done).getByText('0.950')).toBeInTheDocument()
     expect(await within(done).findByRole('button', { name: 'Print receipt' })).toBeInTheDocument()
-    expect(document.querySelector('.print-root')?.textContent).toContain('شاحن')
+    // Documents are English unless the business turns on Arabic.
+    expect(document.querySelector('.print-root')?.textContent).toContain('Charger 20W')
+    expect(document.querySelector('.print-root')?.textContent).not.toContain('شاحن')
     expect(api.createSale).not.toHaveBeenCalled()
 
     const queued = await db.outbox.toArray()
@@ -306,6 +308,10 @@ describe('POS', () => {
   })
 
   it('scans an item, takes cash with change and shows the receipt', async () => {
+    business.settings = { ...business.settings, documents_arabic: true }
+    onTestFinished(() => {
+      delete business.settings.documents_arabic
+    })
     api.openSession.mockResolvedValue(session)
     api.createSale.mockResolvedValue({
       id: 's1',
@@ -345,7 +351,7 @@ describe('POS', () => {
     const done = await screen.findByRole('dialog', { name: 'Sale completed' })
     expect(within(done).getAllByText('INV-2026-000001').length).toBeGreaterThan(0)
     expect(await within(done).findByRole('button', { name: 'Print receipt' })).toBeInTheDocument()
-    // The printable copy is bilingual.
+    // With Arabic on documents, the printable copy is bilingual.
     expect(document.querySelector('.print-root')?.textContent).toContain('فاتورة ضريبية')
   })
 

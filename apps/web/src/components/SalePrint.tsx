@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBranches, useBusiness, useBusinessLogo, useBusinessProfile } from '../app/business'
 import { salesService, type ReceiptPaper, type SaleDetail } from '../data/api/sales'
-import { branchLabel, buildReceipt, type ReceiptModel } from '../domain/receipt'
+import { arabicDocs, branchLabel, buildReceipt, type ReceiptModel } from '../domain/receipt'
 import { elementToPdf, shareOrDownload } from '../lib/pdf'
 import { A4Invoice, PrintDocument, PrintPortal } from './Receipt'
 import { Alert, Button, Spinner } from './ui'
@@ -178,6 +178,6 @@ export function SalePrint({
   if (business.isError) return <Alert>{errorText(business.error)}</Alert>
   if (!data || !business.data) return <Spinner />
   const branch = branches.data?.find((b) => b.id === data.header.branch_id)
-  const model = buildReceipt(data, business.data, branch ? branchLabel(branch) : '')
+  const model = buildReceipt(data, business.data, branch ? branchLabel(branch, arabicDocs(business.data.settings)) : '')
   return <DocumentPrint model={model} compact={compact} autoPrint={autoPrint} onPrinted={onPrinted} />
 }

@@ -178,10 +178,26 @@ describe('receipt edge cases', () => {
     expect(buildReceipt(detail({ status: 'voided' }), business, 'Main').voided).toBe(true)
   })
 
-  it('labels branches in both languages only when they differ', () => {
-    expect(branchLabel({ name_en: 'Main', name_ar: 'الرئيسي' })).toBe('Main · الرئيسي')
-    expect(branchLabel({ name_en: 'Main', name_ar: null })).toBe('Main')
-    expect(branchLabel({ name_en: 'Main', name_ar: 'Main' })).toBe('Main')
+  it('labels branches in English, adding Arabic (when it differs) only with Arabic on documents', () => {
+    expect(branchLabel({ name_en: 'Main', name_ar: 'الرئيسي' })).toBe('Main')
+    expect(branchLabel({ name_en: 'Main', name_ar: 'الرئيسي' }, true)).toBe('Main · الرئيسي')
+    expect(branchLabel({ name_en: 'Main', name_ar: null }, true)).toBe('Main')
+    expect(branchLabel({ name_en: 'Main', name_ar: 'Main' }, true)).toBe('Main')
+  })
+
+  it('documents are English unless the business turns on Arabic', () => {
+    expect(buildReceipt(detail(), business, 'Main').seller.arabic).toBe(false)
+    const on = { ...business, settings: { ...business.settings, documents_arabic: true } }
+    expect(buildReceipt(detail(), on, 'Main').seller.arabic).toBe(true)
+    expect(
+      buildStatement(
+        'customer',
+        { name: 'A', mobile: null, vat_number: null },
+        { period: { from: null, to: '2026-12-01', opening: '0', closing: '0' }, entries: [] },
+        on,
+        '2026-12-01T00:00:00Z',
+      ).seller.arabic,
+    ).toBe(true)
   })
 
   it('reads the document design and falls back to safe defaults', () => {

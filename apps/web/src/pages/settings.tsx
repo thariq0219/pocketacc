@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBranches, useBusiness, useBusinessProfile } from '../app/business'
+import { arabicDocs } from '../domain/receipt'
 import { AppLayout } from '../app/layouts'
 import { DocumentDesignCard } from '../components/DocumentDesign'
 import { useDebounced, useErrorText } from '../components/hooks'
@@ -105,7 +106,9 @@ function ProfileCard({ profile }: { profile: BusinessProfile }) {
       <form className="space-y-3" onSubmit={submit} noValidate>
         <fieldset disabled={!writable} className="space-y-3">
           <TextField label={t('common.nameEn')} value={f.name_en} onChange={set('name_en')} />
-          <TextField label={t('common.nameAr')} optional value={f.name_ar} onChange={set('name_ar')} dir="rtl" />
+          {arabicDocs(profile.settings) && (
+            <TextField label={t('common.nameAr')} optional value={f.name_ar} onChange={set('name_ar')} dir="rtl" />
+          )}
           <TextField label={t('settings.legalName')} optional value={f.legal_name} onChange={set('legal_name')} />
           <TextField label={t('settings.crNumber')} optional value={f.cr_number} onChange={set('cr_number')} ltr />
           <Checkbox
@@ -253,6 +256,7 @@ function ReceiptCard({ profile }: { profile: BusinessProfile }) {
   const [footerAr, setFooterAr] = useState(s.receipt_footer_ar ?? '')
   const [showSku, setShowSku] = useState(s.receipt_show_sku === true)
   const [requireSession, setRequireSession] = useState(s.require_cash_session !== false)
+  const [arabic, setArabic] = useState(arabicDocs(s))
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const save = useMutation({
     mutationFn: () =>
@@ -265,7 +269,7 @@ function ReceiptCard({ profile }: { profile: BusinessProfile }) {
               receipt_show_sku: showSku,
             }
           : {}),
-        ...(canGeneral ? { require_cash_session: requireSession } : {}),
+        ...(canGeneral ? { require_cash_session: requireSession, documents_arabic: arabic } : {}),
       }),
     onSuccess: async () => {
       setMsg({ tone: 'success', text: t('common.saved') })
@@ -299,17 +303,25 @@ function ReceiptCard({ profile }: { profile: BusinessProfile }) {
             value={footerEn}
             onChange={(e) => setFooterEn(e.target.value)}
           />
-          <TextArea
-            label={t('settings.footerAr')}
-            optional
-            maxLength={300}
-            dir="rtl"
-            value={footerAr}
-            onChange={(e) => setFooterAr(e.target.value)}
-          />
+          {arabic && (
+            <TextArea
+              label={t('settings.footerAr')}
+              optional
+              maxLength={300}
+              dir="rtl"
+              value={footerAr}
+              onChange={(e) => setFooterAr(e.target.value)}
+            />
+          )}
           <Checkbox label={t('settings.showSku')} checked={showSku} onChange={(e) => setShowSku(e.target.checked)} />
         </fieldset>
-        <fieldset disabled={!canGeneral}>
+        <fieldset disabled={!canGeneral} className="space-y-3">
+          <Checkbox
+            label={t('settings.arabicDocs')}
+            hint={t('settings.arabicDocsHint')}
+            checked={arabic}
+            onChange={(e) => setArabic(e.target.checked)}
+          />
           <Checkbox
             label={t('settings.requireSession')}
             checked={requireSession}

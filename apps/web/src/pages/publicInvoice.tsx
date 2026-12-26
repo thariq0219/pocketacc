@@ -8,7 +8,7 @@ import { SharePdfButton } from '../components/SalePrint'
 import { Alert, Badge, Card, MoneyText, Spinner } from '../components/ui'
 import { publicService, publicToSaleDetail } from '../data/api/public'
 import { salesService } from '../data/api/sales'
-import { branchLabel, buildReceipt } from '../domain/receipt'
+import { arabicDocs, branchLabel, buildReceipt } from '../domain/receipt'
 
 /**
  * Public, read-only copy of one invoice or credit note, opened by scanning its QR code.
@@ -38,7 +38,11 @@ export function PublicInvoicePage() {
   const d = doc.data
   const model = d
     ? {
-        ...buildReceipt(publicToSaleDetail(d), d.business, d.branch ? branchLabel(d.branch) : ''),
+        ...buildReceipt(
+          publicToSaleDetail(d),
+          d.business,
+          d.branch ? branchLabel(d.branch, arabicDocs(d.business.settings)) : '',
+        ),
         paper: 'a4' as const,
         showQr: false,
         logo: logo.data ?? null,

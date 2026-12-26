@@ -56,10 +56,16 @@ export function ImportPage() {
   const onFile = async (file: File) => {
     setError('')
     setResult(null)
+    setMissing([])
     setFileName(file.name)
     try {
       const { rows: parsed, fields } = toImportRows(await readTable(file))
-      setMissing(['sku', 'name_en'].filter((f) => !fields.includes(f as keyof ImportRow)))
+      // Only the name is required: a blank SKU is made from the name by the server.
+      setMissing(fields.includes('name_en') ? [] : ['name_en'])
+      if (parsed.length === 0) {
+        setRows([])
+        return setError(t('importer.noRows'))
+      }
       if (parsed.length > MAX_ROWS) {
         setRows([])
         return setError(t('importer.tooMany', { max: MAX_ROWS }))
@@ -131,7 +137,7 @@ export function ImportPage() {
             }}
           />
         </label>
-        {missing.length > 0 && rows.length > 0 && <Alert>{t('importer.missingColumns', { columns: missing.join(', ') })}</Alert>}
+        {missing.length > 0 && <Alert>{t('importer.missingColumns', { columns: missing.join(', ') })}</Alert>}
         {rows.length > 0 && (
           <>
             <p className="text-sm font-medium">{t('importer.rows', { count: rows.length })}</p>
