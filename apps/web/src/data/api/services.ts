@@ -16,6 +16,8 @@ export interface Membership {
   role_code: string
   branch_ids: string[] | null
   access: Access
+  /** Its own address (<subdomain>.pocketacc.app), if it has one. */
+  subdomain?: string | null
 }
 
 export interface Profile {
@@ -57,6 +59,7 @@ export interface AdminBusinessRow {
   status: BusinessStatus
   created_at: string
   cr_number: string | null
+  subdomain: string | null
 }
 
 const redirectBase = () => `${window.location.origin}${import.meta.env.BASE_URL}`
@@ -164,7 +167,7 @@ export const adminService = {
   async listBusinesses(status?: BusinessStatus): Promise<AdminBusinessRow[]> {
     let q = supabase
       .from('businesses')
-      .select('id, name_en, name_ar, owner_name, mobile, email, business_type, status, created_at, cr_number')
+      .select('id, name_en, name_ar, owner_name, mobile, email, business_type, status, created_at, cr_number, subdomain')
       .order('created_at', { ascending: false })
       .limit(200)
     if (status) q = q.eq('status', status)

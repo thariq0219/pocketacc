@@ -32,3 +32,72 @@ export function suggestSubdomain(name: string): string {
     .slice(0, 30)
     .replace(/-+$/, '')
 }
+
+/** The shared address (no business of its own): app.pocketacc.app and the older GitHub Pages copy. */
+export const APP_ORIGIN = `https://app.${ROOT_DOMAIN}`
+export function isAppHost(hostname: string = window.location.hostname): boolean {
+  const host = hostname.toLowerCase()
+  return host === `app.${ROOT_DOMAIN}` || host.endsWith('.github.io')
+}
+
+/** Pages that work on any address (signing in, invitations, public invoices). */
+const ANYWHERE = ['/login', '/signup', '/check-email', '/forgot-password', '/reset-password', '/invite', '/i/']
+/** On the shared address these stay open even when the business has its own address. */
+const SHARED_ONLY = ['/admin', '/select-business', '/onboarding']
+
+const startsWithAny = (path: string, list: string[]) =>
+  list.some((p) => path === p || path.startsWith(p.endsWith('/') ? p : `${p}/`))
+
+export type AddressDecision =
+  | { kind: 'stay' }
+  /** Leave for another address (signOut: end this address's session first). */
+  | { kind: 'go'; to: string; businessId: string | null; signOut: boolean }
+  /** Signed in at a business address the user does not belong to. */
+  | { kind: 'not-member' }
+
+/**
+ * Where this page belongs (migration 23):
+ * - an old business address forwards to the new one and signs this address out;
+ * - the shared address does not open a business that has its own address;
+ * - a business address is only for that business's people (RLS still decides what they see).
+ */
+export function decideAddress(input: {
+  path: string
+  onAppHost: boolean
+  hostSubdomain: string | null
+  movedTo: string | null
+  hostBusinessId: string | null
+  signedIn: boolean
+  membershipsLoaded: boolean
+  memberIds: string[]
+  isPlatformAdmin: boolean
+  active: { business_id: string; subdomain?: string | null } | null
+}): AddressDecision {
+  const { path } = input
+  if (path.startsWith('/i/')) return { kind: 'stay' }
+  if (input.hostSubdomain && input.movedTo) {
+    return {
+      kind: 'go',
+      to: `${businessAddress(input.movedTo)}${path}`,
+      businessId: input.active?.business_id ?? null,
+      signOut: input.signedIn,
+    }
+  }
+  if (!input.signedIn || !input.membershipsLoaded || startsWithAny(path, ANYWHERE)) return { kind: 'stay' }
+  if (input.onAppHost) {
+    const sub = input.active?.subdomain
+    if (sub && !startsWithAny(path, SHARED_ONLY)) {
+      return { kind: 'go', to: `${businessAddress(sub)}${path}`, businessId: input.active!.business_id, signOut: false }
+    }
+    return { kind: 'stay' }
+  }
+  if (input.hostSubdomain && input.hostBusinessId && !input.isPlatformAdmin && !input.memberIds.includes(input.hostBusinessId)) {
+    return { kind: 'not-member' }
+  }
+  return { kind: 'stay' }
+}
+
+/** Full page load at another address (its own session and saved data). */
+export function leaveTo(url: string) {
+  window.location.replace(url)
+}

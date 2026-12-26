@@ -76,16 +76,38 @@ describe('business subdomains', () => {
     ).rejects.toThrow(/permission denied/)
     // Non-members learn nothing from the availability check.
     expect(await as(ownerB, 'subdomain_available', { p_business: biz, p_subdomain: 'free-name' })).toBe('invalid')
-    // A platform admin can set it up for a customer.
+    // Once chosen, the owner cannot change or remove it.
+    await expect(as(owner, 'set_business_subdomain', { p_business: biz, p_subdomain: 'bliss-oman' })).rejects.toThrow(
+      /subdomain_locked/,
+    )
+    await expect(as(owner, 'set_business_subdomain', { p_business: biz, p_subdomain: '' })).rejects.toThrow(/subdomain_locked/)
+    // A platform admin can change it; the old address now forwards to the new one.
     expect(await as(admin, 'set_business_subdomain', { p_business: biz, p_subdomain: 'bliss-oman' })).toBe('bliss-oman')
-    expect(await as(null, 'business_by_subdomain', { p_subdomain: 'bliss' })).toBeNull()
+    expect(await as(null, 'business_by_subdomain', { p_subdomain: 'bliss' })).toEqual({ moved_to: 'bliss-oman' })
+    expect(await as<{ id: string }>(null, 'business_by_subdomain', { p_subdomain: 'bliss-oman' })).toMatchObject({ id: biz })
+    // The old name is retired: no other business can take it.
+    expect(await as(ownerB, 'subdomain_available', { p_business: bizB, p_subdomain: 'bliss' })).toBe('taken')
+    // Members see the address with their memberships (app.pocketacc.app forwards there).
+    const mine = await asUser(db, cashier, (tx) =>
+      tx.query<{ subdomain: string }>('select subdomain from public.my_memberships() where business_id = $1', [biz]),
+    )
+    expect(mine.rows[0].subdomain).toBe('bliss-oman')
+    // The history is not readable by anyone directly.
+    await expect(asUser(db, owner, (tx) => tx.query('select * from public.business_subdomain_history'))).rejects.toThrow(
+      /permission denied/,
+    )
+    // Taking back its own old name works; it is then current again.
+    expect(await as(admin, 'set_business_subdomain', { p_business: biz, p_subdomain: 'bliss' })).toBe('bliss')
+    expect(await as(null, 'business_by_subdomain', { p_subdomain: 'bliss-oman' })).toEqual({ moved_to: 'bliss' })
+    expect(await as<{ id: string }>(null, 'business_by_subdomain', { p_subdomain: 'bliss' })).toMatchObject({ id: biz })
   })
 
-  it('a suspended business does not show on its address; clearing frees the name', async () => {
+  it('a suspended business does not show on its address', async () => {
     await db.query(`update public.businesses set status = 'suspended' where id = $1`, [bizB])
     expect(await as(null, 'business_by_subdomain', { p_subdomain: 'gulf-mobiles-2' })).toBeNull()
     await db.query(`update public.businesses set status = 'trial' where id = $1`, [bizB])
-    expect(await as(ownerB, 'set_business_subdomain', { p_business: bizB, p_subdomain: '' })).toBeNull()
-    expect(await as(owner, 'subdomain_available', { p_business: biz, p_subdomain: 'gulf-mobiles-2' })).toBe('ok')
+    expect(await as<{ id: string }>(null, 'business_by_subdomain', { p_subdomain: 'gulf-mobiles-2' })).toMatchObject({
+      id: bizB,
+    })
   })
 })

@@ -21,8 +21,13 @@ export interface HostBusiness {
   logo_path: string | null
 }
 
+/** An address that was replaced: it forwards to the new one (migration 23). */
+export interface MovedAddress {
+  moved_to: string
+}
+
 export const publicService = {
-  async businessBySubdomain(subdomain: string): Promise<HostBusiness | null> {
+  async businessBySubdomain(subdomain: string): Promise<HostBusiness | MovedAddress | null> {
     return unwrap(supabase.rpc('business_by_subdomain', { p_subdomain: subdomain }))
   },
 

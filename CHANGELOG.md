@@ -88,6 +88,12 @@
   - pocketacc.app is now the marketing website (English and Arabic). The app is at app.pocketacc.app; invoice and QR links use inv.pocketacc.app. Hosting moved to Cloudflare (GitHub Pages keeps working).
   - Each business can choose its own address, e.g. bliss.pocketacc.app (Settings → Your shop address). The sign-in page there shows the shop's logo and name and opens that business directly after sign-in. Names are 3–30 letters, numbers or dashes, unique, and PocketAcc's own names (app, inv, www, admin …) are reserved. The address gives no access by itself: data is still protected per business.
   - Tests: 4 new database tests (162 total), 7 new web tests (146 total).
+- Business addresses are permanent (migration 23):
+  - Once a business has its own address, app.pocketacc.app no longer opens it: signing in there moves to the business's address.
+  - The owner chooses the address once (Settings asks to confirm); after that only the platform admin can change it (Admin → Change address).
+  - When the admin changes it, every device on the old address first sends its offline sales, then signs out and moves to the new address. The old name forwards to the new one and is never given to another business. Devices check for a change when the app regains focus and every 5 minutes.
+  - A business's address shows a "not your business" message to anyone signed in who does not belong to it.
+  - Tests: database tests updated (162 total), 13 new web tests (159 total).
 ### Fixed
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.

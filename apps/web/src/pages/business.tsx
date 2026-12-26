@@ -11,6 +11,7 @@ import { businessService, type Membership, type Subscription } from '../data/api
 import { businessRegistrationSchema, type BusinessRegistrationForm } from '../domain/validation'
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
+import { APP_ORIGIN, businessAddress, hostSubdomain, leaveTo } from '../lib/tenantHost'
 
 const BUSINESS_TYPES = [
   'retail',
@@ -221,8 +222,17 @@ export function PendingView({ membership }: { membership: Membership }) {
 // ---------------------------------------------------------------------------
 export function SelectBusinessPage() {
   const { t, i18n } = useTranslation()
-  const { memberships, setActiveBusiness } = useAuth()
+  const { memberships, setActiveBusiness, hostBusiness } = useAuth()
   const navigate = useNavigate()
+  const open = (m: Membership) => {
+    // At another business's address, a business opens at its own address (or the shared one).
+    if (hostSubdomain() && m.business_id !== hostBusiness?.id) {
+      return leaveTo(m.subdomain ? businessAddress(m.subdomain) : APP_ORIGIN)
+    }
+    setActiveBusiness(m.business_id)
+    // On the shared address, one with its own address then moves there (AddressGuard, after syncing).
+    navigate('/')
+  }
   return (
     <AppLayout>
       <div className="mx-auto max-w-lg space-y-3">
@@ -231,10 +241,7 @@ export function SelectBusinessPage() {
           <button
             key={m.business_id}
             type="button"
-            onClick={() => {
-              setActiveBusiness(m.business_id)
-              navigate('/')
-            }}
+            onClick={() => open(m)}
             className="flex min-h-16 w-full items-center justify-between rounded-xl bg-white px-4 text-start shadow-sm ring-1 ring-slate-200 hover:ring-brand-600"
           >
             <span>

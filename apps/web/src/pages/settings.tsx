@@ -142,13 +142,9 @@ function AddressCard({ profile }: { profile: BusinessProfile }) {
   const status = !clean || clean === current ? null : !valid ? 'invalid' : q === clean ? (check.data ?? null) : null
 
   const save = useMutation({
-    mutationFn: (value: string | null) => salesService.setSubdomain(businessId, value),
+    mutationFn: (value: string) => salesService.setSubdomain(businessId, value),
     onSuccess: async (saved) => {
-      setMsg({
-        tone: 'success',
-        text: saved ? t('settings.address.saved', { address: `${saved}.${ROOT_DOMAIN}` }) : t('common.saved'),
-      })
-      if (!saved) setName('')
+      setMsg({ tone: 'success', text: t('settings.address.saved', { address: `${saved}.${ROOT_DOMAIN}` }) })
       await qc.invalidateQueries({ queryKey: ['business-profile', businessId] })
     },
     onError: (e) => setMsg({ tone: 'error', text: errorText(e) }),
@@ -158,6 +154,8 @@ function AddressCard({ profile }: { profile: BusinessProfile }) {
     e.preventDefault()
     setMsg(null)
     if (!valid) return setMsg({ tone: 'error', text: t('errors.invalid_subdomain') })
+    // An address is permanent: only PocketAcc support can change it later.
+    if (!window.confirm(t('settings.address.confirm', { address: `${clean}.${ROOT_DOMAIN}` }))) return
     save.mutate(clean)
   }
 
@@ -179,55 +177,52 @@ function AddressCard({ profile }: { profile: BusinessProfile }) {
           </a>
         </p>
       )}
-      <form onSubmit={submit} className="space-y-3" noValidate>
-        <label className="block text-sm font-medium text-slate-700" htmlFor="shop-address">
-          {t('settings.address.label')}
-        </label>
-        <div className="flex items-center gap-1" dir="ltr">
-          <span className="text-sm text-slate-500">https://</span>
-          <input
-            id="shop-address"
-            className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
-            value={name}
-            disabled={!writable}
-            maxLength={30}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => {
-              setMsg(null)
-              setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
-            }}
-          />
-          <span className="shrink-0 text-sm text-slate-500">.{ROOT_DOMAIN}</span>
-        </div>
-        {status && (
-          <p className={`text-sm ${status === 'ok' ? 'text-emerald-700' : 'text-red-700'}`} role="status">
-            {t(`settings.address.status.${status}`)}
-          </p>
-        )}
-        {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-        {writable && (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              loading={save.isPending}
-              disabled={!valid || clean === current || status === 'taken' || status === 'reserved'}
-            >
-              {t('common.save')}
-            </Button>
-            {current && (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={save.isPending}
-                onClick={() => window.confirm(t('settings.address.removeConfirm')) && save.mutate(null)}
-              >
-                {t('settings.address.remove')}
-              </Button>
-            )}
+      {current ? (
+        <>
+          <p className="text-sm text-slate-600">{t('settings.address.locked')}</p>
+          {msg && (
+            <div className="mt-3">
+              <Alert tone={msg.tone}>{msg.text}</Alert>
+            </div>
+          )}
+        </>
+      ) : (
+        <form onSubmit={submit} className="space-y-3" noValidate>
+          <label className="block text-sm font-medium text-slate-700" htmlFor="shop-address">
+            {t('settings.address.label')}
+          </label>
+          <div className="flex items-center gap-1" dir="ltr">
+            <span className="text-sm text-slate-500">https://</span>
+            <input
+              id="shop-address"
+              className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
+              value={name}
+              disabled={!writable}
+              maxLength={30}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => {
+                setMsg(null)
+                setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
+              }}
+            />
+            <span className="shrink-0 text-sm text-slate-500">.{ROOT_DOMAIN}</span>
           </div>
-        )}
-      </form>
+          {status && (
+            <p className={`text-sm ${status === 'ok' ? 'text-emerald-700' : 'text-red-700'}`} role="status">
+              {t(`settings.address.status.${status}`)}
+            </p>
+          )}
+          {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+          {writable && (
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" loading={save.isPending} disabled={!valid || status === 'taken' || status === 'reserved'}>
+                {t('common.save')}
+              </Button>
+            </div>
+          )}
+        </form>
+      )}
     </Card>
   )
 }

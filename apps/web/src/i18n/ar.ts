@@ -522,6 +522,13 @@ const ar: Dictionary = {
     lockNow: 'اقفل الآن',
   },
   admin: {
+    address: 'العنوان',
+    noAddress: 'لا يوجد بعد',
+    setAddress: 'تعيين العنوان',
+    changeAddress: 'تغيير العنوان',
+    addressPrompt: 'عنوان النشاط (3–30 من الحروف a–z أو الأرقام أو الشرطات):',
+    addressConfirm:
+      'نقل هذا النشاط من {{old}} إلى {{address}}؟ سيتم تسجيل خروج كل جهاز على العنوان القديم (بعد إرسال مبيعاته دون اتصال) وينتقل إلى العنوان الجديد. لن يُمنح الاسم القديم لأي نشاط آخر.',
     users: 'المستخدمون: {{used}} من {{limit}}',
     changeUserLimit: 'تغيير حد المستخدمين',
     userLimitPrompt: 'حد المستخدمين الجديد لهذا النشاط (1–500):',
@@ -655,6 +662,17 @@ const ar: Dictionary = {
     paymentStatus: { paid: 'مدفوعة', partial: 'مدفوعة جزئيًا', unpaid: 'غير مدفوعة', refunded: 'مستردة' },
     status: { finalized: 'نهائية', voided: 'ملغاة' },
     method: { cash: 'نقدًا', card: 'بطاقة', bank_transfer: 'تحويل بنكي' },
+  },
+  address: {
+    moving: 'جارٍ فتح {{address}}…',
+    pendingTitle: 'مبيعات بانتظار الإرسال',
+    pending:
+      'مبيعات على هذا الجهاز لم تُرسل بعد: {{count}}. يفتح هذا النشاط الآن على {{address}}؛ ستنتقل هذه الصفحة إليه بعد وصولها إلى الخادم.',
+    pendingSignIn: 'سجّل الدخول لإرسالها.',
+    openSync: 'افتح مركز المزامنة',
+    notMemberTitle: 'ليس نشاطك',
+    notMember: 'حسابك ليس ضمن {{name}}. سجّل الدخول بحساب آخر، أو افتح نشاطك على app.pocketacc.app.',
+    openApp: 'فتح app.pocketacc.app',
   },
   sync: {
     title: 'مركز المزامنة',
@@ -807,8 +825,8 @@ const ar: Dictionary = {
       label: 'العنوان',
       current: 'العنوان الحالي:',
       saved: 'تم الحفظ. عنوانك هو {{address}}',
-      remove: 'حذف العنوان',
-      removeConfirm: 'حذف هذا العنوان؟ سيحتاج مستخدموه إلى app.pocketacc.app بدلًا منه.',
+      locked: 'عنوانك دائم. لتغييره تواصل مع دعم PocketAcc.',
+      confirm: 'استخدام {{address}} عنوانًا لك؟ لا يمكن تغييره لاحقًا.',
       status: {
         ok: 'متاح',
         taken: 'مستخدم من قِبل نشاط آخر',
@@ -938,6 +956,7 @@ const ar: Dictionary = {
     method: { cash: 'نقدًا', card: 'بطاقة', bank_transfer: 'تحويل بنكي' },
   },
   errors: {
+    subdomain_locked: 'لا يمكن تغيير عنوانك. تواصل مع دعم PocketAcc.',
     invalid_subdomain: 'استخدم من 3 إلى 30 حرفًا إنجليزيًا (a–z) أو أرقامًا أو شرطات، دون شرطة في البداية أو النهاية.',
     subdomain_reserved: 'هذا العنوان محجوز. يُرجى اختيار عنوان آخر.',
     subdomain_taken: 'هذا العنوان مستخدم من قِبل نشاط آخر.',

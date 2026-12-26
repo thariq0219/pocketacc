@@ -8,6 +8,8 @@ import { adminService, type AdminBusinessRow, type BusinessStatus } from '../dat
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
 import { statusTone } from '../components/status'
+import { salesService } from '../data/api/sales'
+import { ROOT_DOMAIN, validSubdomain } from '../lib/tenantHost'
 
 const FILTERS: (BusinessStatus | 'all')[] = ['pending_approval', 'trial', 'active', 'suspended', 'rejected', 'all']
 
@@ -57,6 +59,30 @@ export function AdminBusinessesPage() {
     setError(null)
     try {
       await adminService.setUserLimit(id, n)
+      load()
+    } catch (err) {
+      setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  /** Only the platform admin may change an address once set; the old one forwards to the new one. */
+  async function changeAddress(b: AdminBusinessRow) {
+    const input = window.prompt(t('admin.addressPrompt'), b.subdomain ?? '')
+    if (input === null) return
+    const name = input.trim().toLowerCase()
+    if (!name || name === b.subdomain) return
+    if (!validSubdomain(name)) return setError(t('errors.invalid_subdomain'))
+    if (
+      b.subdomain &&
+      !window.confirm(t('admin.addressConfirm', { old: `${b.subdomain}.${ROOT_DOMAIN}`, address: `${name}.${ROOT_DOMAIN}` }))
+    )
+      return
+    setBusyId(b.id)
+    setError(null)
+    try {
+      await salesService.setSubdomain(b.id, name)
       load()
     } catch (err) {
       setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
@@ -132,6 +158,16 @@ export function AdminBusinessesPage() {
                 <p className="text-xs text-slate-400">
                   {t('admin.registered')}: {formatDate(b.created_at, lang)}
                 </p>
+                <p className="text-xs text-slate-600">
+                  {t('admin.address')}:{' '}
+                  {b.subdomain ? (
+                    <span className="ltr-code" dir="ltr">
+                      {b.subdomain}.{ROOT_DOMAIN}
+                    </span>
+                  ) : (
+                    t('admin.noAddress')
+                  )}
+                </p>
                 {limits[b.id] && (
                   <p className="text-xs text-slate-600">
                     {t('admin.users', { used: limits[b.id].used, limit: limits[b.id].max_users ?? '—' })}
@@ -139,6 +175,9 @@ export function AdminBusinessesPage() {
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeAddress(b)}>
+                  {b.subdomain ? t('admin.changeAddress') : t('admin.setAddress')}
+                </Button>
                 {typeof limits[b.id]?.max_users === 'number' && (
                   <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeLimit(b.id)}>
                     {t('admin.changeUserLimit')}

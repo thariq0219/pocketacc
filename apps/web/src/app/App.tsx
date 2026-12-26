@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from './AuthProvider'
 import * as Pages from './lazyPages'
 import { ScreenLockGate } from '../components/ScreenLock'
 import { OfflineRunner } from '../components/OfflineSync'
+import { AddressGuard } from '../components/AddressGuard'
 import { queryClient } from './queryClient'
 
 /** Signed in + approved business + page loaded lazily. */
@@ -76,88 +77,90 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter basename={import.meta.env.BASE_URL}>
         <AuthProvider>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/signup" element={<SignUpPage />} />
-            <Route path="/check-email" element={<CheckEmailPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route path="/invite" element={<AcceptInvitePage />} />
-            <Route
-              path="/i/:token"
-              element={
-                <Suspense fallback={<Spinner />}>
-                  <Pages.PublicInvoicePage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/"
-              element={
-                <RequireAuth>
-                  <Home />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/onboarding"
-              element={
-                <RequireAuth>
-                  <OnboardingPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/select-business"
-              element={
-                <RequireAuth>
-                  <SelectBusinessPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <RequireAuth>
-                  <RequireAdmin>
-                    <AdminBusinessesPage />
-                  </RequireAdmin>
-                </RequireAuth>
-              }
-            />
-            <Route path="/products" element={biz(<Pages.ProductsPage />)} />
-            <Route path="/products/new" element={biz(<Pages.ProductEditorPage />)} />
-            <Route path="/products/catalog" element={biz(<Pages.CatalogMastersPage />)} />
-            <Route path="/products/import" element={biz(<Pages.ImportPage />)} />
-            <Route path="/products/labels" element={biz(<Pages.LabelsPage />)} />
-            <Route path="/products/:id" element={biz(<Pages.ProductEditorPage />)} />
-            <Route path="/stock" element={biz(<Pages.StockPage />)} />
-            <Route path="/stock/adjust" element={biz(<Pages.AdjustmentPage />)} />
-            <Route path="/stock/movements/:productId" element={biz(<Pages.MovementsPage />)} />
-            <Route path="/suppliers" element={biz(<Pages.SuppliersPage />)} />
-            <Route path="/suppliers/:id/statement" element={biz(<Pages.SupplierStatementPage />)} />
-            <Route path="/purchases" element={biz(<Pages.PurchasesPage />)} />
-            <Route path="/purchases/new" element={biz(<Pages.PurchaseEditorPage />)} />
-            <Route path="/purchases/orders" element={biz(<Pages.PurchaseOrdersPage />)} />
-            <Route path="/purchases/orders/new" element={biz(<Pages.PurchaseOrderEditorPage />)} />
-            <Route path="/purchases/orders/:id" element={biz(<Pages.PurchaseOrderEditorPage />)} />
-            <Route path="/purchases/:id" element={biz(<Pages.PurchaseEditorPage />)} />
-            <Route path="/overview" element={biz(<Pages.OverviewPage />)} />
-            <Route path="/pos" element={biz(<Pages.PosPage />)} />
-            <Route path="/pos/drawer" element={biz(<Pages.CashDrawerPage />)} />
-            <Route path="/invoice/new" element={biz(<Pages.SalesInvoicePage />)} />
-            <Route path="/sales" element={biz(<Pages.SalesPage />)} />
-            <Route path="/sales/:id" element={biz(<Pages.SaleDetailPage />)} />
-            <Route path="/proformas" element={biz(<Pages.ProformasPage />)} />
-            <Route path="/proformas/new" element={biz(<Pages.ProformaEditorPage />)} />
-            <Route path="/proformas/:id" element={biz(<Pages.ProformaEditorPage />)} />
-            <Route path="/customers" element={biz(<Pages.CustomersPage />)} />
-            <Route path="/customers/:id" element={biz(<Pages.CustomerAccountPage />)} />
-            <Route path="/sync" element={biz(<Pages.SyncCenterPage />)} />
-            <Route path="/team" element={biz(<Pages.TeamPage />)} />
-            <Route path="/settings" element={biz(<Pages.SettingsPage />)} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <AddressGuard>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/signup" element={<SignUpPage />} />
+              <Route path="/check-email" element={<CheckEmailPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/invite" element={<AcceptInvitePage />} />
+              <Route
+                path="/i/:token"
+                element={
+                  <Suspense fallback={<Spinner />}>
+                    <Pages.PublicInvoicePage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/"
+                element={
+                  <RequireAuth>
+                    <Home />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/onboarding"
+                element={
+                  <RequireAuth>
+                    <OnboardingPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/select-business"
+                element={
+                  <RequireAuth>
+                    <SelectBusinessPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <RequireAuth>
+                    <RequireAdmin>
+                      <AdminBusinessesPage />
+                    </RequireAdmin>
+                  </RequireAuth>
+                }
+              />
+              <Route path="/products" element={biz(<Pages.ProductsPage />)} />
+              <Route path="/products/new" element={biz(<Pages.ProductEditorPage />)} />
+              <Route path="/products/catalog" element={biz(<Pages.CatalogMastersPage />)} />
+              <Route path="/products/import" element={biz(<Pages.ImportPage />)} />
+              <Route path="/products/labels" element={biz(<Pages.LabelsPage />)} />
+              <Route path="/products/:id" element={biz(<Pages.ProductEditorPage />)} />
+              <Route path="/stock" element={biz(<Pages.StockPage />)} />
+              <Route path="/stock/adjust" element={biz(<Pages.AdjustmentPage />)} />
+              <Route path="/stock/movements/:productId" element={biz(<Pages.MovementsPage />)} />
+              <Route path="/suppliers" element={biz(<Pages.SuppliersPage />)} />
+              <Route path="/suppliers/:id/statement" element={biz(<Pages.SupplierStatementPage />)} />
+              <Route path="/purchases" element={biz(<Pages.PurchasesPage />)} />
+              <Route path="/purchases/new" element={biz(<Pages.PurchaseEditorPage />)} />
+              <Route path="/purchases/orders" element={biz(<Pages.PurchaseOrdersPage />)} />
+              <Route path="/purchases/orders/new" element={biz(<Pages.PurchaseOrderEditorPage />)} />
+              <Route path="/purchases/orders/:id" element={biz(<Pages.PurchaseOrderEditorPage />)} />
+              <Route path="/purchases/:id" element={biz(<Pages.PurchaseEditorPage />)} />
+              <Route path="/overview" element={biz(<Pages.OverviewPage />)} />
+              <Route path="/pos" element={biz(<Pages.PosPage />)} />
+              <Route path="/pos/drawer" element={biz(<Pages.CashDrawerPage />)} />
+              <Route path="/invoice/new" element={biz(<Pages.SalesInvoicePage />)} />
+              <Route path="/sales" element={biz(<Pages.SalesPage />)} />
+              <Route path="/sales/:id" element={biz(<Pages.SaleDetailPage />)} />
+              <Route path="/proformas" element={biz(<Pages.ProformasPage />)} />
+              <Route path="/proformas/new" element={biz(<Pages.ProformaEditorPage />)} />
+              <Route path="/proformas/:id" element={biz(<Pages.ProformaEditorPage />)} />
+              <Route path="/customers" element={biz(<Pages.CustomersPage />)} />
+              <Route path="/customers/:id" element={biz(<Pages.CustomerAccountPage />)} />
+              <Route path="/sync" element={biz(<Pages.SyncCenterPage />)} />
+              <Route path="/team" element={biz(<Pages.TeamPage />)} />
+              <Route path="/settings" element={biz(<Pages.SettingsPage />)} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </AddressGuard>
           <ScreenLockGate />
           <OfflineRunner />
         </AuthProvider>

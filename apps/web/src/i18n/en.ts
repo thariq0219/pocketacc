@@ -524,6 +524,13 @@ const en = {
     lockNow: 'Lock now',
   },
   admin: {
+    address: 'Address',
+    noAddress: 'none yet',
+    setAddress: 'Set address',
+    changeAddress: 'Change address',
+    addressPrompt: 'Business address (3–30 letters a–z, numbers or dashes):',
+    addressConfirm:
+      'Move this business from {{old}} to {{address}}? Every device on the old address is signed out (after sending its offline sales) and moves to the new one. The old name is never given to another business.',
     users: 'Users: {{used}} of {{limit}}',
     changeUserLimit: 'Change user limit',
     userLimitPrompt: 'New user limit for this business (1–500):',
@@ -657,6 +664,18 @@ const en = {
     paymentStatus: { paid: 'Paid', partial: 'Partly paid', unpaid: 'Unpaid', refunded: 'Refunded' },
     status: { finalized: 'Final', voided: 'Voided' },
     method: { cash: 'Cash', card: 'Card', bank_transfer: 'Bank transfer' },
+  },
+  address: {
+    moving: 'Opening {{address}}…',
+    pendingTitle: 'Sales waiting to be sent',
+    pending:
+      'Sales made on this device not yet sent: {{count}}. This business now opens at {{address}}; this page moves there once they reach the server.',
+    pendingSignIn: 'Sign in to send them.',
+    openSync: 'Open the sync center',
+    notMemberTitle: 'Not your business',
+    notMember:
+      'Your account is not part of {{name}}. Sign in with another account, or open your own business at app.pocketacc.app.',
+    openApp: 'Open app.pocketacc.app',
   },
   sync: {
     title: 'Sync center',
@@ -809,8 +828,8 @@ const en = {
       label: 'Address',
       current: 'Current address:',
       saved: 'Saved. Your address is {{address}}',
-      remove: 'Remove address',
-      removeConfirm: 'Remove this address? People using it will need app.pocketacc.app instead.',
+      locked: 'Your address is permanent. To change it, contact PocketAcc support.',
+      confirm: 'Use {{address}} as your address? It cannot be changed later.',
       status: {
         ok: 'Available',
         taken: 'Already used by another business',
@@ -940,6 +959,7 @@ const en = {
     method: { cash: 'Cash', card: 'Card', bank_transfer: 'Bank transfer' },
   },
   errors: {
+    subdomain_locked: 'Your address cannot be changed. Contact PocketAcc support.',
     invalid_subdomain: 'Use 3–30 letters (a–z), numbers or dashes, not starting or ending with a dash.',
     subdomain_reserved: 'This address is reserved. Please choose another.',
     subdomain_taken: 'This address is already used by another business.',

@@ -87,6 +87,8 @@ Index: `unique(lower(email))` among non-rejected businesses, and `unique(mobile)
 ### businesses.subdomain (business addresses)
 `subdomain text unique` (3–30 of a-z, 0-9, '-'; no leading/trailing or double dash). Set only through `set_business_subdomain` (business.settings or platform admin; reserved names refused). `business_by_subdomain` returns id, names and logo path of a trial/active business to anyone, for the branded sign-in page at `<subdomain>.pocketacc.app`.
 
+Since migration 23 the address is permanent for the business: `set_business_subdomain` raises `subdomain_locked` for anyone but a platform admin once it is set. When the admin changes it, the old name goes into `business_subdomain_history (subdomain pk, business_id, replaced_at, replaced_by)` (RLS on, no policies, no grants: read only through functions). A retired name is `taken` for every other business; `business_by_subdomain` returns `{moved_to}` for it so devices on the old address move to the new one. `my_memberships()` also returns each business's `subdomain`.
+
 ### device_number_pool (built in Phase 5, replaces number_blocks)
 `business_id, device_id, doc_type ('invoice'), number, reserved_at, used_sale_id, used_at`, primary key `(business_id, doc_type, number)`
 - `reserve_invoice_numbers(device, count)` tops a device up to `count` unused numbers taken from the normal series with `app.next_document_number()`, so all invoices share one sequence.

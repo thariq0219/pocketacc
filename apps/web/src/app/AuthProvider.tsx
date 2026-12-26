@@ -27,6 +27,8 @@ interface AuthState {
   active: Membership | null
   /** The business of this address (<name>.pocketacc.app), for branding; null elsewhere. */
   hostBusiness: HostBusiness | null
+  /** This address was replaced: the business now lives at <movedTo>.pocketacc.app. */
+  movedTo: string | null
   setActiveBusiness: (id: string) => void
   refresh: () => Promise<void>
   signOut: () => Promise<void>
@@ -54,6 +56,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeId, setActiveId] = useState<string | null>(() => localStorage.getItem(ACTIVE_KEY))
   const [subdomain] = useState(() => hostSubdomain())
   const [hostBusiness, setHostBusiness] = useState<HostBusiness | null>(() => (subdomain ? savedHostBusiness() : null))
+  const [movedTo, setMovedTo] = useState<string | null>(null)
+  // Bumped when the window regains focus and every 5 minutes, so an address change made by the
+  // platform admin reaches every open device without a reload.
+  const [recheck, setRecheck] = useState(0)
+
+  useEffect(() => {
+    const bump = () => document.visibilityState === 'visible' && setRecheck((n) => n + 1)
+    const timer = window.setInterval(bump, 5 * 60_000)
+    window.addEventListener('focus', bump)
+    document.addEventListener('visibilitychange', bump)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', bump)
+      document.removeEventListener('visibilitychange', bump)
+    }
+  }, [])
 
   useEffect(() => {
     if (!subdomain) return
@@ -62,6 +80,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .businessBySubdomain(subdomain)
       .then((b) => {
         if (cancelled) return
+        if (b && 'moved_to' in b) {
+          setMovedTo(b.moved_to)
+          setHostBusiness(null)
+          localStorage.removeItem(HOST_KEY)
+          return
+        }
+        setMovedTo(null)
         setHostBusiness(b)
         if (b) localStorage.setItem(HOST_KEY, JSON.stringify(b))
         else localStorage.removeItem(HOST_KEY)
@@ -70,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [subdomain])
+  }, [subdomain, recheck])
 
   useEffect(() => {
     void authService.getSession().then(setSession)
@@ -90,6 +115,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [p, m] = await loadUserData(userId)
     apply(userId, p, m)
   }, [userId, apply])
+
+  // Later checks keep what is shown when offline (loadUserData falls back to the saved copy).
+  useEffect(() => {
+    if (!userId || recheck === 0) return
+    let cancelled = false
+    loadUserData(userId)
+      .then(([p, m]) => !cancelled && apply(userId, p, m))
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [recheck, userId, apply])
 
   // Initial load per signed-in user; ignores responses that arrive after a user switch.
   useEffect(() => {
@@ -129,8 +166,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthState>(
-    () => ({ session, profile, memberships, membershipsLoaded, active, hostBusiness, setActiveBusiness, refresh, signOut }),
-    [session, profile, memberships, membershipsLoaded, active, hostBusiness, setActiveBusiness, refresh, signOut],
+    () => ({
+      session,
+      profile,
+      memberships,
+      membershipsLoaded,
+      active,
+      hostBusiness,
+      movedTo,
+      setActiveBusiness,
+      refresh,
+      signOut,
+    }),
+    [session, profile, memberships, membershipsLoaded, active, hostBusiness, movedTo, setActiveBusiness, refresh, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

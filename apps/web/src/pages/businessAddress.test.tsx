@@ -44,7 +44,7 @@ const profile = {
   timezone: 'Asia/Muscat',
   currency: 'OMR',
   settings: {},
-  subdomain: null,
+  subdomain: null as string | null,
 }
 vi.mock('../data/api/sales', () => ({
   salesService: {
@@ -76,6 +76,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   auth.hostBusiness = null
   auth.signedIn = false
+  profile.subdomain = null
 })
 
 describe('business address', () => {
@@ -108,8 +109,24 @@ describe('business address', () => {
     expect(input).toHaveValue('bliss')
     expect(await screen.findByText('Available')).toBeInTheDocument()
     const card = input.closest('form')!
+    // The address is permanent, so saving asks first.
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false)
+    await user.click(within(card).getByRole('button', { name: 'Save' }))
+    expect(confirm).toHaveBeenCalledWith('Use bliss.pocketacc.app as your address? It cannot be changed later.')
+    expect(api.setSubdomain).not.toHaveBeenCalled()
+    confirm.mockReturnValueOnce(true)
     await user.click(within(card).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.setSubdomain).toHaveBeenCalledWith('biz', 'bliss'))
     expect(await screen.findByText('Saved. Your address is bliss.pocketacc.app')).toBeInTheDocument()
+  })
+
+  it('once set, the address is shown but cannot be changed by the owner', async () => {
+    auth.signedIn = true
+    profile.subdomain = 'bliss'
+    renderWith(<SettingsPage />)
+    expect(await screen.findByText('bliss.pocketacc.app')).toBeInTheDocument()
+    expect(screen.getByText(/Your address is permanent/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Address')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove address' })).not.toBeInTheDocument()
   })
 })
