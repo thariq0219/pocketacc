@@ -1,12 +1,16 @@
-// Cloudflare Worker that serves the built web app (static assets only, no server code).
-// Deployed by Cloudflare Workers Builds on every push to main: `npm run build`, then `npx wrangler deploy`.
+// Cloudflare Worker that serves the built web app and the marketing website (apps/web/worker/index.js
+// picks one by host name). Deployed by Cloudflare Workers Builds on every push to main:
+// `npm run build`, then `npx wrangler deploy`.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pocketacc",
+  "main": "./apps/web/worker/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./apps/web/dist",
-    // Deep links (/pos, /i/<token>, /reset-password …) load the app, which routes them.
+    "binding": "ASSETS",
+    // The worker decides first (website or app); app deep links (/pos, /i/<token> …) load the app.
+    "run_worker_first": true,
     "not_found_handling": "single-page-application",
   },
 }

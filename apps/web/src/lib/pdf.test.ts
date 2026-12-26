@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageStarts } from './pdf'
+import { pageStarts, publicDocumentUrl } from './pdf'
 
 describe('pageStarts', () => {
   it('one page when everything fits', () => {
@@ -18,5 +18,14 @@ describe('pageStarts', () => {
 
   it('ignores duplicate and unsorted edges', () => {
     expect(pageStarts(1500, 1000, [950, 600, 950, 600.4])).toEqual([0, 950])
+  })
+})
+
+describe('publicDocumentUrl', () => {
+  it('uses the fixed invoice address when one is configured', () => {
+    expect(publicDocumentUrl('abc_123', 'https://inv.pocketacc.app/')).toBe('https://inv.pocketacc.app/i/abc_123')
+  })
+  it('falls back to the current site', () => {
+    expect(publicDocumentUrl('abc', '')).toBe(`${window.location.origin}/i/abc`)
   })
 })

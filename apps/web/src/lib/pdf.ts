@@ -79,8 +79,15 @@ export async function shareOrDownload(file: File, title: string): Promise<'share
   return 'downloaded'
 }
 
-/** Public address of a document's QR view. */
-export function publicDocumentUrl(token: string): string {
+/**
+ * Public address of a document's QR view. Production builds print one fixed address
+ * (VITE_PUBLIC_DOC_ORIGIN, e.g. https://inv.pocketacc.app) whichever address the app was used from.
+ */
+export function publicDocumentUrl(
+  token: string,
+  docOrigin = import.meta.env.VITE_PUBLIC_DOC_ORIGIN as string | undefined,
+): string {
+  if (docOrigin) return `${docOrigin.replace(/\/+$/, '')}/i/${encodeURIComponent(token)}`
   return new URL(`${import.meta.env.BASE_URL}i/${token}`, window.location.origin).toString()
 }
 

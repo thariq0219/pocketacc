@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PocketAcc – POS, invoices and stock for shops in Oman</title>
+    <meta
+      name="description"
+      content="PocketAcc is a point of sale, invoicing and inventory app for small businesses in Oman. Bilingual English/Arabic receipts with VAT, works offline, runs on any phone or computer."
+    />
+    <meta property="og:title" content="PocketAcc – POS, invoices and stock for shops in Oman" />
+    <meta
+      property="og:description"
+      content="Sell, invoice and track stock from any phone or computer. Bilingual receipts with VAT. Keeps selling when the internet drops."
+    />
+    <meta property="og:url" content="https://pocketacc.app/" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://pocketacc.app/" />
+    <style>
+      :root {
+        --brand: #0f766e;
+        --brand-dark: #115e59;
+        --brand-soft: #f0fdfa;
+        --ink: #0f172a;
+        --muted: #475569;
+        --line: #e2e8f0;
+        --bg: #ffffff;
+        --soft: #f8fafc;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        font-family:
+          'Segoe UI',
+          system-ui,
+          -apple-system,
+          Roboto,
+          'Noto Sans Arabic',
+          Tahoma,
+          sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+        line-height: 1.6;
+      }
+      html[lang='ar'] body {
+        font-size: 1.05rem;
+        line-height: 1.8;
+      }
+      /* Bilingual content: one language visible at a time. */
+      html[lang='en'] [lang='ar']:not(html),
+      html[lang='ar'] [lang='en']:not(html) {
+        display: none !important;
+      }
+      a {
+        color: inherit;
+      }
+      .wrap {
+        max-width: 72rem;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--line);
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        min-height: 4rem;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 700;
+        font-size: 1.15rem;
+        text-decoration: none;
+      }
+      .logo img {
+        width: 2rem;
+        height: 2rem;
+      }
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        flex-wrap: wrap;
+      }
+      nav a.link {
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.5rem;
+        text-decoration: none;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      nav a.link:hover {
+        background: var(--soft);
+        color: var(--ink);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.75rem;
+        padding: 0 1.1rem;
+        border-radius: 0.6rem;
+        font-weight: 600;
+        text-decoration: none;
+        border: 1px solid transparent;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+      }
+      .btn-primary {
+        background: var(--brand);
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: var(--brand-dark);
+      }
+      .btn-ghost {
+        background: #fff;
+        border-color: var(--line);
+        color: var(--ink);
+      }
+      .btn-ghost:hover {
+        background: var(--soft);
+      }
+      .lang {
+        background: none;
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+        min-height: 2.5rem;
+        padding: 0 0.75rem;
+        cursor: pointer;
+        font: inherit;
+        color: var(--muted);
+      }
+      .hide-sm {
+        display: inline-flex;
+      }
+      @media (max-width: 760px) {
+        .hide-sm {
+          display: none;
+        }
+      }
+
+      /* Hero */
+      .hero {
+        background: linear-gradient(180deg, var(--brand-soft), #fff);
+        padding: 4rem 0 3rem;
+      }
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 3rem;
+        align-items: center;
+      }
+      @media (max-width: 900px) {
+        .hero-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .eyebrow {
+        display: inline-block;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--brand-dark);
+        background: #ccfbf1;
+        border-radius: 999px;
+        padding: 0.25rem 0.75rem;
+        margin-bottom: 1rem;
+      }
+      h1 {
+        font-size: clamp(2rem, 4.5vw, 3.1rem);
+        line-height: 1.15;
+        margin: 0 0 1rem;
+        letter-spacing: -0.02em;
+      }
+      html[lang='ar'] h1 {
+        letter-spacing: 0;
+        line-height: 1.35;
+      }
+      .lead {
+        font-size: 1.15rem;
+        color: var(--muted);
+        margin: 0 0 1.75rem;
+        max-width: 36rem;
+      }
+      .cta {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+      .note {
+        margin-top: 0.9rem;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      /* Receipt mock-up */
+      .receipt {
+        background: #fff;
+        border-radius: 1rem;
+        box-shadow:
+          0 20px 50px -20px rgba(15, 118, 110, 0.35),
+          0 0 0 1px var(--line);
+        padding: 1.5rem;
+        max-width: 22rem;
+        margin-inline: auto;
+        font-size: 0.9rem;
+      }
+      .receipt .shop {
+        text-align: center;
+        font-weight: 700;
+        font-size: 1.05rem;
+      }
+      .receipt .shop small {
+        display: block;
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+      .receipt .title {
+        text-align: center;
+        margin: 0.75rem 0;
+        font-weight: 600;
+        font-size: 0.85rem;
+        border-block: 1px dashed var(--line);
+        padding: 0.4rem 0;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.2rem 0;
+        font-variant-numeric: tabular-nums;
+      }
+      .row.total {
+        font-weight: 700;
+        font-size: 1.05rem;
+        border-top: 1px solid var(--ink);
+        margin-top: 0.4rem;
+        padding-top: 0.5rem;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .qr {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-top: 1rem;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .qr span.code {
+        width: 3rem;
+        height: 3rem;
+        flex: none;
+        background:
+          linear-gradient(90deg, var(--ink) 50%, transparent 0) 0 0 / 0.75rem 0.75rem,
+          linear-gradient(var(--ink) 50%, transparent 0) 0 0 / 0.75rem 0.75rem;
+        background-blend-mode: difference;
+        border: 3px solid var(--ink);
+        border-radius: 0.2rem;
+      }
+      .badge-off {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 0.9rem;
+        font-size: 0.8rem;
+        background: #fef3c7;
+        color: #78350f;
+        border-radius: 999px;
+        padding: 0.2rem 0.7rem;
+      }
+
+      section {
+        padding: 4rem 0;
+      }
+      section.alt {
+        background: var(--soft);
+      }
+      h2 {
+        font-size: clamp(1.6rem, 3vw, 2.1rem);
+        margin: 0 0 0.5rem;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--muted);
+        margin: 0 0 2.5rem;
+        max-width: 42rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.25rem;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      @media (max-width: 600px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 1rem;
+        padding: 1.5rem;
+      }
+      .card h3 {
+        margin: 0.75rem 0 0.4rem;
+        font-size: 1.1rem;
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      .icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 0.7rem;
+        background: var(--brand-soft);
+        color: var(--brand);
+        display: grid;
+        place-items: center;
+      }
+      .icon svg {
+        width: 1.35rem;
+        height: 1.35rem;
+      }
+
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.25rem;
+        counter-reset: step;
+      }
+      @media (max-width: 760px) {
+        .steps {
+          grid-template-columns: 1fr;
+        }
+      }
+      .step {
+        position: relative;
+        padding: 1.5rem;
+        border-radius: 1rem;
+        background: #fff;
+        border: 1px solid var(--line);
+      }
+      .step::before {
+        counter-increment: step;
+        content: counter(step);
+        display: grid;
+        place-items: center;
+        width: 2.2rem;
+        height: 2.2rem;
+        border-radius: 999px;
+        background: var(--brand);
+        color: #fff;
+        font-weight: 700;
+        margin-bottom: 0.75rem;
+      }
+      .step h3 {
+        margin: 0 0 0.35rem;
+        font-size: 1.05rem;
+      }
+      .step p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      .who {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+      }
+      .chip {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0.45rem 0.95rem;
+        font-size: 0.95rem;
+      }
+
+      .plan {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.25rem;
+        max-width: 52rem;
+      }
+      @media (max-width: 760px) {
+        .plan {
+          grid-template-columns: 1fr;
+        }
+      }
+      .plan .card.featured {
+        border: 2px solid var(--brand);
+      }
+      .plan ul {
+        padding-inline-start: 1.2rem;
+        margin: 1rem 0 1.5rem;
+        color: var(--muted);
+      }
+      .plan li {
+        margin: 0.3rem 0;
+      }
+      .price {
+        font-size: 1.8rem;
+        font-weight: 700;
+        margin: 0.5rem 0 0;
+      }
+
+      details {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 0.8rem;
+        padding: 1rem 1.25rem;
+        margin-bottom: 0.75rem;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      details p {
+        color: var(--muted);
+        margin: 0.6rem 0 0;
+      }
+
+      .final {
+        background: var(--brand);
+        color: #fff;
+        border-radius: 1.25rem;
+        padding: 2.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+        flex-wrap: wrap;
+      }
+      .final h2 {
+        color: #fff;
+      }
+      .final p {
+        margin: 0;
+        opacity: 0.9;
+      }
+      .final .btn-primary {
+        background: #fff;
+        color: var(--brand-dark);
+      }
+
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 2rem 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      footer .bar {
+        flex-wrap: wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="logo" href="/">
+          <img src="/favicon.svg" alt="" />
+          <span>PocketAcc</span>
+        </a>
+        <nav aria-label="Main">
+          <a class="link hide-sm" href="#features"><span lang="en">Features</span><span lang="ar">المزايا</span></a>
+          <a class="link hide-sm" href="#how"><span lang="en">How it works</span><span lang="ar">كيف يعمل</span></a>
+          <a class="link hide-sm" href="#pricing"><span lang="en">Pricing</span><span lang="ar">الأسعار</span></a>
+          <button class="lang" type="button" id="lang-toggle" aria-label="Language / اللغة">
+            <span lang="en">العربية</span><span lang="ar">English</span>
+          </button>
+          <a class="link" href="https://app.pocketacc.app/login"
+            ><span lang="en">Sign in</span><span lang="ar">تسجيل الدخول</span></a
+          >
+          <a class="btn btn-primary hide-sm" href="https://app.pocketacc.app/signup"
+            ><span lang="en">Start free trial</span><span lang="ar">ابدأ التجربة المجانية</span></a
+          >
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="hero">
+        <div class="wrap hero-grid">
+          <div>
+            <span class="eyebrow"><span lang="en">Made for shops in Oman</span><span lang="ar">صُمّم للمحلات في عُمان</span></span>
+            <h1>
+              <span lang="en">Sell, invoice and track your stock — from any phone or computer.</span>
+              <span lang="ar">بِع، وأصدر الفواتير، وتابع مخزونك — من أي هاتف أو كمبيوتر.</span>
+            </h1>
+            <p class="lead">
+              <span lang="en"
+                >PocketAcc is a simple point of sale for small businesses. Bilingual receipts with VAT, customer accounts, stock
+                and purchases in one place. And it keeps selling when the internet drops.</span
+              >
+              <span lang="ar"
+                >PocketAcc نقطة بيع سهلة للأعمال الصغيرة. فواتير ثنائية اللغة مع ضريبة القيمة المضافة، وحسابات العملاء، والمخزون
+                والمشتريات في مكان واحد. ويستمر في البيع حتى عند انقطاع الإنترنت.</span
+              >
+            </p>
+            <div class="cta">
+              <a class="btn btn-primary" href="https://app.pocketacc.app/signup"
+                ><span lang="en">Start your 14-day free trial</span><span lang="ar">ابدأ تجربتك المجانية لمدة 14 يومًا</span></a
+              >
+              <a class="btn btn-ghost" href="#features"
+                ><span lang="en">See what it does</span><span lang="ar">تعرّف على المزايا</span></a
+              >
+            </div>
+            <p class="note">
+              <span lang="en">No installation and no special hardware. Works in the browser.</span>
+              <span lang="ar">لا يحتاج إلى تثبيت ولا أجهزة خاصة. يعمل من المتصفح.</span>
+            </p>
+          </div>
+
+          <div class="receipt" aria-hidden="true">
+            <div class="shop">
+              Gulf Mobiles · الخليج للهواتف
+              <small>Muscat · VAT OM1100000000</small>
+            </div>
+            <div class="title">Tax invoice · فاتورة ضريبية</div>
+            <div class="row"><span>Charger 20W · شاحن</span><span>2.100</span></div>
+            <div class="row"><span>USB-C cable · كيبل</span><span>1.500</span></div>
+            <div class="row"><span>Screen guard · واقي شاشة</span><span>1.000</span></div>
+            <div class="row muted"><span>VAT 5% · الضريبة</span><span>0.219</span></div>
+            <div class="row total"><span>Total · الإجمالي</span><span>OMR 4.600</span></div>
+            <div class="row muted"><span>Cash · نقدًا</span><span>5.000</span></div>
+            <div class="row muted"><span>Change · الباقي</span><span>0.400</span></div>
+            <div class="qr">
+              <span class="code"></span>
+              <span>Scan to view this invoice online · امسح لعرض الفاتورة</span>
+            </div>
+            <span class="badge-off">● Saved offline — syncs automatically</span>
+          </div>
+        </div>
+      </div>
+
+      <section id="features">
+        <div class="wrap">
+          <h2><span lang="en">Everything a shop needs</span><span lang="ar">كل ما يحتاجه المحل</span></h2>
+          <p class="sub">
+            <span lang="en">From the first sale of the day to the monthly statement for your customers.</span>
+            <span lang="ar">من أول عملية بيع في اليوم إلى كشف الحساب الشهري لعملائك.</span>
+          </p>
+          <div class="grid">
+            <div class="card">
+              <div class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="12" rx="2" />
+                  <path d="M7 20h10M12 16v4" />
+                </svg>
+              </div>
+              <h3><span lang="en">Fast point of sale</span><span lang="ar">نقطة بيع سريعة</span></h3>
+              <p>
+                <span lang="en">Scan barcodes or search by name. Cash, card, bank transfer, split payments and change.</span>
+                <span lang="ar">امسح الباركود أو ابحث بالاسم. نقدًا أو بطاقة أو تحويل بنكي، مع تقسيم الدفع والباقي.</span>
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M2 12h3l3-8 4 16 3-8h7" />
+                </svg>
+              </div>
+              <h3><span lang="en">Works offline</span><span lang="ar">يعمل دون اتصال</span></h3>
+              <p>
+                <span lang="en"
+                  >If the internet drops, keep selling with real invoice numbers. Sales sync on their own when you are back
+                  online.</span
+                >
+                <span lang="ar"
+                  >إذا انقطع الإنترنت استمر في البيع بأرقام فواتير حقيقية. تُزامَن المبيعات تلقائيًا عند عودة الاتصال.</span
+                >
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M6 2h9l5 5v15H6z" />
+                  <path d="M14 2v6h6M9 13h8M9 17h6" />
+                </svg>
+              </div>
+              <h3><span lang="en">Bilingual invoices with VAT</span><span lang="ar">فواتير ثنائية اللغة مع الضريبة</span></h3>
+              <p>
+                <span lang="en"
+                  >English and Arabic on every receipt. Print on 80 mm, 58 mm or A4, or share as PDF with a QR link.</span
+                >
+                <span lang="ar"
+                  >العربية والإنجليزية في كل فاتورة. اطبع على ورق 80 أو 58 ملم أو A4، أو شاركها PDF مع رابط QR.</span
+                >
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 8 12 3 3 8v8l9 5 9-5z" />
+                  <path d="M3 8l9 5 9-5M12 13v8" />
+                </svg>
+              </div>
+              <h3><span lang="en">Stock and purchases</span><span lang="ar">المخزون والمشتريات</span></h3>
+              <p>
+                <span lang="en"
+                  >Products with variants and barcodes, low-stock alerts, suppliers, purchases and returns. Import from
+                  Excel.</span
+                >
+                <span lang="ar"
+                  >أصناف بمتغيرات وباركود، وتنبيه عند انخفاض المخزون، والموردون والمشتريات والمرتجعات. استيراد من Excel.</span
+                >
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="9" cy="8" r="4" />
+                  <path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11h5M19.5 8.5v5" />
+                </svg>
+              </div>
+              <h3><span lang="en">Customer credit</span><span lang="ar">البيع الآجل للعملاء</span></h3>
+              <p>
+                <span lang="en"
+                  >Sell on account, receive payments against chosen invoices, and print statements for any period.</span
+                >
+                <span lang="ar">بِع بالآجل، واستلم الدفعات على فواتير محددة، واطبع كشوف الحساب لأي فترة.</span>
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="7" y="2" width="10" height="20" rx="2" />
+                  <path d="M10 18h4M10 9l2 2 3-4" />
+                </svg>
+              </div>
+              <h3><span lang="en">Owner view on your phone</span><span lang="ar">متابعة المالك من الهاتف</span></h3>
+              <p>
+                <span lang="en"
+                  >Today's sales, cash drawers, low stock and money owed to you — at a glance, wherever you are.</span
+                >
+                <span lang="ar">مبيعات اليوم، والصناديق، والمخزون المنخفض، والمبالغ المستحقة لك — بنظرة واحدة أينما كنت.</span>
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="8" cy="8" r="3" />
+                  <circle cx="17" cy="9" r="2.5" />
+                  <path d="M2 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M14 20c0-2.5 1.3-4 3.5-4s3.5 1.5 3.5 4" />
+                </svg>
+              </div>
+              <h3><span lang="en">Staff and permissions</span><span lang="ar">الموظفون والصلاحيات</span></h3>
+              <p>
+                <span lang="en">Cashiers, managers and owners each see only what they should. Screen lock with a passcode.</span>
+                <span lang="ar">يرى الكاشير والمدير والمالك ما يخصهم فقط. قفل الشاشة برمز سري.</span>
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6" />
+                </svg>
+              </div>
+              <h3><span lang="en">Your brand</span><span lang="ar">علامتك التجارية</span></h3>
+              <p>
+                <span lang="en">Your logo and shop name on the app and on every invoice. Choose an A4 design and colour.</span>
+                <span lang="ar">شعارك واسم محلك في التطبيق وعلى كل فاتورة. اختر تصميم A4 واللون المناسب.</span>
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="4" y="10" width="16" height="11" rx="2" />
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+              </div>
+              <h3><span lang="en">Safe and private</span><span lang="ar">آمن وخاص</span></h3>
+              <p>
+                <span lang="en"
+                  >Every business's data is kept strictly separate. Sales can't be edited after the fact, and every change is
+                  logged.</span
+                >
+                <span lang="ar">بيانات كل نشاط منفصلة تمامًا. لا يمكن تعديل المبيعات بعد إتمامها، وكل تغيير مسجّل.</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" class="alt">
+        <div class="wrap">
+          <h2><span lang="en">Start selling today</span><span lang="ar">ابدأ البيع اليوم</span></h2>
+          <p class="sub">
+            <span lang="en">Set up in minutes. No installation, no contracts during the trial.</span>
+            <span lang="ar">الإعداد في دقائق. لا تثبيت ولا التزامات خلال فترة التجربة.</span>
+          </p>
+          <div class="steps">
+            <div class="step">
+              <h3><span lang="en">Sign up</span><span lang="ar">سجّل</span></h3>
+              <p>
+                <span lang="en">Create your account and register your business. We review it and switch it on.</span>
+                <span lang="ar">أنشئ حسابك وسجّل نشاطك. نراجعه ونفعّله لك.</span>
+              </p>
+            </div>
+            <div class="step">
+              <h3><span lang="en">Add your products</span><span lang="ar">أضف أصنافك</span></h3>
+              <p>
+                <span lang="en">Type them in or import your list from Excel, with prices, VAT and barcodes.</span>
+                <span lang="ar">أدخلها يدويًا أو استورد قائمتك من Excel مع الأسعار والضريبة والباركود.</span>
+              </p>
+            </div>
+            <div class="step">
+              <h3><span lang="en">Sell</span><span lang="ar">بِع</span></h3>
+              <p>
+                <span lang="en">Open the POS on a phone, tablet or computer and print or share your first invoice.</span>
+                <span lang="ar">افتح نقطة البيع على هاتف أو جهاز لوحي أو كمبيوتر، واطبع أو شارك أول فاتورة.</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <h2><span lang="en">Who it's for</span><span lang="ar">لمن صُمّم</span></h2>
+          <p class="sub">
+            <span lang="en">Any small business that sells over the counter.</span>
+            <span lang="ar">لأي نشاط صغير يبيع مباشرة للعملاء.</span>
+          </p>
+          <div class="who">
+            <span class="chip"><span lang="en">Mobile phone shops</span><span lang="ar">محلات الهواتف</span></span>
+            <span class="chip"><span lang="en">Grocery and baqala</span><span lang="ar">البقالات</span></span>
+            <span class="chip"><span lang="en">Electronics</span><span lang="ar">الإلكترونيات</span></span>
+            <span class="chip"><span lang="en">Clothing and abayas</span><span lang="ar">الملابس والعبايات</span></span>
+            <span class="chip"><span lang="en">Perfumes and cosmetics</span><span lang="ar">العطور ومستحضرات التجميل</span></span>
+            <span class="chip"><span lang="en">Spare parts</span><span lang="ar">قطع الغيار</span></span>
+            <span class="chip"><span lang="en">Stationery and gifts</span><span lang="ar">القرطاسية والهدايا</span></span>
+            <span class="chip"><span lang="en">Services and repairs</span><span lang="ar">الخدمات والصيانة</span></span>
+          </div>
+        </div>
+      </section>
+
+      <section id="pricing" class="alt">
+        <div class="wrap">
+          <h2><span lang="en">Simple pricing</span><span lang="ar">أسعار بسيطة</span></h2>
+          <p class="sub">
+            <span lang="en">Try everything free for 14 days. Then one yearly subscription for your business.</span>
+            <span lang="ar">جرّب كل المزايا مجانًا لمدة 14 يومًا، ثم اشتراك سنوي واحد لنشاطك.</span>
+          </p>
+          <div class="plan">
+            <div class="card">
+              <h3><span lang="en">Free trial</span><span lang="ar">التجربة المجانية</span></h3>
+              <p class="price"><span lang="en">14 days free</span><span lang="ar">14 يومًا مجانًا</span></p>
+              <ul>
+                <li><span lang="en">All features included</span><span lang="ar">جميع المزايا متاحة</span></li>
+                <li><span lang="en">Up to 3 users and 1 branch</span><span lang="ar">حتى 3 مستخدمين وفرع واحد</span></li>
+                <li><span lang="en">No card needed</span><span lang="ar">بدون بطاقة دفع</span></li>
+              </ul>
+              <a class="btn btn-ghost" href="https://app.pocketacc.app/signup"
+                ><span lang="en">Start free trial</span><span lang="ar">ابدأ التجربة المجانية</span></a
+              >
+            </div>
+            <div class="card featured">
+              <h3><span lang="en">Standard</span><span lang="ar">الباقة القياسية</span></h3>
+              <p class="price"><span lang="en">Yearly plan</span><span lang="ar">اشتراك سنوي</span></p>
+              <ul>
+                <li><span lang="en">Up to 10 users and 3 branches</span><span lang="ar">حتى 10 مستخدمين و3 فروع</span></li>
+                <li>
+                  <span lang="en">Offline selling on several devices</span><span lang="ar">البيع دون اتصال على عدة أجهزة</span>
+                </li>
+                <li><span lang="en">Your own logo and invoice design</span><span lang="ar">شعارك وتصميم فاتورتك</span></li>
+                <li><span lang="en">Help getting started</span><span lang="ar">مساعدة في البدء</span></li>
+              </ul>
+              <a class="btn btn-primary" href="mailto:hello@pocketacc.app?subject=PocketAcc%20pricing"
+                ><span lang="en">Ask for a price</span><span lang="ar">اطلب السعر</span></a
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <h2><span lang="en">Questions</span><span lang="ar">أسئلة شائعة</span></h2>
+          <p class="sub"></p>
+          <details>
+            <summary><span lang="en">Do I need special hardware?</span><span lang="ar">هل أحتاج إلى أجهزة خاصة؟</span></summary>
+            <p>
+              <span lang="en"
+                >No. Any phone, tablet or computer with a browser works. A receipt printer and barcode scanner are optional: any
+                printer your device can print to, and any scanner that types like a keyboard.</span
+              >
+              <span lang="ar"
+                >لا. أي هاتف أو جهاز لوحي أو كمبيوتر به متصفح يكفي. طابعة الإيصالات وقارئ الباركود اختياريان: أي طابعة يطبع إليها
+                جهازك، وأي قارئ يكتب مثل لوحة المفاتيح.</span
+              >
+            </p>
+          </details>
+          <details>
+            <summary>
+              <span lang="en">What happens if the internet goes down?</span><span lang="ar">ماذا يحدث إذا انقطع الإنترنت؟</span>
+            </summary>
+            <p>
+              <span lang="en"
+                >You keep selling for up to 7 days. Each device has its own reserved invoice numbers, so nothing is ever numbered
+                twice. Sales send themselves when the connection returns.</span
+              >
+              <span lang="ar"
+                >تستمر في البيع حتى 7 أيام. لكل جهاز أرقام فواتير محجوزة خاصة به، فلا يتكرر رقم أبدًا. تُرسل المبيعات تلقائيًا عند
+                عودة الاتصال.</span
+              >
+            </p>
+          </details>
+          <details>
+            <summary>
+              <span lang="en">Are the invoices ready for VAT in Oman?</span
+              ><span lang="ar">هل الفواتير جاهزة لضريبة القيمة المضافة في عُمان؟</span>
+            </summary>
+            <p>
+              <span lang="en"
+                >Invoices show your VAT number, VAT per rate and totals in both languages, with prices including or excluding VAT.
+                Please confirm your own obligations with your tax adviser.</span
+              >
+              <span lang="ar"
+                >تعرض الفواتير رقمك الضريبي والضريبة لكل نسبة والإجماليات باللغتين، مع أسعار شاملة أو غير شاملة للضريبة. يُرجى
+                التأكد من التزاماتك مع مستشارك الضريبي.</span
+              >
+            </p>
+          </details>
+          <details>
+            <summary><span lang="en">Is my data safe?</span><span lang="ar">هل بياناتي آمنة؟</span></summary>
+            <p>
+              <span lang="en"
+                >Each business's data is isolated at the database level, all traffic is encrypted, and finalized sales can't be
+                changed.</span
+              >
+              <span lang="ar"
+                >بيانات كل نشاط معزولة على مستوى قاعدة البيانات، وكل الاتصالات مشفّرة، ولا يمكن تغيير المبيعات بعد إتمامها.</span
+              >
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section style="padding-top: 0">
+        <div class="wrap">
+          <div class="final">
+            <div>
+              <h2><span lang="en">Ready to try PocketAcc?</span><span lang="ar">جاهز لتجربة PocketAcc؟</span></h2>
+              <p>
+                <span lang="en">14 days free. Questions? Write to hello@pocketacc.app</span>
+                <span lang="ar">14 يومًا مجانًا. لديك سؤال؟ راسلنا على hello@pocketacc.app</span>
+              </p>
+            </div>
+            <a class="btn btn-primary" href="https://app.pocketacc.app/signup"
+              ><span lang="en">Start free trial</span><span lang="ar">ابدأ التجربة المجانية</span></a
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap bar">
+        <span>© <span id="year">2026</span> PocketAcc</span>
+        <span>
+          <a href="mailto:hello@pocketacc.app">hello@pocketacc.app</a> ·
+          <a href="https://app.pocketacc.app/login"><span lang="en">Sign in</span><span lang="ar">تسجيل الدخول</span></a>
+        </span>
+      </div>
+    </footer>
+
+    <script>
+      // Language: saved choice, else the browser's language. Shares the app's setting key.
+      ;(function () {
+        var KEY = 'pocketacc.language'
+        var root = document.documentElement
+        function apply(lang) {
+          root.lang = lang
+          root.dir = lang === 'ar' ? 'rtl' : 'ltr'
+          document.title =
+            lang === 'ar'
+              ? 'PocketAcc – نقطة بيع وفواتير ومخزون للمحلات في عُمان'
+              : 'PocketAcc – POS, invoices and stock for shops in Oman'
+        }
+        var saved = null
+        try {
+          saved = localStorage.getItem(KEY)
+        } catch (e) {}
+        apply(saved === 'ar' || saved === 'en' ? saved : /^ar/i.test(navigator.language || '') ? 'ar' : 'en')
+        document.getElementById('lang-toggle').addEventListener('click', function () {
+          var next = root.lang === 'ar' ? 'en' : 'ar'
+          apply(next)
+          try {
+            localStorage.setItem(KEY, next)
+          } catch (e) {}
+        })
+        document.getElementById('year').textContent = String(new Date().getFullYear())
+      })()
+    </script>
+  </body>
+</html>

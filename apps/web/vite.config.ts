@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => {
         workbox: {
           navigateFallback: `${base}index.html`,
           globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+          // The marketing website is not part of the installed app.
+          globIgnores: ['site/**', '**/node_modules/**'],
           // Never cache API/auth traffic in the service worker; offline data lives in IndexedDB.
           navigateFallbackDenylist: [/^\/auth\//, /^\/rest\//],
         },
