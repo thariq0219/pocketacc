@@ -35,3 +35,4 @@ export const CustomerAccountPage = lazy(() =>
 )
 export const SettingsPage = lazy(() => import('../pages/settings').then((m) => ({ default: m.SettingsPage })))
 export const SyncCenterPage = lazy(() => import('../pages/syncCenter').then((m) => ({ default: m.SyncCenterPage })))
+export const ReportsPage = lazy(() => import('../pages/reports').then((m) => ({ default: m.ReportsPage })))

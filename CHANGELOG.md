@@ -98,6 +98,8 @@
 - Quick add on the sales screen (migration 25): when a scanned or typed item is not found, staff who sell can create it with a name, price and barcode and sell it at once. Its code is made from the name; cost, category and stock can be added later in Products. New permission `product.quick_add` (owner, manager and cashier by default). Every quick add is in the audit log.
 - "Contact PocketAcc" messages now give hello@pocketacc.app as an email link.
 - Tests: 8 new database tests (170 total), 2 new web tests (161 total).
+- Reports (migration 26), new **Reports** menu: daily and monthly sales, sales by cashier, sales and profit by product and by category, payments by method (refunds included), purchases by supplier, a purchase register for auditors (date, supplier, VAT number, supplier invoice, net, VAT, total) and a VAT summary (VAT on sales by rate, VAT on purchases, payable or refundable). Any period up to a year, any branch. Export CSV or print / save as PDF. Sales reports need report.sales; purchases, VAT, cost and profit need report.financial.
+  - Tests: 6 new database tests (176 total), 5 new web tests (166 total). All reports reconcile against each other on the same data.
 ### Fixed
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.

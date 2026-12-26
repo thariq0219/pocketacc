@@ -160,6 +160,7 @@ function BusinessNav() {
     { to: '/overview', label: t('nav.overview'), show: has('report.sales', 'sale.view_all'), end: false },
     { to: '/pos', label: t('nav.pos'), show: has('sale.create'), end: false },
     { to: '/sales', label: t('nav.sales'), show: has('sale.view_all', 'sale.view_own'), end: false },
+    { to: '/reports', label: t('nav.reports'), show: has('report.sales', 'sale.view_all', 'report.financial'), end: false },
     { to: '/products', label: t('nav.products'), show: has('product.read'), end: false },
     { to: '/stock', label: t('nav.stock'), show: has('product.read'), end: false },
     { to: '/purchases', label: t('nav.purchases'), show: has('purchase.receive', 'purchase.write'), end: false },

@@ -11,10 +11,17 @@
 | **4b. Owner overview** | Lite dashboard for owners on phones (`/overview`): today's sales, 7-day chart, drawers, low stock, customer credit, voids | DB and web tests green, owner review on a phone | 🟨 Built 2026-12-25: 6 DB tests (113 total), 6 web tests (97 total) |
 | **4c. Branding and open-price items** | Business logo, A4 designs (Classic / Modern / Minimal) with colour and terms, "Powered by PocketAcc" footer, open-price items, explicit credit sale | DB and web tests green, owner review of printed documents | 🟨 Built 2026-12-25: 8 DB tests (121 total), 7 web tests (104 total) |
 | **5. Offline** | Dexie, outbox, sync_ingest, offline auth/PIN, conflict UI, Sync Center | All rows of the TESTING §6 matrix green | 🟨 Built 2026-12-26: device registration and invoice number pools, offline POS with device catalog copy, outbox and sync engine, Sync Center with device revoke, offline app start (5 DB tests, 16 web tests). Awaiting owner test on a phone with the connection off |
-| **6. Business management** | Customers, branches, transfers, permissions UI, reports and dashboards, returns and refunds, invoice links / WhatsApp share | Report figures reconciled against seeded data | 🟨 Started 2026-12-26: customer accounts, payments against credit, statements (6 DB tests, 3 web tests) |
+| **6. Business management** | Customers, branches, transfers, permissions UI, reports and dashboards, returns and refunds, invoice links / WhatsApp share | Report figures reconciled against seeded data | 🟨 Started 2026-12-26: customer accounts, payments against credit, statements (6 DB tests, 3 web tests); returns and refunds, quick add on the sales screen (8 DB tests, 2 web tests); reports with CSV / PDF (6 DB tests, 5 web tests) |
+| **6b. Simple accounts edition** | For clients without stock: daily sales totals (or sales through the app), purchases and expenses by vendor with VAT and cost, vendor balances, profit, VAT summary; exports an audit firm can use. A shared bookkeeping layer (accounts, expenses, journal) that the full app posts to as well | Purchase-by-vendor and VAT figures reconciled against seeded data; manual totals and app sales never both counted | ⬜ |
+| **6c. Restaurant, quick service** | Orders with item options, dine-in / takeaway, kitchen ticket (KOT) and invoice printing to network printers on fixed IPs (Epson ePOS-Print / Star WebPRNT; QZ Tray for others), kitchen screen | Rush-hour flow tested offline; KOT prints on the kitchen printer | ⬜ |
+| **6d. Restaurant, table service** | Tables, open orders, split bills, waiters, service charge. Recipe-based stock is not needed | Owner feedback from quick-service pilots | ⬜ |
 | **7. SaaS administration** | Super Admin console, plans, custom pricing, activation/renewal/suspension, expiry notifications, entitlement enforcement | Expiry → read-only verified server-side | ⬜ |
 | **8. Security and QA** | Threat review, ZAP scan, performance and offline stress tests, backup restore drill | Production readiness report with no critical findings | ⬜ |
 | **9. Launch** | Supabase Pro, production env, custom domain, monitoring, backups verified, user guide (EN/AR), training | Definition of Done (spec §32) checklist all ✅ | ⬜ |
+
+## Editions and pilot (decided 2026-12-26)
+- One app with editions switched by the subscription plan: Simple accounts, Full (retail POS and stock), Restaurant (quick service first).
+- Pricing is not decided. First, pilot clients use it free, and their feedback shapes the product before it is sold.
 
 ## Definition of Done tracker (spec §32)
 - [ ] Businesses can self-register
