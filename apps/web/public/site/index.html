@@ -893,6 +893,14 @@
     </footer>
 
     <script>
+      // The website never uses a service worker: remove any left from the app (see worker/index.js).
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (rs) {
+          rs.forEach(function (r) {
+            r.unregister()
+          })
+        })
+      }
       // Language: saved choice, else the browser's language. Shares the app's setting key.
       ;(function () {
         var KEY = 'pocketacc.language'
