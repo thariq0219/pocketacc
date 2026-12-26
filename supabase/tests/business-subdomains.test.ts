@@ -1,0 +1,91 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { PGlite } from '@electric-sql/pglite'
+import { asUser, createDb, createUser, registerApprovedBusiness, rpc } from './support/db'
+
+/** Business addresses (<name>.pocketacc.app): choosing a name, the rules, and the public lookup. */
+let db: PGlite
+let admin: string, owner: string, cashier: string, ownerB: string
+let biz: string, bizB: string
+
+const as = <T>(user: string | null, fn: string, args: Record<string, unknown> = {}) =>
+  asUser(db, user, (tx) => rpc<T>(tx, fn, args))
+
+beforeAll(async () => {
+  db = await createDb()
+  admin = await createUser(db, { admin: true })
+  owner = await createUser(db)
+  ownerB = await createUser(db)
+  cashier = await createUser(db, { email: 'cashier-sub@example.test' })
+  biz = await registerApprovedBusiness(db, owner, admin)
+  bizB = await registerApprovedBusiness(db, ownerB, admin)
+  const token = await as<string>(owner, 'create_invitation', {
+    p_business: biz,
+    p_email: 'cashier-sub@example.test',
+    p_role_code: 'cashier',
+  })
+  await as(cashier, 'accept_invitation', { p_token: token })
+})
+
+describe('business subdomains', () => {
+  it('the owner picks a name; it is normalised, unique and shown before sign-in', async () => {
+    expect(await as(owner, 'subdomain_available', { p_business: biz, p_subdomain: ' Bliss ' })).toBe('ok')
+    expect(await as(owner, 'set_business_subdomain', { p_business: biz, p_subdomain: ' Bliss ' })).toBe('bliss')
+
+    // Signed out, the address brands the sign-in page: id, names and logo only.
+    const pub = await as<Record<string, unknown>>(null, 'business_by_subdomain', { p_subdomain: 'BLISS' })
+    expect(pub).toMatchObject({ id: biz })
+    expect(Object.keys(pub).sort()).toEqual(['id', 'logo_path', 'name_ar', 'name_en'])
+    expect(await as(null, 'business_by_subdomain', { p_subdomain: 'nobody' })).toBeNull()
+
+    // Another business cannot take it.
+    expect(await as(ownerB, 'subdomain_available', { p_business: bizB, p_subdomain: 'bliss' })).toBe('taken')
+    await expect(as(ownerB, 'set_business_subdomain', { p_business: bizB, p_subdomain: 'bliss' })).rejects.toThrow(
+      /subdomain_taken/,
+    )
+    // Saving the same name again is fine; the change is audited once.
+    await as(owner, 'set_business_subdomain', { p_business: biz, p_subdomain: 'bliss' })
+    const audits = await db.query<{ n: number }>(
+      `select count(*)::int as n from audit.audit_logs where business_id = $1 and action = 'business.subdomain_changed'`,
+      [biz],
+    )
+    expect(audits.rows[0].n).toBe(1)
+  })
+
+  it('rejects reserved and badly formed names', async () => {
+    for (const bad of ['ab', '-shop', 'shop-', 'my_shop', 'xn--abc', 'a'.repeat(31), 'شوب']) {
+      await expect(as(ownerB, 'set_business_subdomain', { p_business: bizB, p_subdomain: bad })).rejects.toThrow(
+        /invalid_subdomain/,
+      )
+    }
+    for (const reserved of ['app', 'inv', 'www', 'admin', 'pocketacc']) {
+      expect(await as(ownerB, 'subdomain_available', { p_business: bizB, p_subdomain: reserved })).toBe('reserved')
+      await expect(as(ownerB, 'set_business_subdomain', { p_business: bizB, p_subdomain: reserved })).rejects.toThrow(
+        /subdomain_reserved/,
+      )
+    }
+    expect(await as(ownerB, 'set_business_subdomain', { p_business: bizB, p_subdomain: 'gulf-mobiles-2' })).toBe('gulf-mobiles-2')
+  })
+
+  it('only owners (business.settings) or a platform admin can change it; it cannot be written directly', async () => {
+    await expect(as(cashier, 'set_business_subdomain', { p_business: biz, p_subdomain: 'cashier-pick' })).rejects.toThrow(
+      /forbidden/,
+    )
+    await expect(as(ownerB, 'set_business_subdomain', { p_business: biz, p_subdomain: 'hijack' })).rejects.toThrow(/forbidden/)
+    await expect(
+      asUser(db, owner, (tx) => tx.query(`update public.businesses set subdomain = 'direct' where id = $1`, [biz])),
+    ).rejects.toThrow(/permission denied/)
+    // Non-members learn nothing from the availability check.
+    expect(await as(ownerB, 'subdomain_available', { p_business: biz, p_subdomain: 'free-name' })).toBe('invalid')
+    // A platform admin can set it up for a customer.
+    expect(await as(admin, 'set_business_subdomain', { p_business: biz, p_subdomain: 'bliss-oman' })).toBe('bliss-oman')
+    expect(await as(null, 'business_by_subdomain', { p_subdomain: 'bliss' })).toBeNull()
+  })
+
+  it('a suspended business does not show on its address; clearing frees the name', async () => {
+    await db.query(`update public.businesses set status = 'suspended' where id = $1`, [bizB])
+    expect(await as(null, 'business_by_subdomain', { p_subdomain: 'gulf-mobiles-2' })).toBeNull()
+    await db.query(`update public.businesses set status = 'trial' where id = $1`, [bizB])
+    expect(await as(ownerB, 'set_business_subdomain', { p_business: bizB, p_subdomain: '' })).toBeNull()
+    expect(await as(owner, 'subdomain_available', { p_business: biz, p_subdomain: 'gulf-mobiles-2' })).toBe('ok')
+  })
+})

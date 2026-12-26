@@ -84,6 +84,9 @@ Index: `unique(lower(email))` among non-rejected businesses, and `unique(mobile)
 - `unique(business_id, doc_type, scope_key, period)`
 - Advanced only inside `app.next_document_number()` / `app.reserve_number_block()` with `SELECT … FOR UPDATE`
 
+### businesses.subdomain (business addresses)
+`subdomain text unique` (3–30 of a-z, 0-9, '-'; no leading/trailing or double dash). Set only through `set_business_subdomain` (business.settings or platform admin; reserved names refused). `business_by_subdomain` returns id, names and logo path of a trial/active business to anyone, for the branded sign-in page at `<subdomain>.pocketacc.app`.
+
 ### device_number_pool (built in Phase 5, replaces number_blocks)
 `business_id, device_id, doc_type ('invoice'), number, reserved_at, used_sale_id, used_at`, primary key `(business_id, doc_type, number)`
 - `reserve_invoice_numbers(device, count)` tops a device up to `count` unused numbers taken from the normal series with `app.next_document_number()`, so all invoices share one sequence.

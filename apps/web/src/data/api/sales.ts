@@ -312,6 +312,8 @@ export interface BusinessProfile {
   timezone: string
   currency: string
   settings: BusinessSettings
+  /** Its address: <subdomain>.pocketacc.app (null until chosen). */
+  subdomain?: string | null
 }
 
 export interface NumberingSetting {
@@ -644,12 +646,21 @@ export const salesService = {
   },
 
   // Business settings ---------------------------------------------------------
+  /** 'ok' | 'invalid' | 'reserved' | 'taken' */
+  async subdomainAvailable(businessId: string, subdomain: string): Promise<string> {
+    return unwrap(supabase.rpc('subdomain_available', { p_business: businessId, p_subdomain: subdomain }))
+  },
+
+  async setSubdomain(businessId: string, subdomain: string | null): Promise<string | null> {
+    return unwrap(supabase.rpc('set_business_subdomain', { p_business: businessId, p_subdomain: subdomain ?? '' }))
+  },
+
   async business(businessId: string): Promise<BusinessProfile> {
     return (await unwrap(
       supabase
         .from('businesses')
         .select(
-          'id, name_en, name_ar, legal_name, cr_number, vat_registered, vat_number, mobile, email, address, timezone, currency, settings',
+          'id, name_en, name_ar, legal_name, cr_number, vat_registered, vat_number, mobile, email, address, timezone, currency, settings, subdomain',
         )
         .eq('id', businessId)
         .single(),

@@ -13,7 +13,19 @@ export interface PublicDocument {
   credit_note: { invoice_number: string } | null
 }
 
+/** Branding for <name>.pocketacc.app before sign-in (open businesses only). */
+export interface HostBusiness {
+  id: string
+  name_en: string
+  name_ar: string | null
+  logo_path: string | null
+}
+
 export const publicService = {
+  async businessBySubdomain(subdomain: string): Promise<HostBusiness | null> {
+    return unwrap(supabase.rpc('business_by_subdomain', { p_subdomain: subdomain }))
+  },
+
   /** Works signed out: anyone holding the QR token may read that one document. */
   async document(token: string): Promise<PublicDocument | null> {
     return unwrap(supabase.rpc('public_document', { p_token: token }))

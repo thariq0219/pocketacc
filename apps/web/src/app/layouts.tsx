@@ -9,6 +9,9 @@ import { useAuth } from './AuthProvider'
 import { useBusinessLogo, usePermissions } from './business'
 import { ScreenLockButton } from '../components/ScreenLock'
 import { SyncBadge } from '../components/OfflineSync'
+import { useQuery } from '@tanstack/react-query'
+import { salesService } from '../data/api/sales'
+import type { HostBusiness } from '../data/api/public'
 
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
@@ -103,11 +106,14 @@ function Logo() {
 }
 
 export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { hostBusiness } = useAuth()
+  const shopName = hostBusiness ? (i18n.language === 'ar' && hostBusiness.name_ar) || hostBusiness.name_en : null
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex items-center justify-between px-4 py-3">
-        <Logo />
+        {/* On a business's own address (bliss.pocketacc.app) the page wears that business's brand. */}
+        {hostBusiness ? <HostMark business={hostBusiness} name={shopName ?? ''} /> : <Logo />}
         <div className="flex items-center gap-1">
           <AppearanceButton />
           <LanguageToggle />
@@ -116,10 +122,26 @@ export function AuthLayout({ title, children }: { title: string; children: React
       <main className="flex flex-1 items-start justify-center px-4 pb-12 pt-6 sm:items-center">
         <div className="w-full max-w-md">
           <h1 className="mb-1 text-2xl font-bold">{title}</h1>
-          <p className="mb-6 text-sm text-slate-500">{t('app.tagline')}</p>
+          <p className="mb-6 text-sm text-slate-500">{shopName ? t('auth.atShop', { name: shopName }) : t('app.tagline')}</p>
           {children}
         </div>
       </main>
+    </div>
+  )
+}
+
+/** Logo and name of the business whose address this is (logos in the branding folder are public). */
+function HostMark({ business, name }: { business: HostBusiness; name: string }) {
+  const logo = useQuery({
+    queryKey: ['business-logo', business.logo_path],
+    queryFn: () => salesService.logoDataUrl(business.logo_path!),
+    enabled: Boolean(business.logo_path),
+    staleTime: Infinity,
+  })
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      {logo.data && <img src={logo.data} alt="" className="h-9 max-w-28 shrink-0 rounded object-contain" />}
+      <span className="truncate text-lg font-semibold text-slate-800">{name}</span>
     </div>
   )
 }

@@ -3,8 +3,20 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { authService, businessService, type Membership, type Profile } from '../data/api/services'
 import { setLanguage } from '../i18n'
 import { clearSavedData, savedUser, saveUser } from '../lib/offline/persist'
+import { publicService, type HostBusiness } from '../data/api/public'
+import { hostSubdomain } from '../lib/tenantHost'
 
 const ACTIVE_KEY = 'pocketacc.activeBusiness'
+const HOST_KEY = 'pocketacc.hostBusiness'
+
+/** Last known business of this address, so the branded sign-in page also shows offline. */
+function savedHostBusiness(): HostBusiness | null {
+  try {
+    return JSON.parse(localStorage.getItem(HOST_KEY) ?? 'null') as HostBusiness | null
+  } catch {
+    return null
+  }
+}
 
 interface AuthState {
   /** undefined while the initial session is loading */
@@ -13,6 +25,8 @@ interface AuthState {
   memberships: Membership[]
   membershipsLoaded: boolean
   active: Membership | null
+  /** The business of this address (<name>.pocketacc.app), for branding; null elsewhere. */
+  hostBusiness: HostBusiness | null
   setActiveBusiness: (id: string) => void
   refresh: () => Promise<void>
   signOut: () => Promise<void>
@@ -38,6 +52,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Data is tagged with the user it was loaded for, so a sign-out/sign-in never shows stale data.
   const [loaded, setLoaded] = useState<{ userId: string; profile: Profile | null; memberships: Membership[] } | null>(null)
   const [activeId, setActiveId] = useState<string | null>(() => localStorage.getItem(ACTIVE_KEY))
+  const [subdomain] = useState(() => hostSubdomain())
+  const [hostBusiness, setHostBusiness] = useState<HostBusiness | null>(() => (subdomain ? savedHostBusiness() : null))
+
+  useEffect(() => {
+    if (!subdomain) return
+    let cancelled = false
+    publicService
+      .businessBySubdomain(subdomain)
+      .then((b) => {
+        if (cancelled) return
+        setHostBusiness(b)
+        if (b) localStorage.setItem(HOST_KEY, JSON.stringify(b))
+        else localStorage.removeItem(HOST_KEY)
+      })
+      .catch(() => undefined) // offline: keep the saved one
+    return () => {
+      cancelled = true
+    }
+  }, [subdomain])
 
   useEffect(() => {
     void authService.getSession().then(setSession)
@@ -77,8 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const active = useMemo(() => {
     if (memberships.length === 0) return null
+    // On a business's own address, that business comes first (when the user belongs to it).
+    const fromHost = hostBusiness && memberships.find((m) => m.business_id === hostBusiness.id)
+    if (fromHost) return fromHost
     return memberships.find((m) => m.business_id === activeId) ?? (memberships.length === 1 ? memberships[0] : null)
-  }, [memberships, activeId])
+  }, [memberships, activeId, hostBusiness])
 
   const setActiveBusiness = useCallback((id: string) => {
     localStorage.setItem(ACTIVE_KEY, id)
@@ -93,8 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthState>(
-    () => ({ session, profile, memberships, membershipsLoaded, active, setActiveBusiness, refresh, signOut }),
-    [session, profile, memberships, membershipsLoaded, active, setActiveBusiness, refresh, signOut],
+    () => ({ session, profile, memberships, membershipsLoaded, active, hostBusiness, setActiveBusiness, refresh, signOut }),
+    [session, profile, memberships, membershipsLoaded, active, hostBusiness, setActiveBusiness, refresh, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

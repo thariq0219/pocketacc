@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { useBranches, useBusiness, useBusinessProfile } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { DocumentDesignCard } from '../components/DocumentDesign'
-import { useErrorText } from '../components/hooks'
+import { useDebounced, useErrorText } from '../components/hooks'
 import { Alert, Button, Card, Checkbox, PageHeader, SelectField, Spinner, TextArea, TextField } from '../components/ui'
 import { AppError } from '../data/api/errors'
 import { salesService, type BusinessProfile, type NumberingSetting, type ReceiptPaper } from '../data/api/sales'
 import { formatDocumentNumber, templateError } from '../domain/numbering'
 import { normalizeMobile } from '../domain/validation'
+import { businessAddress, ROOT_DOMAIN, suggestSubdomain, validSubdomain } from '../lib/tenantHost'
 
 export function SettingsPage() {
   const { t } = useTranslation()
@@ -25,6 +26,7 @@ export function SettingsPage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <ProfileCard key={`p-${profile.dataUpdatedAt}`} profile={profile.data} />
+          <AddressCard profile={profile.data} />
           <ReceiptCard key={`r-${profile.dataUpdatedAt}`} profile={profile.data} />
           <div className="lg:col-span-2">
             <DocumentDesignCard key={`d-${profile.dataUpdatedAt}`} profile={profile.data} />
@@ -113,6 +115,117 @@ function ProfileCard({ profile }: { profile: BusinessProfile }) {
           <Button type="submit" loading={save.isPending}>
             {t('common.save')}
           </Button>
+        )}
+      </form>
+    </Card>
+  )
+}
+
+/** The business's own address, e.g. bliss.pocketacc.app: branded sign-in for the owner and staff. */
+function AddressCard({ profile }: { profile: BusinessProfile }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const errorText = useErrorText()
+  const { businessId, canWrite } = useBusiness()
+  const writable = canWrite('business.settings')
+  const current = profile.subdomain ?? null
+  const [name, setName] = useState(() => current ?? suggestSubdomain(profile.name_en))
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const clean = name.trim().toLowerCase()
+  const q = useDebounced(clean)
+  const valid = validSubdomain(clean)
+  const check = useQuery({
+    queryKey: ['subdomain-check', businessId, q],
+    queryFn: () => salesService.subdomainAvailable(businessId, q),
+    enabled: writable && validSubdomain(q) && q !== current,
+  })
+  const status = !clean || clean === current ? null : !valid ? 'invalid' : q === clean ? (check.data ?? null) : null
+
+  const save = useMutation({
+    mutationFn: (value: string | null) => salesService.setSubdomain(businessId, value),
+    onSuccess: async (saved) => {
+      setMsg({
+        tone: 'success',
+        text: saved ? t('settings.address.saved', { address: `${saved}.${ROOT_DOMAIN}` }) : t('common.saved'),
+      })
+      if (!saved) setName('')
+      await qc.invalidateQueries({ queryKey: ['business-profile', businessId] })
+    },
+    onError: (e) => setMsg({ tone: 'error', text: errorText(e) }),
+  })
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setMsg(null)
+    if (!valid) return setMsg({ tone: 'error', text: t('errors.invalid_subdomain') })
+    save.mutate(clean)
+  }
+
+  return (
+    <Card>
+      <h2 className="font-semibold">{t('settings.address.title')}</h2>
+      <p className="mb-3 text-sm text-slate-600">{t('settings.address.help')}</p>
+      {current && (
+        <p className="mb-3 text-sm">
+          {t('settings.address.current')}{' '}
+          <a
+            href={businessAddress(current)}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-brand-700 underline"
+            dir="ltr"
+          >
+            {current}.{ROOT_DOMAIN}
+          </a>
+        </p>
+      )}
+      <form onSubmit={submit} className="space-y-3" noValidate>
+        <label className="block text-sm font-medium text-slate-700" htmlFor="shop-address">
+          {t('settings.address.label')}
+        </label>
+        <div className="flex items-center gap-1" dir="ltr">
+          <span className="text-sm text-slate-500">https://</span>
+          <input
+            id="shop-address"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
+            value={name}
+            disabled={!writable}
+            maxLength={30}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => {
+              setMsg(null)
+              setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
+            }}
+          />
+          <span className="shrink-0 text-sm text-slate-500">.{ROOT_DOMAIN}</span>
+        </div>
+        {status && (
+          <p className={`text-sm ${status === 'ok' ? 'text-emerald-700' : 'text-red-700'}`} role="status">
+            {t(`settings.address.status.${status}`)}
+          </p>
+        )}
+        {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+        {writable && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              loading={save.isPending}
+              disabled={!valid || clean === current || status === 'taken' || status === 'reserved'}
+            >
+              {t('common.save')}
+            </Button>
+            {current && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={save.isPending}
+                onClick={() => window.confirm(t('settings.address.removeConfirm')) && save.mutate(null)}
+              >
+                {t('settings.address.remove')}
+              </Button>
+            )}
+          </div>
         )}
       </form>
     </Card>

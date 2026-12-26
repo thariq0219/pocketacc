@@ -328,6 +328,7 @@ const en = {
     reference: 'Reference',
   },
   auth: {
+    atShop: 'Sign in to {{name}} on PocketAcc',
     signInTitle: 'Sign in',
     signIn: 'Sign in',
     signingIn: 'Signing in…',
@@ -802,6 +803,21 @@ const en = {
     status: { draft: 'Draft', sent: 'Sent', accepted: 'Accepted', converted: 'Converted', cancelled: 'Cancelled' },
   },
   settings: {
+    address: {
+      title: 'Your shop address',
+      help: 'Your team can open PocketAcc at this address. The sign-in page shows your logo and name, and opens your business directly.',
+      label: 'Address',
+      current: 'Current address:',
+      saved: 'Saved. Your address is {{address}}',
+      remove: 'Remove address',
+      removeConfirm: 'Remove this address? People using it will need app.pocketacc.app instead.',
+      status: {
+        ok: 'Available',
+        taken: 'Already used by another business',
+        reserved: 'This name is reserved',
+        invalid: '3–30 letters (a–z), numbers or dashes, not starting or ending with a dash',
+      },
+    },
     invoiceQr: 'Print a QR code on invoices and receipts',
     invoiceQrHelp:
       'Scanning it opens a read-only copy of that document online (part of the customer mobile number is hidden). Switching this off also stops the links of documents already printed.',
@@ -924,6 +940,9 @@ const en = {
     method: { cash: 'Cash', card: 'Card', bank_transfer: 'Bank transfer' },
   },
   errors: {
+    invalid_subdomain: 'Use 3–30 letters (a–z), numbers or dashes, not starting or ending with a dash.',
+    subdomain_reserved: 'This address is reserved. Please choose another.',
+    subdomain_taken: 'This address is already used by another business.',
     offline_not_ready: 'This device is not ready to sell offline. Open the POS once while online.',
     offline_expired: 'This device has been offline too long. Connect to the internet to continue selling.',
     offline_numbers_exhausted: 'No offline invoice numbers left on this device. Connect to the internet to get more.',

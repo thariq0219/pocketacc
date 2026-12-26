@@ -83,6 +83,11 @@
   - The app opens offline after a reload: the signed-in session, business, permissions, branches, taxes and business details are kept on the device (removed on sign-out; unsynced sales are kept).
   - Sync center (Sales → Sync center, and a header badge when offline or when sales are waiting): offline sales with their status, retry, export of unsynced sales (JSON), the device's numbers left and offline time left, catalog update, and for owners the list of registered devices with revoke.
   - Tests: 5 new database tests (158 total), 16 new web tests (139 total).
+
+- Website, domain and business addresses:
+  - pocketacc.app is now the marketing website (English and Arabic). The app is at app.pocketacc.app; invoice and QR links use inv.pocketacc.app. Hosting moved to Cloudflare (GitHub Pages keeps working).
+  - Each business can choose its own address, e.g. bliss.pocketacc.app (Settings → Your shop address). The sign-in page there shows the shop's logo and name and opens that business directly after sign-in. Names are 3–30 letters, numbers or dashes, unique, and PocketAcc's own names (app, inv, www, admin …) are reserved. The address gives no access by itself: data is still protected per business.
+  - Tests: 4 new database tests (162 total), 7 new web tests (146 total).
 ### Fixed
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.
