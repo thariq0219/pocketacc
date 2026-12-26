@@ -91,6 +91,22 @@ export function AdminBusinessesPage() {
     }
   }
 
+  async function changeEdition(b: AdminBusinessRow) {
+    const next = b.edition === 'simple' ? 'full' : 'simple'
+    if (!window.confirm(t('admin.editionConfirm', { name: b.name_en, edition: t(`admin.editions.${next}`) }))) return
+    setBusyId(b.id)
+    setError(null)
+    try {
+      await adminService.setEdition(b.id, next)
+      await refreshMemberships()
+      load()
+    } catch (err) {
+      setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   async function act(id: string, status: BusinessStatus) {
     let reason: string | undefined
     if (status === 'rejected' || status === 'suspended') {
@@ -145,6 +161,7 @@ export function AdminBusinessesPage() {
                   <span className="font-semibold">{(lang === 'ar' && b.name_ar) || b.name_en}</span>
                   <Badge tone={statusTone(b.status)}>{t(`business.statuses.${b.status}`)}</Badge>
                   <Badge>{t(`onboarding.types.${b.business_type}`, { defaultValue: b.business_type })}</Badge>
+                  <Badge tone={b.edition === 'simple' ? 'amber' : 'slate'}>{t(`admin.editions.${b.edition ?? 'full'}`)}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
                   {b.owner_name} · <span className="ltr-code">{b.mobile}</span> · <span className="ltr-code">{b.email}</span>
@@ -177,6 +194,9 @@ export function AdminBusinessesPage() {
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeAddress(b)}>
                   {b.subdomain ? t('admin.changeAddress') : t('admin.setAddress')}
+                </Button>
+                <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeEdition(b)}>
+                  {b.edition === 'simple' ? t('admin.useFull') : t('admin.useSimple')}
                 </Button>
                 {typeof limits[b.id]?.max_users === 'number' && (
                   <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeLimit(b.id)}>

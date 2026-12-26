@@ -261,7 +261,23 @@ export function DashboardPage({ membership }: { membership: Membership }) {
   const { profile } = useAuth()
   const [sub, setSub] = useState<Subscription | null>(null)
   const perms = usePermissions(membership.access === 'none' ? undefined : membership.business_id)
-  const canOverview = (perms.data ?? []).some((p) => p === 'report.sales' || p === 'sale.view_all')
+  const simple = membership.edition === 'simple'
+  const canOverview = !simple && (perms.data ?? []).some((p) => p === 'report.sales' || p === 'sale.view_all')
+  const shortcuts: (readonly [string, string])[] = simple
+    ? [
+        ['/daily-sales', 'nav.dailySales'],
+        ['/bills', 'nav.bills'],
+        ['/suppliers', 'nav.suppliers'],
+        ['/reports', 'nav.reports'],
+      ]
+    : [
+        ['/pos', 'nav.pos'],
+        ['/sales', 'nav.sales'],
+        ['/products', 'nav.products'],
+        ['/stock', 'nav.stock'],
+        ['/purchases', 'nav.purchases'],
+        ['/bills', 'nav.bills'],
+      ]
 
   useEffect(() => {
     void businessService
@@ -305,18 +321,10 @@ export function DashboardPage({ membership }: { membership: Membership }) {
         )}
         <Card>
           <h2 className="font-semibold">{name}</h2>
-          <p className="mt-2 text-sm text-slate-600">{t('dashboard.comingSoon')}</p>
+          <p className="mt-2 text-sm text-slate-600">{t(simple ? 'dashboard.simpleHelp' : 'dashboard.comingSoon')}</p>
           {membership.access !== 'none' && (
             <div className="mt-4 flex flex-wrap gap-2">
-              {(
-                [
-                  ['/pos', 'nav.pos'],
-                  ['/sales', 'nav.sales'],
-                  ['/products', 'nav.products'],
-                  ['/stock', 'nav.stock'],
-                  ['/purchases', 'nav.purchases'],
-                ] as const
-              ).map(([to, key]) => (
+              {shortcuts.map(([to, key]) => (
                 <Link
                   key={to}
                   to={to}

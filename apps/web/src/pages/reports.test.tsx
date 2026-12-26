@@ -6,11 +6,15 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import i18n from '../i18n'
 
 /** Reports page: only the reports the role may see, totals, VAT summary. */
-const state = vi.hoisted(() => ({ perms: [] as string[], run: vi.fn() }))
+const state = vi.hoisted(() => ({ perms: [] as string[], run: vi.fn(), edition: 'full' as 'full' | 'simple' }))
 vi.mock('../data/api/supabaseClient', () => ({ supabase: {}, isBackendConfigured: true }))
 vi.mock('../app/layouts', () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock('../app/business', () => ({
-  useBusiness: () => ({ businessId: 'biz', can: (p: string) => state.perms.includes(p) }),
+  useBusiness: () => ({
+    businessId: 'biz',
+    can: (p: string) => state.perms.includes(p),
+    membership: { edition: state.edition },
+  }),
   useBranches: () => ({ data: [{ id: 'br1', name_en: 'Main', name_ar: null, is_active: true }] }),
   useLocalName: () => (en: string) => en,
 }))
@@ -36,6 +40,7 @@ beforeAll(async () => {
 afterEach(cleanup)
 beforeEach(() => {
   state.run.mockReset()
+  state.edition = 'full'
 })
 
 describe('reports page', () => {
@@ -86,5 +91,32 @@ describe('reports page', () => {
     await waitFor(() => expect(screen.getByText('VAT payable')).toBeInTheDocument())
     expect(screen.getByText('VAT payable').nextSibling).toHaveTextContent('6.000')
     expect(screen.getByText(/checked by your tax advisor/)).toBeInTheDocument()
+  })
+
+  it('Simple accounts open on profit and loss, without cashier or item reports', async () => {
+    state.perms = ['report.sales', 'report.financial']
+    state.edition = 'simple'
+    state.run.mockResolvedValue({
+      kind: 'profit_and_loss',
+      summary: {
+        sales: '1000.000',
+        cost_of_sales: '600.000',
+        gross_profit: '400.000',
+        expenses: [{ category_id: 'c1', code: 'rent', name_en: 'Rent', name_ar: null, amount: '450.000' }],
+        expenses_total: '450.000',
+        net_profit: '-50.000',
+      },
+    })
+    show()
+    const options = within(screen.getByLabelText('Report'))
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(options[0]).toBe('Profit and loss')
+    expect(options).toContain('Expenses by category')
+    expect(options).not.toContain('Sales by cashier')
+    expect(await screen.findByText('Gross profit')).toBeInTheDocument()
+    expect(screen.getByText('Rent')).toBeInTheDocument()
+    expect(screen.getByText('Net loss').parentElement).toHaveTextContent('50.000')
+    expect(state.run).toHaveBeenCalledWith('biz', 'profit_and_loss', expect.any(String), expect.any(String), undefined)
   })
 })

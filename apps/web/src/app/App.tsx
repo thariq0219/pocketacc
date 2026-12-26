@@ -160,6 +160,8 @@ export default function App() {
               <Route path="/customers/:id" element={biz(<Pages.CustomerAccountPage />)} />
               <Route path="/sync" element={biz(<Pages.SyncCenterPage />)} />
               <Route path="/reports" element={biz(<Pages.ReportsPage />)} />
+              <Route path="/daily-sales" element={biz(<Pages.DailySalesPage />)} />
+              <Route path="/bills" element={biz(<Pages.BillsPage />)} />
               <Route path="/team" element={biz(<Pages.TeamPage />)} />
               <Route path="/settings" element={biz(<Pages.SettingsPage />)} />
               <Route path="*" element={<Navigate to="/" replace />} />

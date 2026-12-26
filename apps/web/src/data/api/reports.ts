@@ -12,11 +12,44 @@ export const REPORT_KINDS = [
   'purchases_by_vendor',
   'purchase_register',
   'vat_summary',
+  'expenses_by_category',
+  'profit_and_loss',
 ] as const
 export type ReportKind = (typeof REPORT_KINDS)[number]
 
 /** Reports open to holders of report.financial only (purchases, VAT). */
-export const FINANCIAL_KINDS: ReportKind[] = ['purchases_by_vendor', 'purchase_register', 'vat_summary']
+export const FINANCIAL_KINDS: ReportKind[] = [
+  'purchases_by_vendor',
+  'purchase_register',
+  'vat_summary',
+  'expenses_by_category',
+  'profit_and_loss',
+]
+
+/** Reports that make sense without sales made in the app (Simple accounts). */
+export const SIMPLE_KINDS: ReportKind[] = [
+  'profit_and_loss',
+  'expenses_by_category',
+  'sales_by_day',
+  'sales_by_month',
+  'payments_by_method',
+  'purchases_by_vendor',
+  'purchase_register',
+  'vat_summary',
+]
+
+/** Reports shown as a summary rather than a table. */
+export type SummaryKind = 'vat_summary' | 'profit_and_loss'
+export type TableKind = Exclude<ReportKind, SummaryKind>
+
+export interface ProfitAndLoss {
+  sales: string
+  cost_of_sales: string
+  gross_profit: string
+  expenses: { category_id: string; code: string | null; name_en: string; name_ar: string | null; amount: string }[]
+  expenses_total: string
+  net_profit: string
+}
 
 export type ReportRow = Record<string, string | number | null>
 
@@ -33,7 +66,7 @@ export interface ReportResult {
   from: string
   to: string
   rows?: ReportRow[]
-  summary?: VatSummary
+  summary?: VatSummary | ProfitAndLoss
   /** Cost and profit columns are present (report.financial). */
   financial?: boolean
 }

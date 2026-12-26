@@ -20,8 +20,18 @@ import {
   Td,
   Th,
 } from '../components/ui'
-import { FINANCIAL_KINDS, REPORT_KINDS, reportService, type ReportKind, type ReportRow } from '../data/api/reports'
-import { columnsFor, reportCsv, totals, vatCsv, type Column } from '../domain/reportTable'
+import {
+  FINANCIAL_KINDS,
+  REPORT_KINDS,
+  reportService,
+  SIMPLE_KINDS,
+  type ProfitAndLoss,
+  type ReportKind,
+  type ReportRow,
+  type TableKind,
+  type VatSummary,
+} from '../data/api/reports'
+import { columnsFor, profitCsv, reportCsv, totals, vatCsv, type Column } from '../domain/reportTable'
 
 const todayLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Muscat' }).format(new Date())
 const monthStart = (d: string) => `${d.slice(0, 8)}01`
@@ -40,16 +50,20 @@ export function ReportsPage() {
   const { t } = useTranslation()
   const errorText = useErrorText()
   const name = useLocalName()
-  const { businessId, can } = useBusiness()
+  const { businessId, can, membership } = useBusiness()
   const branches = useBranches(businessId)
   const salesOk = can('report.sales') || can('sale.view_all')
   const finOk = can('report.financial')
-  const kinds = REPORT_KINDS.filter((k) => (FINANCIAL_KINDS.includes(k) ? finOk : salesOk))
+  // Simple accounts: no till, so no cashier / item reports; profit and loss comes first.
+  const kinds = (membership.edition === 'simple' ? SIMPLE_KINDS : REPORT_KINDS).filter((k) =>
+    FINANCIAL_KINDS.includes(k) ? finOk : salesOk,
+  )
   const [kind, setKind] = useState<ReportKind>(() => kinds[0] ?? 'sales_by_day')
   const [to, setTo] = useState(todayLocal)
   const [from, setFrom] = useState(() => monthStart(todayLocal()))
   const [branch, setBranch] = useState('')
   const active = (branches.data ?? []).filter((b) => b.is_active)
+  const tableKind: TableKind | null = kind === 'vat_summary' || kind === 'profit_and_loss' ? null : kind
 
   const report = useQuery({
     queryKey: ['report', businessId, kind, from, to, branch],
@@ -62,6 +76,7 @@ export function ReportsPage() {
     if (c.key === 'name_en') return name(String(r.name_en ?? ''), (r.name_ar as string | null) ?? null) || t('reports.none')
     if (c.key === 'method') return t(`sales.method.${r.method}`)
     if (c.key === 'kind') return t(`reports.docKind.${r.kind}`)
+    if (c.key === 'type') return t(`bills.kind.${r.type}`)
     return r[c.key]
   }
   const fileName = `${kind}_${from}_${to}.csv`
@@ -69,13 +84,18 @@ export function ReportsPage() {
   const exportCsv = () => {
     const d = report.data
     if (!d) return
+    if (d.summary && kind === 'profit_and_loss')
+      return download(
+        fileName,
+        profitCsv(d.summary as ProfitAndLoss, (k) => t(`reports.pl.${k}`), name),
+      )
     if (d.summary)
       return download(
         fileName,
-        vatCsv(d.summary, (k) => t(`reports.vat.${k}`)),
+        vatCsv(d.summary as VatSummary, (k) => t(`reports.vat.${k}`)),
       )
-    if (kind === 'vat_summary') return
-    const cols = columnsFor(kind, !!d.financial)
+    if (!tableKind) return
+    const cols = columnsFor(tableKind, !!d.financial)
     download(fileName, reportCsv(d.rows ?? [], cols, label, display, t('reports.total')))
   }
 
@@ -146,21 +166,25 @@ export function ReportsPage() {
           <Alert>{errorText(report.error)}</Alert>
         ) : !report.data ? (
           <Spinner />
+        ) : report.data.summary && kind === 'profit_and_loss' ? (
+          <ProfitLossView p={report.data.summary as ProfitAndLoss} />
         ) : report.data.summary ? (
-          <VatSummaryView s={report.data.summary} />
-        ) : kind !== 'vat_summary' && (report.data.rows ?? []).length === 0 ? (
+          <VatSummaryView s={report.data.summary as VatSummary} />
+        ) : tableKind && (report.data.rows ?? []).length === 0 ? (
           <EmptyState>{t('reports.empty')}</EmptyState>
         ) : (
-          kind !== 'vat_summary' && (
+          tableKind && (
             <ReportTable
               rows={report.data.rows ?? []}
-              columns={columnsFor(kind, !!report.data.financial)}
+              columns={columnsFor(tableKind, !!report.data.financial)}
               label={label}
               display={display}
             />
           )
         )}
-        <p className="text-xs text-slate-500">{t(`reports.note.${FINANCIAL_KINDS.includes(kind) ? 'purchases' : 'sales'}`)}</p>
+        <p className="text-xs text-slate-500">
+          {t(`reports.note.${kind === 'profit_and_loss' ? 'profit' : FINANCIAL_KINDS.includes(kind) ? 'purchases' : 'sales'}`)}
+        </p>
       </div>
     </AppLayout>
   )
@@ -227,7 +251,39 @@ function ReportTable({
   )
 }
 
-function VatSummaryView({ s }: { s: NonNullable<Awaited<ReturnType<typeof reportService.run>>['summary']> }) {
+function ProfitLossView({ p }: { p: ProfitAndLoss }) {
+  const { t } = useTranslation()
+  const name = useLocalName()
+  const line = (label: string, value: string, strong = false, indent = false) => (
+    <div className={`flex justify-between gap-3 py-1.5 ${strong ? 'font-semibold' : ''} ${indent ? 'ps-4 text-slate-600' : ''}`}>
+      <span>{label}</span>
+      <MoneyText value={value} />
+    </div>
+  )
+  const loss = p.net_profit.startsWith('-')
+  return (
+    <Card className="max-w-xl">
+      <div className="divide-y divide-slate-100 text-sm">
+        {line(t('reports.pl.sales'), p.sales)}
+        {line(t('reports.pl.costOfSales'), p.cost_of_sales)}
+        {line(t('reports.pl.grossProfit'), p.gross_profit, true)}
+        <div className="py-1.5 font-medium">{t('reports.pl.expenses')}</div>
+        {p.expenses.length === 0 ? (
+          <div className="py-1.5 ps-4 text-slate-500">{t('reports.pl.noExpenses')}</div>
+        ) : (
+          p.expenses.map((e) => <div key={e.category_id}>{line(name(e.name_en, e.name_ar), e.amount, false, true)}</div>)
+        )}
+        {line(t('reports.pl.expensesTotal'), p.expenses_total)}
+        <div className={`flex justify-between gap-3 py-2 text-base font-bold ${loss ? 'text-red-700' : 'text-emerald-800'}`}>
+          <span>{t(loss ? 'reports.pl.netLoss' : 'reports.pl.netProfit')}</span>
+          <MoneyText value={loss ? p.net_profit.slice(1) : p.net_profit} />
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function VatSummaryView({ s }: { s: VatSummary }) {
   const { t } = useTranslation()
   const net = s.net_vat
   return (

@@ -241,6 +241,7 @@ export const purchasingService = {
       .from('purchases')
       .select(purchaseCols)
       .eq('business_id', businessId)
+      .eq('kind', 'stock') // bills have their own page
       .order('created_at', { ascending: false })
       .limit(200)
     if (status) q = q.eq('status', status)

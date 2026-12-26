@@ -156,17 +156,21 @@ function BusinessNav() {
   if (!usable || !perms.data) return null
   const granted = perms.data
   const has = (...p: string[]) => p.some((x) => granted.includes(x))
+  // Simple accounts: typed daily sales and bills only (no till, stock or customer accounts).
+  const full = active.edition !== 'simple'
   const items = [
     { to: '/', label: t('nav.dashboard'), show: true, end: true },
-    { to: '/overview', label: t('nav.overview'), show: has('report.sales', 'sale.view_all'), end: false },
-    { to: '/pos', label: t('nav.pos'), show: has('sale.create'), end: false },
-    { to: '/sales', label: t('nav.sales'), show: has('sale.view_all', 'sale.view_own'), end: false },
+    { to: '/overview', label: t('nav.overview'), show: full && has('report.sales', 'sale.view_all'), end: false },
+    { to: '/pos', label: t('nav.pos'), show: full && has('sale.create'), end: false },
+    { to: '/sales', label: t('nav.sales'), show: full && has('sale.view_all', 'sale.view_own'), end: false },
+    { to: '/daily-sales', label: t('nav.dailySales'), show: !full && has('sale.daily_totals'), end: false },
+    { to: '/bills', label: t('nav.bills'), show: has('purchase.write'), end: false },
     { to: '/reports', label: t('nav.reports'), show: has('report.sales', 'sale.view_all', 'report.financial'), end: false },
-    { to: '/products', label: t('nav.products'), show: has('product.read'), end: false },
-    { to: '/stock', label: t('nav.stock'), show: has('product.read'), end: false },
-    { to: '/purchases', label: t('nav.purchases'), show: has('purchase.receive', 'purchase.write'), end: false },
+    { to: '/products', label: t('nav.products'), show: full && has('product.read'), end: false },
+    { to: '/stock', label: t('nav.stock'), show: full && has('product.read'), end: false },
+    { to: '/purchases', label: t('nav.purchases'), show: full && has('purchase.receive', 'purchase.write'), end: false },
     { to: '/suppliers', label: t('nav.suppliers'), show: has('supplier.write', 'purchase.write'), end: false },
-    { to: '/customers', label: t('nav.customers'), show: has('customer.write'), end: false },
+    { to: '/customers', label: t('nav.customers'), show: full && has('customer.write'), end: false },
     { to: '/team', label: t('nav.team'), show: has('user.manage'), end: false },
     {
       to: '/settings',

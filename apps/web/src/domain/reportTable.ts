@@ -1,4 +1,4 @@
-import type { ReportKind, ReportRow, VatSummary } from '../data/api/reports'
+import type { ProfitAndLoss, ReportRow, TableKind, VatSummary } from '../data/api/reports'
 
 export type ColumnType = 'text' | 'code' | 'money' | 'qty' | 'int'
 
@@ -14,7 +14,7 @@ export interface Column {
 const money = (key: string, financial?: boolean): Column => ({ key, label: key, type: 'money', financial })
 
 /** Columns of each table report, in order. The name column is picked by language at display time. */
-export const REPORT_COLUMNS: Record<Exclude<ReportKind, 'vat_summary'>, Column[]> = {
+export const REPORT_COLUMNS: Record<TableKind, Column[]> = {
   sales_by_day: [
     { key: 'period', label: 'date', type: 'code' },
     { key: 'invoices', label: 'invoices', type: 'int' },
@@ -84,10 +84,17 @@ export const REPORT_COLUMNS: Record<Exclude<ReportKind, 'vat_summary'>, Column[]
     money('vat'),
     money('total'),
   ],
+  expenses_by_category: [
+    { key: 'name_en', label: 'category', type: 'text' },
+    { key: 'type', label: 'type', type: 'text' },
+    { key: 'bills', label: 'bills', type: 'int' },
+    money('net'),
+    money('vat'),
+    money('total'),
+  ],
 }
 
-export const columnsFor = (kind: Exclude<ReportKind, 'vat_summary'>, financial: boolean) =>
-  REPORT_COLUMNS[kind].filter((c) => financial || !c.financial)
+export const columnsFor = (kind: TableKind, financial: boolean) => REPORT_COLUMNS[kind].filter((c) => financial || !c.financial)
 
 /** Sum of the money / count columns, in whole baisa (no floating point). */
 export function totals(rows: ReportRow[], columns: Column[]): Record<string, string> {
@@ -146,4 +153,18 @@ export function vatCsv(s: VatSummary, l: (k: string) => string): string {
   lines.push([l('inputVat'), '', s.input_net, s.input_vat].map(cell).join(','))
   lines.push([l('netVat'), '', '', s.net_vat].map(cell).join(','))
   return lines.join('\r\n')
+}
+
+/** Profit and loss as CSV: sales, cost of sales, gross profit, each expense, net profit. */
+export function profitCsv(p: ProfitAndLoss, l: (k: string) => string, name: (en: string, ar: string | null) => string): string {
+  const row = (a: string, b: string) => [a, b].map(cell).join(',')
+  return [
+    row(l('line'), l('amount')),
+    row(l('sales'), p.sales),
+    row(l('costOfSales'), p.cost_of_sales),
+    row(l('grossProfit'), p.gross_profit),
+    ...p.expenses.map((e) => row(name(e.name_en, e.name_ar), e.amount)),
+    row(l('expensesTotal'), p.expenses_total),
+    row(l('netProfit'), p.net_profit),
+  ].join('\r\n')
 }

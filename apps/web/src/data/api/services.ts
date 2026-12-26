@@ -18,7 +18,11 @@ export interface Membership {
   access: Access
   /** Its own address (<subdomain>.pocketacc.app), if it has one. */
   subdomain?: string | null
+  /** 'simple': typed daily sales and bills, no POS or stock. Set by the platform admin. */
+  edition?: Edition
 }
+
+export type Edition = 'full' | 'simple'
 
 export interface InvitationPreview {
   business_en: string
@@ -68,6 +72,7 @@ export interface AdminBusinessRow {
   created_at: string
   cr_number: string | null
   subdomain: string | null
+  edition: Edition
 }
 
 const redirectBase = () => `${window.location.origin}${import.meta.env.BASE_URL}`
@@ -180,7 +185,7 @@ export const adminService = {
   async listBusinesses(status?: BusinessStatus): Promise<AdminBusinessRow[]> {
     let q = supabase
       .from('businesses')
-      .select('id, name_en, name_ar, owner_name, mobile, email, business_type, status, created_at, cr_number, subdomain')
+      .select('id, name_en, name_ar, owner_name, mobile, email, business_type, status, created_at, cr_number, subdomain, edition')
       .order('created_at', { ascending: false })
       .limit(200)
     if (status) q = q.eq('status', status)
@@ -197,6 +202,10 @@ export const adminService = {
 
   async setUserLimit(businessId: string, maxUsers: number) {
     await unwrap(supabase.rpc('admin_set_user_limit', { p_business: businessId, p_max_users: maxUsers }))
+  },
+
+  async setEdition(businessId: string, edition: Edition) {
+    await unwrap(supabase.rpc('admin_set_edition', { p_business: businessId, p_edition: edition }))
   },
 
   async setStatus(businessId: string, status: BusinessStatus, reason?: string) {
