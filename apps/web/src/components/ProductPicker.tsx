@@ -138,6 +138,15 @@ export function ProductPicker({
 
   const pick = (h: Hit) => (h.kind === 'online' ? void choose(h.p) : chooseCached(h.item))
 
+  // Scanned (Enter) and not found: with quick add, open the new-item form at once with the code.
+  const notFound = (code: string) => {
+    if (onQuickAdd && navigator.onLine) {
+      reset()
+      return onQuickAdd(code)
+    }
+    setError(t('products.notFound'))
+  }
+
   // Enter = scanner: exact barcode/SKU first, otherwise the single search result.
   const onEnter = async () => {
     const code = text.trim()
@@ -147,7 +156,7 @@ export function ProductPicker({
       if (found.length === 1) return chooseCached(found[0])
       if (found.length > 1) return setCachedChoices(found)
       if (hits.length === 1) return pick(hits[0])
-      setError(t('products.notFound'))
+      notFound(code)
     }
     if (!navigator.onLine) return offlineLookup()
     try {
@@ -174,7 +183,7 @@ export function ProductPicker({
         return reset()
       }
       if (hits.length === 1) return pick(hits[0])
-      setError(t('products.notFound'))
+      notFound(code)
     } catch (e) {
       if (isNetworkError(e)) return offlineLookup()
       setError(t(`errors.${toAppError(e).key}`))

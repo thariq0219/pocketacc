@@ -20,6 +20,14 @@ export interface Membership {
   subdomain?: string | null
 }
 
+export interface InvitationPreview {
+  business_en: string
+  business_ar: string | null
+  role: string
+  email: string
+  state: 'open' | 'accepted' | 'revoked' | 'expired'
+}
+
 export interface Profile {
   id: string
   full_name: string
@@ -153,6 +161,11 @@ export const businessService = {
 
   async register(input: BusinessRegistration): Promise<string> {
     return unwrap(supabase.rpc('register_business', { p_business: input }))
+  },
+
+  /** Who invites and as what; works signed out (the link itself is the secret). */
+  async invitationPreview(token: string): Promise<InvitationPreview | null> {
+    return unwrap(supabase.rpc('invitation_preview', { p_token: token }))
   },
 
   async acceptInvitation(token: string): Promise<string> {

@@ -19,7 +19,7 @@ export function LoginPage() {
   const errorText = useErrorText()
   const { session } = useAuth()
   const location = useLocation()
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(() => (location.state as { email?: string } | null)?.email ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -85,7 +85,10 @@ export function SignUpPage() {
   const { t, i18n } = useTranslation()
   const errorText = useErrorText()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ fullName: '', email: '', mobile: '', password: '', confirm: '' })
+  const location = useLocation()
+  // From an invitation: the invited email, so the account matches it.
+  const invitedEmail = (location.state as { email?: string } | null)?.email ?? ''
+  const [form, setForm] = useState({ fullName: '', email: invitedEmail, mobile: '', password: '', confirm: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

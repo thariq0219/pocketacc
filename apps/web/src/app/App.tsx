@@ -12,6 +12,7 @@ import * as Pages from './lazyPages'
 import { ScreenLockGate } from '../components/ScreenLock'
 import { OfflineRunner } from '../components/OfflineSync'
 import { AddressGuard } from '../components/AddressGuard'
+import { pendingInvite } from '../lib/invite'
 import { queryClient } from './queryClient'
 
 /** Signed in + approved business + page loaded lazily. */
@@ -54,6 +55,8 @@ function RequireAdmin({ children }: { children: ReactNode }) {
 /** Decide where a signed-in user lands. */
 function Home() {
   const { memberships, active, profile } = useAuth()
+  // An invitation opened before signing up / in: finish joining first.
+  if (pendingInvite()) return <Navigate to="/invite" replace />
   if (memberships.length === 0) return <Navigate to={profile?.is_platform_admin ? '/admin' : '/onboarding'} replace />
   if (!active) return <Navigate to="/select-business" replace />
   if (active.business_status === 'pending_approval' || active.business_status === 'rejected') {

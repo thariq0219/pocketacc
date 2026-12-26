@@ -475,7 +475,8 @@ const en = {
     fullHelp:
       'All user places are taken. Suspend someone, cancel an invitation, or email PocketAcc at hello@pocketacc.app to raise the limit.',
     invite: 'Add a staff member',
-    inviteHelp: 'Enter their email and role. You get a link to send them; they sign up or sign in with that email and open it.',
+    inviteHelp:
+      'Enter their email and role, then send them the link (WhatsApp or email). Opening it, they create their own PocketAcc account with that email (or sign in if they have one) and join automatically. Each person has their own login.',
     role: 'Role',
     roleHelp: {
       owner: 'Everything, including staff, settings and subscription.',
@@ -490,7 +491,7 @@ const en = {
     createInvite: 'Create invitation',
     inviteReady: 'Invitation for {{email}} is ready. Send them this link:',
     inviteMessage:
-      'You have been invited to join our business on PocketAcc. Sign up or sign in with this email, then open: {{link}}',
+      'You are invited to join our business on PocketAcc. Open this link and create your account with this email address (or sign in if you have one): {{link}}',
     copyLink: 'Copy link',
     copied: 'Copied',
     shareWhatsApp: 'Send by WhatsApp',
@@ -552,6 +553,13 @@ const en = {
     accepting: 'Accepting invitation…',
     accepted: 'You have joined the business.',
     signInFirst: 'Sign in with the invited email address to accept this invitation.',
+    youAreInvited: 'You are invited to join {{business}} on PocketAcc as {{role}}.',
+    howTo:
+      'New to PocketAcc? Create your account with {{email}}, confirm it from the email we send, then sign in: you join automatically. Already have an account with this email? Just sign in.',
+    createAccount: 'Create my account',
+    haveAccount: 'I already have an account – sign in',
+    alreadyUsed: 'This invitation was already used. Sign in to open the business.',
+    switchAccount: 'Sign out and use the invited email',
   },
   pos: {
     offlineMode: 'Offline: sales are saved on this device and sync when the connection returns ({{count}} invoice numbers left).',

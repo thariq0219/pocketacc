@@ -403,8 +403,8 @@ describe('POS', () => {
     perms.list = [...perms.list, 'product.quick_add']
     try {
       renderPos()
+      // A scan that finds nothing opens the new-item form at once.
       await user.type(await screen.findByRole('combobox'), '6291234567894{Enter}')
-      await user.click(await screen.findByRole('button', { name: 'Add “6291234567894” as a new item' }))
       const form = await screen.findByRole('dialog', { name: 'New item' })
       // A scanned code goes into the barcode field.
       expect(within(form).getByLabelText(/Barcode/)).toHaveValue('6291234567894')

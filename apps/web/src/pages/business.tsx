@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AuthProvider'
 import { usePermissions } from '../app/business'
-import { AppLayout } from '../app/layouts'
+import { AppLayout, AuthLayout } from '../app/layouts'
 import { statusTone } from '../components/status'
 import { Alert, Badge, Button, Card, Checkbox, SelectField, Spinner, SupportText, TextField } from '../components/ui'
 import { toAppError } from '../data/api/errors'
@@ -12,6 +12,8 @@ import { businessRegistrationSchema, type BusinessRegistrationForm } from '../do
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
 import { APP_ORIGIN, businessAddress, hostSubdomain, leaveTo } from '../lib/tenantHost'
+import { forgetInvite, pendingInvite, rememberInvite } from '../lib/invite'
+import { useQuery } from '@tanstack/react-query'
 
 const BUSINESS_TYPES = [
   'retail',
@@ -344,35 +346,41 @@ export function DashboardPage({ membership }: { membership: Membership }) {
 // ---------------------------------------------------------------------------
 export function AcceptInvitePage() {
   const { t } = useTranslation()
-  const { session, refresh, setActiveBusiness } = useAuth()
+  const { session, refresh, setActiveBusiness, signOut } = useAuth()
   const [params] = useSearchParams()
-  const token = params.get('token') ?? sessionStorage.getItem('pocketacc.inviteToken') ?? ''
+  const token = params.get('token') ?? pendingInvite() ?? ''
+  // Remembered on the device until accepted, so creating an account first does not lose it.
+  useEffect(() => {
+    if (params.get('token')) rememberInvite(params.get('token')!)
+  }, [params])
   const [state, setState] = useState<'working' | 'done' | 'error'>('working')
   const [error, setError] = useState('')
+  const [mismatch, setMismatch] = useState(false)
   const started = useRef(false)
 
   useEffect(() => {
     if (!session || !token || started.current) return
     started.current = true
-    sessionStorage.removeItem('pocketacc.inviteToken')
     businessService
       .acceptInvitation(token)
       .then(async (id) => {
+        forgetInvite()
         setActiveBusiness(id)
         await refresh()
         setState('done')
       })
       .catch((err) => {
-        setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
+        const key = toAppError(err).key
+        // A wrong account keeps the invitation for the right one; a dead invitation is dropped.
+        if (key !== 'invitation_email_mismatch' && key !== 'network') forgetInvite()
+        setMismatch(key === 'invitation_email_mismatch')
+        setError(t(`errors.${key}`, { defaultValue: t('errors.generic') }))
         setState('error')
       })
   }, [session, token, refresh, setActiveBusiness, t])
 
   if (session === undefined) return <Spinner />
-  if (!session) {
-    if (token) sessionStorage.setItem('pocketacc.inviteToken', token)
-    return <Navigate to="/login" replace state={{ from: '/invite' }} />
-  }
+  if (!session) return <InviteLanding token={token} />
   return (
     <AppLayout>
       <Card className="mx-auto max-w-lg">
@@ -387,7 +395,54 @@ export function AcceptInvitePage() {
           </>
         )}
         {state === 'error' && <Alert>{error || t('errors.invitation_invalid')}</Alert>}
+        {state === 'error' && mismatch && (
+          <Button className="mt-4" variant="secondary" onClick={() => void signOut()}>
+            {t('invite.switchAccount')}
+          </Button>
+        )}
       </Card>
     </AppLayout>
+  )
+}
+
+/** Signed out: who invites you, then create an account with the invited email or sign in. */
+function InviteLanding({ token }: { token: string }) {
+  const { t, i18n } = useTranslation()
+  const preview = useQuery({
+    queryKey: ['invitation', token],
+    queryFn: () => businessService.invitationPreview(token),
+    enabled: Boolean(token),
+  })
+  const p = preview.data
+  const business = p ? (i18n.language === 'ar' && p.business_ar) || p.business_en : ''
+  return (
+    <AuthLayout title={t('invite.title')}>
+      {!token || (preview.isSuccess && (!p || p.state !== 'open')) ? (
+        <Alert>{t(p?.state === 'accepted' ? 'invite.alreadyUsed' : 'errors.invitation_invalid')}</Alert>
+      ) : !p ? (
+        <Spinner />
+      ) : (
+        <div className="space-y-4">
+          <p className="text-slate-700">
+            {t('invite.youAreInvited', { business, role: t(`business.roles.${p.role}`, { defaultValue: p.role }) })}
+          </p>
+          <p className="text-sm text-slate-600">{t('invite.howTo', { email: p.email })}</p>
+          <Link
+            to="/signup"
+            state={{ email: p.email, from: '/invite' }}
+            className="flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-700 px-4 font-semibold text-on-brand hover:bg-brand-800"
+          >
+            {t('invite.createAccount')}
+          </Link>
+          <Link
+            to="/login"
+            state={{ email: p.email, from: '/invite' }}
+            className="flex min-h-11 w-full items-center justify-center rounded-lg px-4 font-semibold text-brand-700 ring-1 ring-slate-300 hover:bg-slate-50"
+          >
+            {t('invite.haveAccount')}
+          </Link>
+        </div>
+      )}
+    </AuthLayout>
   )
 }
