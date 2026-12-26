@@ -1,0 +1,3 @@
+# Supabase PUBLISHABLE key (public by design, shipped to every browser; access is enforced by RLS).
+# Only this exact finding is ignored. A secret/service-role key must never be committed.
+b58fd9a3aa6de6ce562d866cfa60648fdc455f7e:apps/web/.env.production:generic-api-key:5
