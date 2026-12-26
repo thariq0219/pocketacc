@@ -28,8 +28,10 @@ import { businessAddress, ROOT_DOMAIN, suggestSubdomain, validSubdomain } from '
 export function SettingsPage() {
   const { t } = useTranslation()
   const errorText = useErrorText()
-  const { businessId } = useBusiness()
+  const { businessId, membership } = useBusiness()
   const profile = useBusinessProfile(businessId)
+  // Simple accounts sell outside the app: no sales-screen buttons or cash drawer.
+  const simple = membership.edition === 'simple'
   return (
     <AppLayout>
       <PageHeader title={t('settings.title')} />
@@ -40,8 +42,8 @@ export function SettingsPage() {
         <div className="grid gap-4 lg:grid-cols-2">
           <ProfileCard key={`p-${profile.dataUpdatedAt}`} profile={profile.data} />
           <AddressCard profile={profile.data} />
-          <ReceiptCard key={`r-${profile.dataUpdatedAt}`} profile={profile.data} />
-          <PosButtonsCard key={`b-${profile.dataUpdatedAt}`} profile={profile.data} />
+          <ReceiptCard key={`r-${profile.dataUpdatedAt}`} profile={profile.data} simple={simple} />
+          {!simple && <PosButtonsCard key={`b-${profile.dataUpdatedAt}`} profile={profile.data} />}
           <div className="lg:col-span-2">
             <DocumentDesignCard key={`d-${profile.dataUpdatedAt}`} profile={profile.data} />
           </div>
@@ -245,7 +247,7 @@ function AddressCard({ profile }: { profile: BusinessProfile }) {
   )
 }
 
-function ReceiptCard({ profile }: { profile: BusinessProfile }) {
+function ReceiptCard({ profile, simple }: { profile: BusinessProfile; simple: boolean }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const errorText = useErrorText()
@@ -324,11 +326,13 @@ function ReceiptCard({ profile }: { profile: BusinessProfile }) {
             checked={arabic}
             onChange={(e) => setArabic(e.target.checked)}
           />
-          <Checkbox
-            label={t('settings.requireSession')}
-            checked={requireSession}
-            onChange={(e) => setRequireSession(e.target.checked)}
-          />
+          {!simple && (
+            <Checkbox
+              label={t('settings.requireSession')}
+              checked={requireSession}
+              onChange={(e) => setRequireSession(e.target.checked)}
+            />
+          )}
         </fieldset>
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         {(canPrint || canGeneral) && (

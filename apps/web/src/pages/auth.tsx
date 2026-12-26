@@ -38,6 +38,8 @@ export function LoginPage() {
 
   const from = (location.state as { from?: string } | null)?.from ?? '/'
   if (session) return <Navigate to={from} replace />
+  // Arrived from the sign-up confirmation link opened in another browser (no session there).
+  const confirmed = from === '/onboarding' || from === '/invite'
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -56,6 +58,7 @@ export function LoginPage() {
     <AuthLayout title={t('auth.signInTitle')}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <Alert>{error}</Alert>}
+        {!error && confirmed && <Alert tone="success">{t('auth.confirmedSignIn')}</Alert>}
         <TextField
           label={t('common.email')}
           type="email"

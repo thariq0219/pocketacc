@@ -87,3 +87,21 @@ npm test           # database security tests + web unit tests
 ## 6. Rollback
 - **Frontend:** re-run the Deploy workflow for the previous good commit (Actions → Deploy → select run → Re-run), or revert the commit on `main`.
 - **Database:** migrations are forward-only. Write a new corrective migration. For data loss, restore from backup ([BACKUP_RECOVERY.md](BACKUP_RECOVERY.md) §4).
+
+## Automatic database migrations
+The Deploy workflow (`.github/workflows/deploy.yml`) runs `supabase db push` on every push to `main`, after the tests. It is skipped (with a warning) until these are set in GitHub → Settings → Environments → **production**:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `SUPABASE_ACCESS_TOKEN` | Supabase dashboard → Account → Access Tokens → new token |
+| Secret | `SUPABASE_DB_PASSWORD` | the database password (Project Settings → Database) |
+| Variable | `SUPABASE_PROJECT_REF` | `gvqmtnqythvoceweixxv` |
+
+So that the app never goes live before the migration it needs, also let the workflow publish the Worker after the migration:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `CLOUDFLARE_API_TOKEN` | Cloudflare → My Profile → API Tokens → template "Edit Cloudflare Workers" |
+| Variable | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages → Account ID |
+
+Then turn off the automatic deploy in Cloudflare (Workers & Pages → pocketacc → Settings → Build → disconnect the repository or change the production branch), so only the workflow deploys. Secrets are entered only in GitHub; never paste them into chats, issues or files.

@@ -338,6 +338,7 @@ const en = {
     reference: 'Reference',
   },
   auth: {
+    confirmedSignIn: 'Sign in to continue. Next you register your business (or join the business that invited you).',
     teamOnly: "This address is for this business's team.",
     registerElsewhere: 'Register a new business at app.pocketacc.app',
     signUpTeamOnly:

@@ -22,6 +22,15 @@ const biz = (page: ReactNode) => (
   </RequireAuth>
 )
 
+/** Full edition only (till, stock, customers): a Simple accounts business goes to its dashboard. */
+const full = (page: ReactNode) => biz(<RequireFull>{page}</RequireFull>)
+
+function RequireFull({ children }: { children: ReactNode }) {
+  const { active } = useAuth()
+  if (active?.edition === 'simple') return <Navigate to="/" replace />
+  return <>{children}</>
+}
+
 /** Requires a session; while loading shows a spinner. */
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session, membershipsLoaded } = useAuth()
@@ -130,34 +139,34 @@ export default function App() {
                   </RequireAuth>
                 }
               />
-              <Route path="/products" element={biz(<Pages.ProductsPage />)} />
-              <Route path="/products/new" element={biz(<Pages.ProductEditorPage />)} />
-              <Route path="/products/catalog" element={biz(<Pages.CatalogMastersPage />)} />
-              <Route path="/products/import" element={biz(<Pages.ImportPage />)} />
-              <Route path="/products/labels" element={biz(<Pages.LabelsPage />)} />
-              <Route path="/products/:id" element={biz(<Pages.ProductEditorPage />)} />
-              <Route path="/stock" element={biz(<Pages.StockPage />)} />
-              <Route path="/stock/adjust" element={biz(<Pages.AdjustmentPage />)} />
-              <Route path="/stock/movements/:productId" element={biz(<Pages.MovementsPage />)} />
+              <Route path="/products" element={full(<Pages.ProductsPage />)} />
+              <Route path="/products/new" element={full(<Pages.ProductEditorPage />)} />
+              <Route path="/products/catalog" element={full(<Pages.CatalogMastersPage />)} />
+              <Route path="/products/import" element={full(<Pages.ImportPage />)} />
+              <Route path="/products/labels" element={full(<Pages.LabelsPage />)} />
+              <Route path="/products/:id" element={full(<Pages.ProductEditorPage />)} />
+              <Route path="/stock" element={full(<Pages.StockPage />)} />
+              <Route path="/stock/adjust" element={full(<Pages.AdjustmentPage />)} />
+              <Route path="/stock/movements/:productId" element={full(<Pages.MovementsPage />)} />
               <Route path="/suppliers" element={biz(<Pages.SuppliersPage />)} />
               <Route path="/suppliers/:id/statement" element={biz(<Pages.SupplierStatementPage />)} />
-              <Route path="/purchases" element={biz(<Pages.PurchasesPage />)} />
-              <Route path="/purchases/new" element={biz(<Pages.PurchaseEditorPage />)} />
-              <Route path="/purchases/orders" element={biz(<Pages.PurchaseOrdersPage />)} />
-              <Route path="/purchases/orders/new" element={biz(<Pages.PurchaseOrderEditorPage />)} />
-              <Route path="/purchases/orders/:id" element={biz(<Pages.PurchaseOrderEditorPage />)} />
-              <Route path="/purchases/:id" element={biz(<Pages.PurchaseEditorPage />)} />
-              <Route path="/overview" element={biz(<Pages.OverviewPage />)} />
-              <Route path="/pos" element={biz(<Pages.PosPage />)} />
-              <Route path="/pos/drawer" element={biz(<Pages.CashDrawerPage />)} />
-              <Route path="/invoice/new" element={biz(<Pages.SalesInvoicePage />)} />
-              <Route path="/sales" element={biz(<Pages.SalesPage />)} />
-              <Route path="/sales/:id" element={biz(<Pages.SaleDetailPage />)} />
-              <Route path="/proformas" element={biz(<Pages.ProformasPage />)} />
-              <Route path="/proformas/new" element={biz(<Pages.ProformaEditorPage />)} />
-              <Route path="/proformas/:id" element={biz(<Pages.ProformaEditorPage />)} />
-              <Route path="/customers" element={biz(<Pages.CustomersPage />)} />
-              <Route path="/customers/:id" element={biz(<Pages.CustomerAccountPage />)} />
+              <Route path="/purchases" element={full(<Pages.PurchasesPage />)} />
+              <Route path="/purchases/new" element={full(<Pages.PurchaseEditorPage />)} />
+              <Route path="/purchases/orders" element={full(<Pages.PurchaseOrdersPage />)} />
+              <Route path="/purchases/orders/new" element={full(<Pages.PurchaseOrderEditorPage />)} />
+              <Route path="/purchases/orders/:id" element={full(<Pages.PurchaseOrderEditorPage />)} />
+              <Route path="/purchases/:id" element={full(<Pages.PurchaseEditorPage />)} />
+              <Route path="/overview" element={full(<Pages.OverviewPage />)} />
+              <Route path="/pos" element={full(<Pages.PosPage />)} />
+              <Route path="/pos/drawer" element={full(<Pages.CashDrawerPage />)} />
+              <Route path="/invoice/new" element={full(<Pages.SalesInvoicePage />)} />
+              <Route path="/sales" element={full(<Pages.SalesPage />)} />
+              <Route path="/sales/:id" element={full(<Pages.SaleDetailPage />)} />
+              <Route path="/proformas" element={full(<Pages.ProformasPage />)} />
+              <Route path="/proformas/new" element={full(<Pages.ProformaEditorPage />)} />
+              <Route path="/proformas/:id" element={full(<Pages.ProformaEditorPage />)} />
+              <Route path="/customers" element={full(<Pages.CustomersPage />)} />
+              <Route path="/customers/:id" element={full(<Pages.CustomerAccountPage />)} />
               <Route path="/sync" element={biz(<Pages.SyncCenterPage />)} />
               <Route path="/reports" element={biz(<Pages.ReportsPage />)} />
               <Route path="/daily-sales" element={biz(<Pages.DailySalesPage />)} />

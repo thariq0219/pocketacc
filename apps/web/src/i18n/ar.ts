@@ -338,6 +338,7 @@ const ar: Dictionary = {
     reference: 'المرجع',
   },
   auth: {
+    confirmedSignIn: 'سجّل الدخول للمتابعة. بعدها تسجّل نشاطك (أو تنضم إلى النشاط الذي دعاك).',
     teamOnly: 'هذا العنوان لفريق هذا النشاط.',
     registerElsewhere: 'سجّل نشاطًا جديدًا على app.pocketacc.app',
     signUpTeamOnly:

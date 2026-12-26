@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { toAppError } from './errors'
 import { supabase } from './supabaseClient'
+import { pendingInvite } from '../../lib/invite'
 import { APP_ORIGIN, ROOT_DOMAIN } from '../../lib/tenantHost'
 
 // ---------------------------------------------------------------------------
@@ -121,7 +122,9 @@ export const authService = {
         email: input.email.trim(),
         password: input.password,
         options: {
-          emailRedirectTo: `${redirectBase()}login`,
+          // The confirmation link goes on to the next step: joining the business that sent an
+          // invitation, or registering a new business.
+          emailRedirectTo: `${redirectBase()}${pendingInvite() ? 'invite' : 'onboarding'}`,
           data: { full_name: input.fullName.trim(), mobile: input.mobile, preferred_language: input.language },
         },
       }),

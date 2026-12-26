@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AuthProvider'
 import { usePermissions } from '../app/business'
 import { AppLayout, AuthLayout } from '../app/layouts'
@@ -119,6 +119,9 @@ export function OnboardingPage() {
       setBusy(false)
     }
   }
+
+  // Signed up from an invitation: join that business instead of registering a new one.
+  if (pendingInvite()) return <Navigate to="/invite" replace />
 
   return (
     <AppLayout>
