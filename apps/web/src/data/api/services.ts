@@ -63,6 +63,37 @@ export interface Subscription {
   grace_days: number
 }
 
+/** One business in the admin console: its current subscription, limits and usage. */
+export interface AdminOverviewRow {
+  business_id: string
+  plan_code: string | null
+  plan_name: string | null
+  subscription_status: string | null
+  state: SubscriptionState
+  price: string | null
+  starts_at: string | null
+  ends_at: string | null
+  grace_days: number | null
+  max_users: number | null
+  max_branches: number | null
+  max_devices: number | null
+  users_used: number
+  branches_used: number
+  devices_used: number
+  last_activity: string | null
+}
+
+export type SubscriptionState = 'none' | 'trial' | 'active' | 'grace' | 'expired'
+
+export interface NewCustomerBusiness {
+  name_en: string
+  owner_name: string
+  mobile: string
+  email: string
+  subdomain?: string
+  edition: Edition
+}
+
 export interface AdminBusinessRow {
   id: string
   name_en: string
@@ -210,16 +241,30 @@ export const adminService = {
     return ((await unwrap(q)) ?? []) as AdminBusinessRow[]
   },
 
-  async userLimits(): Promise<{ business_id: string; max_users: number | null; used: number }[]> {
-    return ((await unwrap(supabase.rpc('admin_user_limits'))) ?? []) as {
-      business_id: string
-      max_users: number | null
-      used: number
-    }[]
+  /** Every business's subscription, limits and usage (platform admin only). */
+  async overview(): Promise<AdminOverviewRow[]> {
+    return ((await unwrap(supabase.rpc('admin_business_overview'))) ?? []) as AdminOverviewRow[]
   },
 
-  async setUserLimit(businessId: string, maxUsers: number) {
-    await unwrap(supabase.rpc('admin_set_user_limit', { p_business: businessId, p_max_users: maxUsers }))
+  async setLimits(businessId: string, users: number, branches: number, devices: number) {
+    await unwrap(
+      supabase.rpc('admin_set_limits', {
+        p_business: businessId,
+        p_max_users: users,
+        p_max_branches: branches,
+        p_max_devices: devices,
+      }),
+    )
+  },
+
+  /** More trial days, counted from the trial's end (or today if it already ended). Returns the new end. */
+  async extendTrial(businessId: string, days: number): Promise<string> {
+    return unwrap(supabase.rpc('admin_extend_trial', { p_business: businessId, p_days: days }))
+  },
+
+  /** Registers a business for a customer, on a trial. The token is for the owner's invitation link, shown once. */
+  async createBusiness(p: NewCustomerBusiness): Promise<{ id: string; token: string }> {
+    return unwrap(supabase.rpc('admin_create_business', { p }))
   },
 
   /** A subscription on the standard plan (free during the pilot); renews an active one. Returns the end date. */

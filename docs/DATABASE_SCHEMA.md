@@ -332,3 +332,11 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 ## Home-screen icon (migration 34)
 - `settings.app_icon_path`: a square PNG made from the logo by the app (`<business>/branding/icon-*.png`, public like the logo). Set with `business.settings`, same folder check as `logo_path`.
 - `business_by_subdomain` also returns `icon_path`. The Worker uses it on `<shop>.pocketacc.app` to serve a manifest with the business name and icon, `/app-icon.png`, and the iPhone `apple-touch-icon` tag. The public Supabase address and publishable key reach the Worker as `public-config.json` in the build.
+
+## SaaS administration (migration 35)
+- `app.subscription_state(status, ends_at, grace_days)` → `trial | active | grace | expired | none`. `grace` is past the end date but within the grace days, when the business can still write. Entitlement itself is unchanged: `app.business_can_write` turns a business read-only after its end date plus grace days.
+- `admin_business_overview()` (platform admin; other users get no rows): one row per business with its current plan, subscription status and state, price, start and end dates, grace days, user / branch / device limits, how many of each are used (users count pending invitations, as for the user limit), and the last sale, daily total or purchase.
+- `admin_set_limits(p_business, p_max_users 1–500, p_max_branches 1–100, p_max_devices 1–500)` on the current subscription. Errors `invalid_limits`, `needs_subscription`. Audited.
+- `admin_extend_trial(p_business, p_days 1–365)` → the new end date, counted from the trial's end (or now, if it already ended). Only for a current trial (`not_on_trial`). Event `extended`.
+- `admin_create_business(p)` → `{id, token}`: the platform admin registers a business for a customer (`name_en`, `owner_name`, `mobile`, `email`, optional `cr_number`, `vat_number`, `subdomain`, `edition`, `business_type`). It starts on a trial with branch B01 and the country defaults; `registration_source = 'admin'`. The admin is not a member. An owner invitation for `email` (30 days) is created; the token is returned once, for the link `/invite?token=…`. Same errors as registration.
+- `my_subscription(p_business)` → `{plan, status, state, ends_at, grace_days, read_only_at}`, for the business's members only (null for anyone else).

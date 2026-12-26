@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Modal } from '../components/ui'
 import { ACCENTS, setAppearance, storedAccent, storedMode, type Accent, type Mode } from './theme'
 import { useAuth } from './AuthProvider'
+import { SubscriptionBanner } from '../components/SubscriptionBanner'
 import { useBusinessLogo, usePermissions } from './business'
 import { ScreenLockButton } from '../components/ScreenLock'
 import { SyncBadge } from '../components/OfflineSync'
@@ -256,7 +257,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
         <BusinessNav />
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-6">
+        <SubscriptionBanner />
+        {children}
+      </main>
       <footer className="no-print pb-6 text-center text-xs text-slate-400">{t('receipt.poweredBy')}</footer>
     </div>
   )

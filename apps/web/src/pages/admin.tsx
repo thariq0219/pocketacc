@@ -2,42 +2,74 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../app/AuthProvider'
 import { AppLayout } from '../app/layouts'
-import { Alert, Badge, Button, Card, Spinner } from '../components/ui'
+import { Alert, Badge, Button, Card, Modal, SelectField, Spinner, TextField } from '../components/ui'
 import { toAppError } from '../data/api/errors'
-import { adminService, type AdminBusinessRow, type BusinessStatus } from '../data/api/services'
+import {
+  adminService,
+  type AdminBusinessRow,
+  type AdminOverviewRow,
+  type BusinessStatus,
+  type Edition,
+} from '../data/api/services'
+import { daysLeft, WARN_DAYS } from '../domain/subscription'
+import { emailSchema, mobileSchema } from '../domain/validation'
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
 import { statusTone } from '../components/status'
 import { salesService } from '../data/api/sales'
 import { APP_ORIGIN, businessAddress, ROOT_DOMAIN, validSubdomain } from '../lib/tenantHost'
 
-const FILTERS: (BusinessStatus | 'all')[] = ['pending_approval', 'trial', 'active', 'suspended', 'rejected', 'all']
+type Filter = BusinessStatus | 'all' | 'expiring'
+const FILTERS: Filter[] = ['pending_approval', 'expiring', 'trial', 'active', 'suspended', 'rejected', 'all']
+
+/** Needs the admin soon: ends within two weeks, in its grace days, or ended while still open. */
+function expiring(o: AdminOverviewRow | undefined, status: BusinessStatus): boolean {
+  if (!o || (status !== 'trial' && status !== 'active')) return false
+  if (o.state === 'grace' || o.state === 'expired') return true
+  return (o.state === 'trial' || o.state === 'active') && !!o.ends_at && daysLeft(o.ends_at) <= WARN_DAYS
+}
+
+const inviteLink = (token: string) => `${APP_ORIGIN}/invite?token=${token}`
 
 /** Super Admin: review registrations. Every action is re-authorized by admin_set_business_status. */
 export function AdminBusinessesPage() {
   const { t, i18n } = useTranslation()
   const { refresh: refreshMemberships } = useAuth()
   const lang = i18n.language as Language
-  const [filter, setFilter] = useState<BusinessStatus | 'all'>('pending_approval')
+  const [filter, setFilter] = useState<Filter>('pending_approval')
   // Results are tagged with the filter and a reload counter; anything else shows the spinner.
   const [version, setVersion] = useState(0)
   const [result, setResult] = useState<{ key: string; rows: AdminBusinessRow[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   // After approving or activating: a ready-made email to the owner.
-  const [told, setTold] = useState<{ b: AdminBusinessRow; kind: 'approved' | 'activated'; ends?: string } | null>(null)
-  const [limits, setLimits] = useState<Record<string, { max_users: number | null; used: number }>>({})
+  const [told, setTold] = useState<{ b: AdminBusinessRow; kind: 'approved' | 'activated' | 'extended'; ends?: string } | null>(
+    null,
+  )
+  const [subs, setSubs] = useState<Record<string, AdminOverviewRow>>({})
+  const [editLimits, setEditLimits] = useState<{ b: AdminBusinessRow; o: AdminOverviewRow } | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [created, setCreated] = useState<{ name: string; owner: string; email: string; token: string } | null>(null)
   const key = `${filter}:${version}`
   const rows = result?.key === key ? result.rows : null
 
   useEffect(() => {
     let cancelled = false
+    const overview = adminService
+      .overview()
+      .then((l) => {
+        const map = Object.fromEntries(l.map((x) => [x.business_id, x]))
+        if (!cancelled) setSubs(map)
+        return map
+      })
+      .catch(() => ({}) as Record<string, AdminOverviewRow>)
     adminService
-      .userLimits()
-      .then((l) => !cancelled && setLimits(Object.fromEntries(l.map((x) => [x.business_id, x]))))
-      .catch(() => undefined)
-    adminService
-      .listBusinesses(filter === 'all' ? undefined : filter)
+      .listBusinesses(filter === 'all' || filter === 'expiring' ? undefined : filter)
+      .then(async (r) => {
+        if (filter !== 'expiring') return r
+        const map = await overview
+        return r.filter((b) => expiring(map[b.id], b.status))
+      })
       .then((r) => !cancelled && setResult({ key, rows: r }))
       .catch((err) => {
         if (cancelled) return
@@ -51,22 +83,46 @@ export function AdminBusinessesPage() {
 
   const load = useCallback(() => setVersion((v) => v + 1), [])
 
-  async function changeLimit(id: string) {
-    const current = limits[id]?.max_users ?? 5
-    const input = window.prompt(t('admin.userLimitPrompt'), String(current))
+  async function extendTrial(b: AdminBusinessRow) {
+    const input = window.prompt(t('admin.extendPrompt'), '14')
     if (input === null) return
-    const n = Number(input)
-    if (!Number.isInteger(n) || n < 1 || n > 500) return setError(t('errors.invalid_user_limit'))
-    setBusyId(id)
+    const days = Number(input)
+    if (!Number.isInteger(days) || days < 1 || days > 365) return setError(t('errors.invalid_trial_days'))
+    setBusyId(b.id)
     setError(null)
     try {
-      await adminService.setUserLimit(id, n)
+      const ends = await adminService.extendTrial(b.id, days)
+      setTold({ b, kind: 'extended', ends })
+      await refreshMemberships()
       load()
     } catch (err) {
       setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
     } finally {
       setBusyId(null)
     }
+  }
+
+  /** The subscription in one line: plan, end date, days left, and usage against limits. */
+  function subscriptionLine(o: AdminOverviewRow) {
+    if (o.state === 'none' || !o.ends_at) return t('admin.sub.none')
+    const left = daysLeft(o.ends_at)
+    const parts = [
+      t(`admin.sub.states.${o.state}`),
+      o.plan_name ?? o.plan_code ?? '',
+      t('admin.sub.ends', { date: formatDate(o.ends_at, lang) }),
+      left >= 0 ? t('admin.sub.daysLeft', { days: left }) : t('admin.sub.daysAgo', { days: -left }),
+    ]
+    return parts.filter(Boolean).join(' · ')
+  }
+
+  function usageLine(o: AdminOverviewRow) {
+    const of = (used: number, max: number | null) => `${used}/${max ?? '—'}`
+    return [
+      t('admin.sub.users', { n: of(o.users_used, o.max_users) }),
+      t('admin.sub.branches', { n: of(o.branches_used, o.max_branches) }),
+      t('admin.sub.devices', { n: of(o.devices_used, o.max_devices) }),
+      o.last_activity ? t('admin.sub.lastActivity', { date: formatDate(o.last_activity, lang) }) : t('admin.sub.noActivity'),
+    ].join(' · ')
   }
 
   /** Only the platform admin may change an address once set; the old one forwards to the new one. */
@@ -128,6 +184,13 @@ export function AdminBusinessesPage() {
     }
   }
 
+  function inviteEmail(c: NonNullable<typeof created>) {
+    const values = { name: c.name, owner: c.owner, link: inviteLink(c.token) }
+    const subject = t('admin.mail.invitedSubject', values)
+    const body = t('admin.mail.invitedBody', values)
+    return `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  }
+
   function ownerEmail({ b, kind, ends }: NonNullable<typeof told>) {
     const values = {
       name: b.name_en,
@@ -163,7 +226,11 @@ export function AdminBusinessesPage() {
 
   return (
     <AppLayout>
-      <h1 className="mb-4 text-2xl font-bold">{t('admin.title')}</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{t('admin.title')}</h1>
+        <Button onClick={() => setCreating(true)}>{t('admin.create.open')}</Button>
+      </div>
+      <Counts subs={subs} />
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label={t('admin.businesses')}>
         {FILTERS.map((f) => (
           <button
@@ -174,7 +241,7 @@ export function AdminBusinessesPage() {
             onClick={() => setFilter(f)}
             className={`min-h-11 rounded-full px-4 text-sm font-medium ${filter === f ? 'bg-brand-700 text-on-brand' : 'bg-white ring-1 ring-slate-300'}`}
           >
-            {f === 'all' ? t('admin.filterAll') : t(`business.statuses.${f}`)}
+            {f === 'all' ? t('admin.filterAll') : f === 'expiring' ? t('admin.filterExpiring') : t(`business.statuses.${f}`)}
           </button>
         ))}
       </div>
@@ -186,10 +253,39 @@ export function AdminBusinessesPage() {
       {told && (
         <div className="mb-4">
           <Alert tone="success">
-            <span>{t(`admin.mail.${told.kind}Done`, { name: told.b.name_en })} </span>
+            <span>
+              {t(`admin.mail.${told.kind}Done`, {
+                name: told.b.name_en,
+                date: told.ends ? formatDate(told.ends, lang) : '',
+              })}{' '}
+            </span>
             <a className="font-semibold underline" href={ownerEmail(told)}>
               {t('admin.mail.send', { email: told.b.email })}
             </a>
+          </Alert>
+        </div>
+      )}
+      {created && (
+        <div className="mb-4">
+          <Alert tone="success">
+            <p>{t('admin.create.done', { name: created.name, email: created.email })}</p>
+            <p className="mt-2 break-all">
+              <span className="ltr-code" dir="ltr">
+                {inviteLink(created.token)}
+              </span>
+            </p>
+            <p className="mt-2 flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => void navigator.clipboard?.writeText(inviteLink(created.token))}
+              >
+                {t('admin.create.copy')}
+              </button>
+              <a className="font-semibold underline" href={inviteEmail(created)}>
+                {t('admin.mail.send', { email: created.email })}
+              </a>
+            </p>
           </Alert>
         </div>
       )}
@@ -230,10 +326,17 @@ export function AdminBusinessesPage() {
                     t('admin.noAddress')
                   )}
                 </p>
-                {limits[b.id] && (
-                  <p className="text-xs text-slate-600">
-                    {t('admin.users', { used: limits[b.id].used, limit: limits[b.id].max_users ?? '—' })}
-                  </p>
+                {subs[b.id] && (
+                  <>
+                    <p className="text-xs text-slate-600">
+                      {subs[b.id].state === 'grace' || subs[b.id].state === 'expired' ? (
+                        <span className="font-semibold text-amber-700">{subscriptionLine(subs[b.id])}</span>
+                      ) : (
+                        subscriptionLine(subs[b.id])
+                      )}
+                    </p>
+                    <p className="text-xs text-slate-600">{usageLine(subs[b.id])}</p>
+                  </>
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -243,9 +346,14 @@ export function AdminBusinessesPage() {
                 <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeEdition(b)}>
                   {b.edition === 'simple' ? t('admin.useFull') : t('admin.useSimple')}
                 </Button>
-                {typeof limits[b.id]?.max_users === 'number' && (
-                  <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeLimit(b.id)}>
-                    {t('admin.changeUserLimit')}
+                {subs[b.id] && subs[b.id].state !== 'none' && (
+                  <Button variant="secondary" disabled={busyId === b.id} onClick={() => setEditLimits({ b, o: subs[b.id] })}>
+                    {t('admin.limits.open')}
+                  </Button>
+                )}
+                {subs[b.id]?.subscription_status === 'trial' && b.status === 'trial' && (
+                  <Button variant="secondary" disabled={busyId === b.id} onClick={() => void extendTrial(b)}>
+                    {t('admin.extendTrial')}
                   </Button>
                 )}
                 {b.status === 'pending_approval' && (
@@ -278,6 +386,197 @@ export function AdminBusinessesPage() {
           ))}
         </div>
       )}
+      {editLimits && (
+        <LimitsModal
+          row={editLimits.b}
+          current={editLimits.o}
+          onClose={() => setEditLimits(null)}
+          onSaved={() => {
+            setEditLimits(null)
+            load()
+          }}
+        />
+      )}
+      {creating && (
+        <CreateBusinessModal
+          onClose={() => setCreating(false)}
+          onCreated={(c) => {
+            setCreating(false)
+            setCreated(c)
+            setTold(null)
+            setFilter('trial')
+            load()
+          }}
+        />
+      )}
     </AppLayout>
+  )
+}
+
+/** How many businesses are in each subscription state, and how many end within two weeks. */
+function Counts({ subs }: { subs: Record<string, AdminOverviewRow> }) {
+  const { t } = useTranslation()
+  const list = Object.values(subs)
+  if (list.length === 0) return null
+  const count = (s: AdminOverviewRow['state']) => list.filter((o) => o.state === s).length
+  const soon = list.filter(
+    (o) => (o.state === 'trial' || o.state === 'active') && !!o.ends_at && daysLeft(o.ends_at) <= WARN_DAYS,
+  ).length
+  const items: [string, number, 'slate' | 'amber'][] = [
+    [t('admin.sub.states.trial'), count('trial'), 'slate'],
+    [t('admin.sub.states.active'), count('active'), 'slate'],
+    [t('admin.sub.endingSoon'), soon, soon ? 'amber' : 'slate'],
+    [t('admin.sub.states.grace'), count('grace'), count('grace') ? 'amber' : 'slate'],
+    [t('admin.sub.states.expired'), count('expired'), 'slate'],
+  ]
+  return (
+    <div className="mb-4 flex flex-wrap gap-2" aria-label={t('admin.sub.summary')}>
+      {items.map(([label, n, tone]) => (
+        <Badge key={label} tone={tone}>
+          {label}: {n}
+        </Badge>
+      ))}
+    </div>
+  )
+}
+
+function LimitsModal({
+  row,
+  current,
+  onClose,
+  onSaved,
+}: {
+  row: AdminBusinessRow
+  current: AdminOverviewRow
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const { t } = useTranslation()
+  const [users, setUsers] = useState(String(current.max_users ?? 5))
+  const [branches, setBranches] = useState(String(current.max_branches ?? 1))
+  const [devices, setDevices] = useState(String(current.max_devices ?? 2))
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  async function save() {
+    const n = [users, branches, devices].map(Number)
+    const max = [500, 100, 500]
+    if (n.some((v, i) => !Number.isInteger(v) || v < 1 || v > max[i])) return setError(t('errors.invalid_limits'))
+    setSaving(true)
+    setError(null)
+    try {
+      await adminService.setLimits(row.id, n[0], n[1], n[2])
+      onSaved()
+    } catch (err) {
+      setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal open title={t('admin.limits.title', { name: row.name_en })} onClose={onClose}>
+      {error && <Alert>{error}</Alert>}
+      <p className="text-sm text-slate-600">{t('admin.limits.hint')}</p>
+      <TextField
+        label={t('admin.limits.users', { used: current.users_used })}
+        inputMode="numeric"
+        value={users}
+        onChange={(e) => setUsers(e.target.value)}
+      />
+      <TextField
+        label={t('admin.limits.branches', { used: current.branches_used })}
+        inputMode="numeric"
+        value={branches}
+        onChange={(e) => setBranches(e.target.value)}
+      />
+      <TextField
+        label={t('admin.limits.devices', { used: current.devices_used })}
+        inputMode="numeric"
+        value={devices}
+        onChange={(e) => setDevices(e.target.value)}
+      />
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
+        <Button loading={saving} onClick={() => void save()}>
+          {t('common.save')}
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+/** The admin registers a business for a customer; the owner joins through the invitation link. */
+function CreateBusinessModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void
+  onCreated: (c: { name: string; owner: string; email: string; token: string }) => void
+}) {
+  const { t } = useTranslation()
+  const [form, setForm] = useState({ name_en: '', owner_name: '', mobile: '', email: '', subdomain: '' })
+  const [edition, setEdition] = useState<Edition>('full')
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  async function save() {
+    const name = form.name_en.trim()
+    const owner = form.owner_name.trim()
+    if (name.length < 2 || owner.length < 2) return setError(t('admin.create.required'))
+    const mobile = mobileSchema.safeParse(form.mobile)
+    if (!mobile.success) return setError(t('errors.invalid_mobile'))
+    const email = emailSchema.safeParse(form.email)
+    if (!email.success) return setError(t('errors.invalid_email'))
+    const subdomain = form.subdomain.trim().toLowerCase()
+    if (subdomain && !validSubdomain(subdomain)) return setError(t('errors.invalid_subdomain'))
+    setSaving(true)
+    setError(null)
+    try {
+      const r = await adminService.createBusiness({
+        name_en: name,
+        owner_name: owner,
+        mobile: mobile.data,
+        email: email.data.toLowerCase(),
+        subdomain: subdomain || undefined,
+        edition,
+      })
+      onCreated({ name, owner, email: email.data.toLowerCase(), token: r.token })
+    } catch (err) {
+      setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal open title={t('admin.create.title')} onClose={onClose}>
+      {error && <Alert>{error}</Alert>}
+      <p className="text-sm text-slate-600">{t('admin.create.hint')}</p>
+      <TextField label={t('admin.create.name')} value={form.name_en} onChange={set('name_en')} />
+      <TextField label={t('admin.create.owner')} value={form.owner_name} onChange={set('owner_name')} />
+      <TextField label={t('admin.create.mobile')} inputMode="tel" dir="ltr" value={form.mobile} onChange={set('mobile')} />
+      <TextField label={t('admin.create.email')} type="email" dir="ltr" value={form.email} onChange={set('email')} />
+      <TextField
+        label={t('admin.create.address', { domain: ROOT_DOMAIN })}
+        optional
+        dir="ltr"
+        value={form.subdomain}
+        onChange={set('subdomain')}
+      />
+      <SelectField label={t('admin.create.edition')} value={edition} onChange={(e) => setEdition(e.target.value as Edition)}>
+        <option value="full">{t('admin.editions.full')}</option>
+        <option value="simple">{t('admin.editions.simple')}</option>
+      </SelectField>
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
+        <Button loading={saving} onClick={() => void save()}>
+          {t('admin.create.submit')}
+        </Button>
+      </div>
+    </Modal>
   )
 }

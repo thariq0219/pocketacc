@@ -6,7 +6,7 @@
 
 | Piece | Where | Notes |
 |---|---|---|
-| Web app (PWA) | GitHub Pages → `https://thariq0219.github.io/pocketacc/` | Static build from `apps/web` |
+| Web app (PWA) | Cloudflare Worker → `https://app.pocketacc.app`, business addresses `https://<shop>.pocketacc.app`, marketing site `https://pocketacc.app` | Static build from `apps/web` plus `apps/web/worker/index.js` |
 | Database, Auth, API | Supabase project `gvqmtnqythvoceweixxv` (Free) | Migrations in `supabase/migrations` |
 | CI/CD | GitHub Actions | `.github/workflows/*.yml` |
 
@@ -19,8 +19,8 @@ The local `supabase/config.jsonc` does **not** configure the hosted project. Set
 
 | Setting | Where | Value |
 |---|---|---|
-| Site URL | Authentication → URL Configuration | `https://thariq0219.github.io/pocketacc/` |
-| Redirect URLs | same page | `https://thariq0219.github.io/pocketacc/**` and `http://localhost:5173/**` |
+| Site URL | Authentication → URL Configuration | `https://app.pocketacc.app` |
+| Redirect URLs | same page | `https://app.pocketacc.app/**`, `https://*.pocketacc.app/**` (password reset from a business address) and `http://localhost:5173/**` |
 | Confirm email | Authentication → Sign In / Providers → Email | **On** |
 | Minimum password length | Authentication → Sign In / Providers → Email | **10**, with "letters and digits" required |
 | Secure password change | same | On |
