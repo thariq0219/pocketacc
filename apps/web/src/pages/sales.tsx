@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { refreshStock, useBranches, useBusiness, useBusinessProfile, useLocalName, useTaxes, useUnits } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { CartLines } from '../components/CartLines'
+import { CustomLineModal } from '../components/CustomLineModal'
 import { CustomerPicker } from '../components/CustomerPicker'
 import { useDebounced, useErrorText } from '../components/hooks'
 import { OpenPriceModal } from '../components/OpenPriceModal'
@@ -47,6 +48,8 @@ import {
   cartTotals,
   emptyCart,
   needsDiscountPermission,
+  addCustomLine,
+  proformaLine,
   toCartItem,
   toSaleLines,
   type Cart,
@@ -590,25 +593,7 @@ function proformaCart(
   name: (en: string | null | undefined, ar: string | null | undefined) => string,
 ): Cart {
   return {
-    lines: items.map((i) => ({
-      ...toCartItem(
-        {
-          product_id: i.product_id,
-          variant_id: i.variant_id,
-          sku: i.sku,
-          label: name(i.name_en, i.name_ar),
-          selling_price: i.unit_price,
-          price_includes_vat: i.price_includes_vat,
-          tax_code: i.tax_code,
-        },
-        true,
-      ),
-      key: `${i.product_id}:${i.variant_id ?? ''}`,
-      quantity: i.quantity.replace(/\.?0+$/, ''),
-      price: i.unit_price,
-      discount: i.line_discount,
-      fixed_price: true,
-    })),
+    lines: items.map((i) => proformaLine(i, name(i.name_en, i.name_ar))),
     invoice_discount: header.invoice_discount,
     customer:
       header.customer_id && header.customer_snapshot
@@ -685,6 +670,7 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
   })
 
   const [pricing, setPricing] = useState<CartItemSource | null>(null)
+  const [oneOff, setOneOff] = useState(false)
   const onPick = (p: Parameters<Parameters<typeof ProductPicker>[0]['onPick']>[0]) => {
     const allows = units.data?.find((u) => u.id === p.unit_id)?.allows_decimal ?? false
     const item = toCartItem(p, allows)
@@ -750,6 +736,19 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
           {editable && writable && (
             <Card>
               <ProductPicker businessId={businessId} onPick={onPick} />
+              <Button variant="ghost" className="mt-2" onClick={() => setOneOff(true)}>
+                + {t('proformas.addOneOff')}
+              </Button>
+              <CustomLineModal
+                open={oneOff}
+                taxes={taxes.data ?? []}
+                vatRegistered={profile.data?.vat_registered ?? false}
+                onClose={() => setOneOff(false)}
+                onAdd={(line) => {
+                  setCart((c) => addCustomLine(c, line))
+                  setOneOff(false)
+                }}
+              />
               {pricing && (
                 <OpenPriceModal
                   label={pricing.label}

@@ -104,6 +104,9 @@
 - Staff invitations (migration 28): the invitation link shows the business and role, and guides the person to create an account with the invited email or to sign in.
 - Sales screen: a scanned barcode that is not found opens the quick add form at once, with the barcode filled in.
 - **Arabic on documents** setting (migration 29, Settings › Receipts, owner): off by default. Off: receipts, invoices, statements, payment receipts and the public invoice page are English only, and the Arabic name fields are hidden. On: Arabic prints beside English as before.
+- Supplier payment vouchers (migration 30): every payment to a supplier gets a number (PV-2026-00001, also bills paid at once; earlier payments were numbered in date order). Print or share the voucher (80 mm, 58 mm or A4) right after recording a payment, or from the supplier statement. It shows the supplier, amount, method, reference, the bill paid, what is still owed, and signature lines.
+- Proformas: one-off lines (migration 31) for a service or an item not in the catalog: description, quantity, price and VAT, with no stock effect. When the proforma is converted, each one-off line is first turned into an item (quick add with its name and price) or matched to an existing item, then sold at the proforma price.
+- Sales screen shortcuts: F2 search, F4 pay, F6 customer, F9 clear sale. Quick buttons (Settings › Sales screen quick buttons, up to 24, owner or manager) add an item with one tap; Alt+1 to Alt+9 press the first nine.
 ### Fixed
 - Product import: a file without a SKU column could not be started (SKUs are made from the names). A file whose column names are not recognised now says so instead of showing nothing. More column names are recognised (item, product, unit price, sale price, cost, bar code, …).
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.

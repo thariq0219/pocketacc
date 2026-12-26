@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addCustomLine,
   addItem,
   amountValue,
   cartTotals,
@@ -8,6 +9,7 @@ import {
   lineKey,
   needsDiscountPermission,
   paymentPlan,
+  proformaLine,
   removeLine,
   setDiscount,
   setPrice,
@@ -192,5 +194,64 @@ describe('open-price items', () => {
     const c = addItem(emptyCart(), recharge)
     expect(invalidLines(c)).toEqual([c.lines[0].key])
     expect(invalidLines(setPrice(c, c.lines[0].key, '1.000'))).toEqual([])
+  })
+})
+
+describe('one-off proforma lines', () => {
+  const line = { name: ' Installation ', quantity: '2', price: '10.5', tax_code: 'STD', price_includes_vat: true }
+
+  it('are priced like any line and sent as typed lines, not products', () => {
+    const cart = addCustomLine(emptyCart(), line, 'custom:1')
+    expect(cart.lines[0]).toMatchObject({ custom: true, label: 'Installation', price: '10.500', product_id: '' })
+    const totals = cartTotals(cart, { STD: '5' }, true)
+    expect(totals.ok && totals.priced.grand_total).toBe('21.000')
+    expect(needsDiscountPermission(cart)).toBe(false)
+    expect(toSaleLines(cart)).toEqual([
+      {
+        custom: true,
+        name_en: 'Installation',
+        quantity: '2',
+        unit_price: '10.500',
+        tax_code: 'STD',
+        price_includes_vat: true,
+      },
+    ])
+    expect(needsDiscountPermission(setDiscount(cart, 'custom:1', '1'))).toBe(true)
+  })
+
+  it('come back from a saved proforma as one-off lines', () => {
+    const saved = {
+      id: 'i9',
+      line_no: 2,
+      product_id: null,
+      variant_id: null,
+      sku: null,
+      custom: true,
+      name_en: 'Installation',
+      name_ar: null,
+      quantity: '2.000',
+      unit_price: '10.500',
+      price_includes_vat: true,
+      line_discount: '0.000',
+      invoice_discount: '0.000',
+      tax_code: 'STD',
+      tax_rate: '5.000',
+      line_gross: '21.000',
+      line_net: '20.000',
+      line_vat: '1.000',
+      line_total: '21.000',
+    }
+    expect(proformaLine(saved, 'Installation')).toMatchObject({
+      custom: true,
+      key: 'custom:i9',
+      quantity: '2',
+      price: '10.500',
+      fixed_price: true,
+    })
+    expect(proformaLine({ ...saved, custom: false, product_id: 'p1', sku: 'P1' }, 'Cable', ':2')).toMatchObject({
+      key: 'p1::2',
+      sku: 'P1',
+      label: 'Cable',
+    })
   })
 })

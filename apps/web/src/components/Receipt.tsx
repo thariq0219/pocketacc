@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReceiptPaper } from '../data/api/sales'
-import type { PaymentReceiptModel, ReceiptModel, StatementModel } from '../domain/receipt'
+import type { PaymentReceiptModel, PaymentVoucherModel, ReceiptModel, StatementModel } from '../domain/receipt'
 import { receiptDate } from '../domain/receipt'
 import ar from '../i18n/ar'
 import en from '../i18n/en'
@@ -575,6 +575,80 @@ function PaymentReceiptBody({ r }: { r: PaymentReceiptModel }) {
 }
 
 const isoDate = (d: string) => d.split('-').reverse().join('/')
+
+/** Payment voucher (PV-…) for money paid to a supplier; roll or A4, with signature lines. */
+export function PaymentVoucherDoc({ r }: { r: PaymentVoucherModel }) {
+  return (
+    <WithArabic on={r.seller.arabic}>
+      <PaymentVoucherBody r={r} />
+    </WithArabic>
+  )
+}
+
+function PaymentVoucherBody({ r }: { r: PaymentVoucherModel }) {
+  const a4 = r.paper === 'a4'
+  const width = a4 ? 'w-[186mm] text-[12px]' : r.paper === '58mm' ? 'w-[48mm] text-[10px]' : 'w-[72mm] text-[11px]'
+  return (
+    <div dir="ltr" className={`receipt mx-auto bg-white p-[2mm] leading-snug text-black ${width}`}>
+      {r.showLogo && r.logo && (
+        <img
+          src={r.logo}
+          alt=""
+          className={`mx-auto mb-1 object-contain ${a4 ? 'max-h-[22mm] max-w-[50mm]' : 'max-h-[18mm] max-w-[60%] grayscale'}`}
+        />
+      )}
+      <SellerBlock r={r} center />
+      <hr className="my-1.5 border-dashed border-black" />
+      <div className="text-center text-[1.15em] font-bold">
+        <Bi k="paymentVoucher" />
+      </div>
+      <div className="mt-1 space-y-0.5">
+        <Row label={<Bi k="number" />} value={r.number} />
+        <Row label={<Bi k="date" />} value={isoDate(r.paidAt)} />
+      </div>
+      <hr className="my-1.5 border-dashed border-black" />
+      <div>
+        <Bi k="paidTo" />:
+      </div>
+      <div className="font-bold" dir="auto">
+        {r.supplier.name}
+      </div>
+      {r.supplier.mobile && <div dir="ltr">{r.supplier.mobile}</div>}
+      {r.supplier.vat_number && (
+        <div>
+          <Bi k="vatNo" />: <span dir="ltr">{r.supplier.vat_number}</span>
+        </div>
+      )}
+      <hr className="my-1.5 border-dashed border-black" />
+      <Row strong label={<Bi k="amountPaid" />} value={`OMR ${grp(r.amount)}`} />
+      <Row label={<Bi k="paidBy" />} value={en.receipt.method[r.method]} />
+      {r.reference && <Row label={<Bi k="reference" />} value={r.reference} />}
+      {r.against?.number && <Row label={<Bi k="againstBill" />} value={r.against.number} />}
+      {r.against?.supplier_invoice_no && <Row label={<Bi k="supplierInvoice" />} value={r.against.supplier_invoice_no} />}
+      {r.notes && (
+        <div className="mt-1">
+          <Bi k="notes" />: <span dir="auto">{r.notes}</span>
+        </div>
+      )}
+      {r.balance !== null && (
+        <>
+          <hr className="my-1.5 border-dashed border-black" />
+          <Row strong label={<Bi k="balanceOwed" />} value={r.balance} />
+        </>
+      )}
+      <div className={`grid gap-4 ${a4 ? 'mt-12 grid-cols-2' : 'mt-8'}`}>
+        {(['preparedBy', 'receiverSignature'] as const).map((k) => (
+          <div key={k} className={a4 ? '' : 'mt-4'}>
+            <div className="border-t border-black pt-1 text-center text-[0.9em]">
+              <Bi k={k} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <PoweredBy className="mt-3" />
+    </div>
+  )
+}
 
 /** Statement of account for a period (A4), for customers and suppliers. */
 export function StatementDoc({ s }: { s: StatementModel }) {

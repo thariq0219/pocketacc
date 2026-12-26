@@ -62,13 +62,24 @@ export interface SessionSummary {
   variance: string | null
 }
 
-export interface SaleLineInput {
-  product_id: string
-  variant_id: string | null
-  quantity: string
-  unit_price?: string
-  discount?: string
-}
+export type SaleLineInput =
+  | {
+      product_id: string
+      variant_id: string | null
+      quantity: string
+      unit_price?: string
+      discount?: string
+    }
+  /** One-off proforma line (save_proforma only). */
+  | {
+      custom: true
+      name_en: string
+      quantity: string
+      unit_price: string
+      discount?: string
+      tax_code: string
+      price_includes_vat: boolean
+    }
 
 export interface PaymentInput {
   method: PaymentMethod
@@ -295,7 +306,13 @@ export interface ProformaHeader {
   created_at: string
 }
 
-export type ProformaItem = Omit<SaleItem, 'id' | 'catalog_price'> & { id: string }
+export type ProformaItem = Omit<SaleItem, 'id' | 'catalog_price' | 'product_id' | 'sku'> & {
+  id: string
+  /** Null on a one-off line. */
+  product_id: string | null
+  sku: string | null
+  custom: boolean
+}
 
 export interface ProformaInput {
   id?: string
@@ -324,7 +341,14 @@ export interface BusinessSettings {
   invoice_terms_ar?: string
   /** Print a QR code that opens a public copy of the invoice (default on). */
   invoice_qr?: boolean
+  /** Sales screen quick buttons (SKU + button text), at most 24. */
+  pos_favourites?: PosButton[]
   [key: string]: unknown
+}
+
+export interface PosButton {
+  sku: string
+  label: string
 }
 
 export type InvoiceTemplate = 'classic' | 'modern' | 'minimal'
@@ -467,7 +491,7 @@ const sessionCols =
 const proformaCols =
   'id, business_id, branch_id, number, status, customer_id, customer_snapshot, issue_date, valid_until, notes, invoice_discount, subtotal, discount_total, taxable_total, vat_total, grand_total, converted_sale_id, version, created_at'
 const proformaItemCols =
-  'id, line_no, product_id, variant_id, sku, name_en, name_ar, quantity, unit_price, price_includes_vat, line_discount, invoice_discount, tax_code, tax_rate, line_gross, line_net, line_vat, line_total'
+  'id, line_no, product_id, variant_id, sku, name_en, name_ar, quantity, unit_price, price_includes_vat, line_discount, invoice_discount, tax_code, tax_rate, line_gross, line_net, line_vat, line_total, custom'
 const proformaMoney = headerMoney.filter((k) => k !== 'rounding_adjustment' && k !== 'amount_paid' && k !== 'balance_due')
 
 /** Escape a user search term for a PostgREST `or=(…ilike…)` filter. */

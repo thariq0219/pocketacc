@@ -149,7 +149,7 @@ describe('buildReceipt', () => {
         converted_sale_id: null,
         version: 1,
       },
-      d.items,
+      d.items.map((i) => ({ ...i, custom: false })),
       business,
       'Main',
     )

@@ -9,6 +9,7 @@ import type {
   ReceiptPaper,
   SaleDetail,
 } from '../data/api/sales'
+import type { SupplierPaymentVoucher } from '../data/api/purchasing'
 
 /**
  * Print model for receipts (80 / 58 mm) and A4 invoices. Documents are English; they add Arabic
@@ -199,7 +200,7 @@ export function buildProformaReceipt(
       void_reason: null,
       voided_at: null,
     },
-    items: items.map((i) => ({ ...i, catalog_price: i.unit_price })),
+    items: items.map((i) => ({ ...i, product_id: i.product_id ?? '', sku: i.sku ?? '', catalog_price: i.unit_price })),
     payments: [],
     creditNote: null,
     original: null,
@@ -286,6 +287,48 @@ export function buildPaymentReceipt(
     reference: receipt.reference,
     allocations: receipt.allocations.map((a) => ({ invoice_number: a.invoice_number, amount: m(a.amount) })),
     balance: balance === null ? null : Money.of(String(balance)).toString(),
+    paper: (settings.receipt_paper as ReceiptPaper | undefined) ?? '80mm',
+    logo: null,
+    showLogo: settings.receipt_show_logo !== false,
+  }
+}
+
+/** A payment made to a supplier (PV-…), printed as a payment voucher. */
+export interface PaymentVoucherModel {
+  number: string
+  /** Payment date, YYYY-MM-DD. */
+  paidAt: string
+  seller: ReceiptModel['seller']
+  supplier: { name: string; mobile: string | null; vat_number: string | null }
+  method: SupplierPaymentVoucher['method']
+  amount: string
+  reference: string | null
+  notes: string | null
+  against: { number: string | null; supplier_invoice_no: string | null } | null
+  /** Still owed to the supplier (shown right after the payment is recorded). */
+  balance: string | null
+  paper: ReceiptPaper
+  logo: string | null
+  showLogo: boolean
+}
+
+export function buildPaymentVoucher(
+  v: SupplierPaymentVoucher,
+  business: BusinessProfile,
+  showBalance: boolean,
+): PaymentVoucherModel {
+  const settings = business.settings ?? {}
+  return {
+    number: v.number,
+    paidAt: v.paid_at,
+    seller: sellerOf(business, ''),
+    supplier: { name: v.supplier.name, mobile: v.supplier.mobile, vat_number: v.supplier.vat_number },
+    method: v.method,
+    amount: m(v.amount),
+    reference: v.reference,
+    notes: v.notes,
+    against: v.purchase,
+    balance: showBalance && v.balance !== null ? Money.of(String(v.balance)).toString() : null,
     paper: (settings.receipt_paper as ReceiptPaper | undefined) ?? '80mm',
     logo: null,
     showLogo: settings.receipt_show_logo !== false,

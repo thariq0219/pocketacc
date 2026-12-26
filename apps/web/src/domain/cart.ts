@@ -1,5 +1,6 @@
 import { Money } from './money'
 import { priceCart, PricingError, type PricedCart } from './pricing'
+import type { ProformaItem, SaleLineInput } from '../data/api/sales'
 
 /**
  * POS cart state (pure functions, no React). The cart previews totals with the same engine
@@ -26,6 +27,8 @@ export interface CartLine extends CartItemSource {
   discount: string
   /** Price approved on a proforma: always sent to the server. */
   fixed_price?: boolean
+  /** One-off proforma line: a typed description and price, no product and no stock. */
+  custom?: boolean
 }
 
 export interface CartCustomer {
@@ -100,6 +103,72 @@ export function addItem(cart: Cart, item: CartItemSource, quantity = '1', price?
   return {
     ...cart,
     lines: [...cart.lines, { ...item, key, quantity, price: unit, discount: '' }],
+  }
+}
+
+/** Add a one-off line (proformas only): description, price and VAT typed in, no product. */
+export function addCustomLine(
+  cart: Cart,
+  line: { name: string; quantity: string; price: string; tax_code: string; price_includes_vat: boolean },
+  key: string = `custom:${crypto.randomUUID()}`,
+): Cart {
+  const price = Money.of(line.price).toString()
+  return {
+    ...cart,
+    lines: [
+      ...cart.lines,
+      {
+        product_id: '',
+        variant_id: null,
+        sku: '',
+        label: line.name.trim(),
+        selling_price: price,
+        price_includes_vat: line.price_includes_vat,
+        tax_code: line.tax_code,
+        allows_decimal: true,
+        open_price: true,
+        custom: true,
+        key,
+        quantity: line.quantity,
+        price,
+        discount: '',
+      },
+    ],
+  }
+}
+
+/** A saved proforma line back in the cart, at the price approved on the proforma. */
+export function proformaLine(i: ProformaItem, label: string, keySuffix = ''): CartLine {
+  const quantity = i.quantity.replace(/\.?0+$/, '')
+  if (i.custom || !i.product_id) {
+    return {
+      ...addCustomLine(
+        emptyCart(),
+        { name: i.name_en, quantity, price: i.unit_price, tax_code: i.tax_code, price_includes_vat: i.price_includes_vat },
+        `custom:${i.id}`,
+      ).lines[0],
+      discount: i.line_discount,
+      fixed_price: true,
+    }
+  }
+  return {
+    ...toCartItem(
+      {
+        product_id: i.product_id,
+        variant_id: i.variant_id,
+        sku: i.sku ?? '',
+        label,
+        selling_price: i.unit_price,
+        price_includes_vat: i.price_includes_vat,
+        tax_code: i.tax_code,
+      },
+      true,
+    ),
+    key: `${lineKey(i.product_id, i.variant_id)}${keySuffix}`,
+    quantity,
+    price: i.unit_price,
+    discount: i.line_discount,
+    fixed_price: true,
   }
 }
 
@@ -182,7 +251,18 @@ export function cartTotals(cart: Cart, rates: Record<string, string>, vatRegiste
 
 /** Wire format for create_sale / save_proforma: catalog prices are not sent unless fixed. */
 export function toSaleLines(cart: Cart) {
-  return cart.lines.map((l) => {
+  return cart.lines.map((l): SaleLineInput => {
+    if (l.custom) {
+      return {
+        custom: true,
+        name_en: l.label,
+        quantity: amountValue(l.quantity),
+        unit_price: safeMoney(l.price).toString(),
+        ...(!safeMoney(l.discount).isZero() ? { discount: safeMoney(l.discount).toString() } : {}),
+        tax_code: l.tax_code,
+        price_includes_vat: l.price_includes_vat,
+      }
+    }
     const overridden = l.fixed_price || l.open_price || !safeMoney(l.price).equals(l.selling_price)
     const discounted = !safeMoney(l.discount).isZero()
     return {

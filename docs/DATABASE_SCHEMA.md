@@ -313,3 +313,13 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 
 ### Quick add (migration 25)
 `quick_add_product` creates a product (pcs, standard VAT, price incl. VAT, code from the name, optional barcode) for anyone with `product.quick_add` or `product.write`; audited as `product.quick_added`.
+
+## Supplier payment vouchers (migration 30)
+- `supplier_payments.number` (not null, unique per business): series `supplier_payment`, template `PV-{YYYY}-{SEQ:5}`, given by a before-insert trigger (also for bills paid at once). Existing payments were numbered in date order.
+- `supplier_payment_voucher(p_payment)` → the voucher (supplier, amount, method, reference, bill, current balance), or null without `purchase.write`.
+- `supplier_statement` shows the PV number on payment rows.
+
+## Proforma one-off lines and sales screen buttons (migration 31)
+- `proforma_items.custom` (boolean); `product_id` and `sku` are null on a one-off line (check: custom = product_id is null).
+- `save_proforma` accepts `{custom: true, name_en, quantity, unit_price, discount?, tax_code?, price_includes_vat?}` lines beside catalog lines. Any price may be typed; a discount needs `sale.discount`. `create_sale` takes products only, so one-off lines are turned into items before conversion.
+- `settings.pos_favourites`: up to 24 `{sku, label}` (label up to 24 characters), editable with `settings.print` or `business.settings`.

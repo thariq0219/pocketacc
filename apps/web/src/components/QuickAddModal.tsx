@@ -16,28 +16,33 @@ const looksLikeBarcode = (s: string) => /^\d{6,14}$/.test(s)
 export function QuickAddModal({
   businessId,
   text,
+  price,
   onClose,
   onAdded,
 }: {
   businessId: string
   /** What was typed or scanned; null = closed. */
   text: string | null
+  /** Starting price (e.g. from a proforma line). */
+  price?: string
   onClose: () => void
   onAdded: (item: PickedItem) => void
 }) {
   return text === null ? null : (
-    <QuickAddForm key={text} businessId={businessId} text={text} onClose={onClose} onAdded={onAdded} />
+    <QuickAddForm key={text} businessId={businessId} text={text} price={price} onClose={onClose} onAdded={onAdded} />
   )
 }
 
 function QuickAddForm({
   businessId,
   text,
+  price: initialPrice,
   onClose,
   onAdded,
 }: {
   businessId: string
   text: string
+  price?: string
   onClose: () => void
   onAdded: (item: PickedItem) => void
 }) {
@@ -48,7 +53,7 @@ function QuickAddForm({
   const scanned = looksLikeBarcode(text)
   const [nameEn, setNameEn] = useState(scanned ? '' : text)
   const [nameAr, setNameAr] = useState('')
-  const [price, setPrice] = useState('')
+  const [price, setPrice] = useState(initialPrice ?? '')
   const [barcode, setBarcode] = useState(scanned ? text : '')
   const [error, setError] = useState('')
 

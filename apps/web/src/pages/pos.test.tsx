@@ -378,6 +378,34 @@ describe('POS', () => {
     expect(api.createSale).not.toHaveBeenCalled()
   })
 
+  it('quick buttons and keys: Alt+1 adds the item, F4 pays, F9 clears, F2 goes to search', async () => {
+    api.openSession.mockResolvedValue(session)
+    business.settings = { ...business.settings, pos_favourites: [{ sku: '6291041500213', label: 'Charger' }] }
+    onTestFinished(() => {
+      delete business.settings.pos_favourites
+    })
+    const user = userEvent.setup()
+    renderPos()
+    const buttons = await screen.findByRole('navigation', { name: 'Quick buttons' })
+    await user.click(within(buttons).getByRole('button', { name: /Charger/ }))
+    await screen.findByText('Charger 20W')
+    await user.keyboard('{Alt>}1{/Alt}')
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Charge(?!r)/ })).toHaveTextContent('2.100'))
+
+    await user.keyboard('{F4}')
+    const pay = await screen.findByRole('dialog', { name: 'Payment' })
+    await user.click(within(pay).getByRole('button', { name: 'Cancel' }))
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    onTestFinished(() => confirm.mockRestore())
+    await user.keyboard('{F9}')
+    await waitFor(() => expect(screen.queryByText('Charger 20W')).not.toBeInTheDocument())
+
+    screen.getByRole('button', { name: /Charger/ }).focus()
+    await user.keyboard('{F2}')
+    expect(screen.getByRole('combobox')).toHaveFocus()
+  })
+
   it('asks for the price of an open-price item; a cashier may set it', async () => {
     api.openSession.mockResolvedValue(session)
     const user = userEvent.setup()

@@ -37,7 +37,11 @@ export function CartLines({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="truncate font-medium">{l.label}</div>
-              <Code>{l.sku}</Code>
+              {l.custom ? (
+                <span className="text-xs font-medium text-amber-700">{t('proformas.oneOff')}</span>
+              ) : (
+                <Code>{l.sku}</Code>
+              )}
             </div>
             <div className="shrink-0 text-end font-semibold">
               <MoneyText value={priced?.lines[i]?.total ?? null} />

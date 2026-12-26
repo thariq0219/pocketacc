@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useBusiness, useBusinessLogo, useBusinessProfile } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { useErrorText } from '../components/hooks'
+import { PaymentVoucherModal } from '../components/PaymentVoucherModal'
 import { PeriodPicker, StatementToolbar } from '../components/StatementToolbar'
 import { Alert, Button, Card, Code, MoneyText, PageHeader, Spinner, Table, Td, Th } from '../components/ui'
 import { purchasingService } from '../data/api/purchasing'
@@ -26,6 +27,7 @@ export function SupplierStatementPage() {
   const logo = useBusinessLogo(businessId)
   const [period, setPeriod] = useState(() => ({ from: '', to: localToday() }))
   const [openedAt] = useState(() => new Date().toISOString())
+  const [voucher, setVoucher] = useState<string | null>(null)
   const st = useQuery({
     queryKey: ['supplier-statement', businessId, id, period.from, period.to],
     queryFn: () => purchasingService.supplierStatement(businessId, id, period.from, period.to),
@@ -95,6 +97,15 @@ export function SupplierStatementPage() {
                     <Link to={`/purchases/${e.id}`} className="text-brand-700 hover:underline">
                       <Code>{e.number}</Code>
                     </Link>
+                  ) : e.kind === 'payment' ? (
+                    <button
+                      type="button"
+                      onClick={() => setVoucher(e.id)}
+                      className="text-brand-700 hover:underline"
+                      aria-label={`${t('suppliers.voucher')} ${e.number}`}
+                    >
+                      <Code>{e.number}</Code>
+                    </button>
                   ) : (
                     e.number && <Code>{e.number}</Code>
                   )}
@@ -125,6 +136,7 @@ export function SupplierStatementPage() {
         {s.entries.length === 0 && <p className="text-sm text-slate-500">{t('statement.noEntries')}</p>}
         {s.period.truncated && <p className="text-xs text-slate-500">{t('statement.truncated')}</p>}
       </div>
+      {voucher && <PaymentVoucherModal paymentId={voucher} onClose={() => setVoucher(null)} />}
     </AppLayout>
   )
 }

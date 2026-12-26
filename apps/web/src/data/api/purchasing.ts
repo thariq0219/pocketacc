@@ -175,7 +175,28 @@ export interface SupplierStatement {
   }[]
 }
 
+/** A payment made to a supplier, as printed on its voucher (PV-…). */
+export interface SupplierPaymentVoucher {
+  id: string
+  number: string
+  paid_at: string
+  created_at: string
+  amount: string
+  method: 'cash' | 'card' | 'bank_transfer' | 'cheque'
+  reference: string | null
+  notes: string | null
+  from_bill: boolean
+  supplier: { id: string; name: string; mobile: string | null; vat_number: string | null }
+  purchase: { number: string | null; supplier_invoice_no: string | null } | null
+  /** What is still owed to the supplier now. */
+  balance: string | null
+}
+
 export const purchasingService = {
+  async paymentVoucher(paymentId: string): Promise<SupplierPaymentVoucher | null> {
+    return unwrap(supabase.rpc('supplier_payment_voucher', { p_payment: paymentId })) as Promise<SupplierPaymentVoucher | null>
+  },
+
   async suppliers(businessId: string): Promise<Supplier[]> {
     return ((await unwrap(supabase.from('suppliers').select(supplierCols).eq('business_id', businessId).order('name'))) ??
       []) as Supplier[]

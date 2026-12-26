@@ -1,5 +1,5 @@
 ﻿import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AuthProvider'
@@ -9,7 +9,8 @@ import { CartLines } from '../components/CartLines'
 import { CustomerPicker } from '../components/CustomerPicker'
 import { useErrorText } from '../components/hooks'
 import { OpenPriceModal } from '../components/OpenPriceModal'
-import { ProductPicker } from '../components/ProductPicker'
+import { ProductPicker, type PickerHandle } from '../components/ProductPicker'
+import { ProformaOneOffs } from '../components/ProformaOneOffs'
 import { QuickAddModal } from '../components/QuickAddModal'
 import { SalesNav } from '../components/SalesNav'
 import { SalePrint } from '../components/SalePrint'
@@ -30,7 +31,14 @@ import {
   Th,
 } from '../components/ui'
 import { AppError, isNetworkError, toAppError } from '../data/api/errors'
-import { salesService, type CashSession, type SaleDetail, type SaleResult, type SessionSummary } from '../data/api/sales'
+import {
+  salesService,
+  type CashSession,
+  type PosButton,
+  type SaleDetail,
+  type SaleResult,
+  type SessionSummary,
+} from '../data/api/sales'
 import {
   addItem,
   amountValue,
@@ -38,11 +46,13 @@ import {
   emptyCart,
   needsDiscountPermission,
   paymentPlan,
+  proformaLine,
   toCartItem,
   toSaleLines,
   type Cart,
   type CartItemSource,
   type CartCustomer,
+  type CartLine,
   type TenderLine,
 } from '../domain/cart'
 import { Money, normalizeDigits } from '../domain/money'
@@ -97,11 +107,15 @@ export function PosPage() {
   return proformaId ? <ProformaLoader key={proformaId} id={proformaId} /> : <PosScreen initial={emptyCart()} />
 }
 
+const NO_BUTTONS: PosButton[] = []
+
 /** "Convert at POS": load a proforma into the cart at the prices approved on it. */
 function ProformaLoader({ id }: { id: string }) {
   const errorText = useErrorText()
   const name = useLocalName()
   const pf = useQuery({ queryKey: ['proforma', id], queryFn: () => salesService.proforma(id) })
+  // One-off lines are matched to items first (see ProformaOneOffs).
+  const [mapped, setMapped] = useState<Record<string, CartLine> | null>(null)
   if (pf.isError)
     return (
       <AppLayout>
@@ -110,26 +124,16 @@ function ProformaLoader({ id }: { id: string }) {
     )
   if (!pf.data) return <Spinner />
   const { header, items } = pf.data
+  const oneOffs = items.filter((i) => i.custom)
+  const open = header.status !== 'converted' && header.status !== 'cancelled'
+  if (oneOffs.length > 0 && open && !mapped)
+    return (
+      <AppLayout>
+        <ProformaOneOffs number={header.number} lines={oneOffs} onDone={setMapped} />
+      </AppLayout>
+    )
   const cart: Cart = {
-    lines: items.map((i) => ({
-      ...toCartItem(
-        {
-          product_id: i.product_id,
-          variant_id: i.variant_id,
-          sku: i.sku,
-          label: name(i.name_en, i.name_ar),
-          selling_price: i.unit_price,
-          price_includes_vat: i.price_includes_vat,
-          tax_code: i.tax_code,
-        },
-        true,
-      ),
-      key: `${i.product_id}:${i.variant_id ?? ''}:${i.line_no}`,
-      quantity: i.quantity.replace(/\.?0+$/, ''),
-      price: i.unit_price,
-      discount: i.line_discount,
-      fixed_price: true,
-    })),
+    lines: items.map((i) => mapped?.[i.id] ?? proformaLine(i, name(i.name_en, i.name_ar), `:${i.line_no}`)),
     invoice_discount: header.invoice_discount,
     customer:
       header.customer_id && header.customer_snapshot
@@ -189,6 +193,36 @@ function PosScreen({
   // Quick add: staff who sell may create a missing item here (product.quick_add).
   const [quickAdd, setQuickAdd] = useState<string | null>(null)
   const canQuickAdd = canWrite('product.quick_add') || canWrite('product.write')
+  const picker = useRef<PickerHandle>(null)
+  const buttons = profile.data?.settings?.pos_favourites ?? NO_BUTTONS
+  const chargeDisabled = !ready || !canSell || cart.lines.length === 0 || !totals.ok || discountBlocked || finished
+  const canClear = cart.lines.length > 0 && !proformaNumber
+
+  // Keyboard shortcuts for the cashier. Not while a window (payment, customer, ...) is open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
+      const n = /^Digit([1-9])$/.exec(e.code)?.[1]
+      if (e.key === 'F2') {
+        e.preventDefault()
+        picker.current?.focus()
+      } else if (e.key === 'F4') {
+        e.preventDefault()
+        if (!chargeDisabled) setPaying(true)
+      } else if (e.key === 'F6') {
+        e.preventDefault()
+        if (!finished) setPicking(true)
+      } else if (e.key === 'F9') {
+        e.preventDefault()
+        if (canClear && window.confirm(t('pos.clearConfirm'))) setCart(emptyCart())
+      } else if (e.altKey && n && buttons[Number(n) - 1]) {
+        e.preventDefault()
+        picker.current?.pickCode(buttons[Number(n) - 1].sku)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [chargeDisabled, finished, canClear, buttons, t])
   const onPick = (p: Parameters<Parameters<typeof ProductPicker>[0]['onPick']>[0]) => {
     const allows = units.data?.find((u) => u.id === p.unit_id)?.allows_decimal ?? false
     const item = toCartItem(p, allows)
@@ -279,6 +313,7 @@ function PosScreen({
                 businessId={businessId}
                 onPick={onPick}
                 autoFocus
+                handle={picker}
                 onQuickAdd={canQuickAdd && canSell ? setQuickAdd : undefined}
               />
               <QuickAddModal
@@ -301,7 +336,23 @@ function PosScreen({
                 />
               )}
               <p className="mt-2 text-xs text-slate-500">{t('pos.scanHint')}</p>
+              <p className="mt-1 hidden text-xs text-slate-500 lg:block">{t('pos.shortcuts')}</p>
             </Card>
+          )}
+          {!proformaNumber && buttons.length > 0 && (
+            <nav aria-label={t('pos.quickButtons')} className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6">
+              {buttons.map((b, i) => (
+                <button
+                  key={b.sku}
+                  type="button"
+                  onClick={() => picker.current?.pickCode(b.sku)}
+                  className="min-h-14 rounded-lg bg-brand-50 px-2 py-1 text-sm font-semibold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-100"
+                >
+                  {b.label}
+                  {i < 9 && <span className="block text-[10px] font-normal text-slate-500">Alt+{i + 1}</span>}
+                </button>
+              ))}
+            </nav>
           )}
           <CartLines cart={cart} onChange={setCart} priced={totals.ok ? totals.priced : null} canDiscount={canDiscount} />
         </section>
@@ -361,14 +412,10 @@ function PosScreen({
             {!totals.ok && <Alert>{t(`errors.${totals.error}`)}</Alert>}
             {discountBlocked && <Alert tone="warning">{t('pos.discountLocked')}</Alert>}
             <div className="mt-3 grid gap-2">
-              <Button
-                className="min-h-14 text-base"
-                disabled={!ready || !canSell || cart.lines.length === 0 || !totals.ok || discountBlocked || finished}
-                onClick={() => setPaying(true)}
-              >
+              <Button className="min-h-14 text-base" disabled={chargeDisabled} onClick={() => setPaying(true)}>
                 {t('pos.charge')} {totals.ok && <MoneyText value={totals.priced.grand_total} />}
               </Button>
-              {cart.lines.length > 0 && !proformaNumber && (
+              {canClear && (
                 <Button
                   variant="ghost"
                   onClick={() => {

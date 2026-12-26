@@ -40,7 +40,7 @@ describe('business registration', () => {
       { code: 'STD', rate: '5.000' },
       { code: 'ZERO', rate: '0.000' },
     ])
-    expect(r.numbering).toHaveLength(9) // includes customer_receipt (RCV-)
+    expect(r.numbering).toHaveLength(10) // includes customer_receipt (RCV-) and supplier_payment (PV-)
   })
 
   it('a pending business is read-only until approved (subscription enforced server-side)', async () => {

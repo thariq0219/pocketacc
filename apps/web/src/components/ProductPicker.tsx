@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocalName } from '../app/business'
 import { catalogService, type ProductDetail, type ProductListItem } from '../data/api/catalog'
@@ -9,6 +9,12 @@ import type { CachedItem } from '../lib/offline/db'
 import { useOnline } from '../lib/offline/hooks'
 import { useDebounced } from './hooks'
 import { Code } from './ui'
+
+/** Lets the sales screen focus the search box (F2) and add an item by its code (quick buttons). */
+export interface PickerHandle {
+  focus: () => void
+  pickCode: (code: string) => void
+}
 
 type Hit = { kind: 'online'; p: ProductListItem } | { kind: 'cached'; item: CachedItem }
 
@@ -36,6 +42,7 @@ export function ProductPicker({
   stockOnly = false,
   autoFocus,
   onQuickAdd,
+  handle,
 }: {
   businessId: string
   onPick: (item: PickedItem) => void
@@ -43,6 +50,7 @@ export function ProductPicker({
   autoFocus?: boolean
   /** When nothing matches (online): offer to create the item from what was typed or scanned. */
   onQuickAdd?: (text: string) => void
+  handle?: Ref<PickerHandle>
 }) {
   const { t } = useTranslation()
   const name = useLocalName()
@@ -52,6 +60,7 @@ export function ProductPicker({
   const [error, setError] = useState('')
   const [cachedChoices, setCachedChoices] = useState<CachedItem[] | null>(null)
   const q = useDebounced(text.trim())
+  const input = useRef<HTMLInputElement>(null)
   const online = useOnline()
 
   const results = useQuery({
@@ -139,8 +148,8 @@ export function ProductPicker({
   const pick = (h: Hit) => (h.kind === 'online' ? void choose(h.p) : chooseCached(h.item))
 
   // Scanned (Enter) and not found: with quick add, open the new-item form at once with the code.
-  const notFound = (code: string) => {
-    if (onQuickAdd && navigator.onLine) {
+  const notFound = (code: string, viaButton = false) => {
+    if (onQuickAdd && navigator.onLine && !viaButton) {
       reset()
       return onQuickAdd(code)
     }
@@ -148,15 +157,15 @@ export function ProductPicker({
   }
 
   // Enter = scanner: exact barcode/SKU first, otherwise the single search result.
-  const onEnter = async () => {
-    const code = text.trim()
+  // viaButton: a quick button on the sales screen (its SKU), not what was typed.
+  const onEnter = async (code = text.trim(), viaButton = false) => {
     if (!code) return
     const offlineLookup = async () => {
       const found = (await lookupCached(businessId, code)).filter((i) => !stockOnly || i.track_stock)
       if (found.length === 1) return chooseCached(found[0])
       if (found.length > 1) return setCachedChoices(found)
-      if (hits.length === 1) return pick(hits[0])
-      notFound(code)
+      if (!viaButton && hits.length === 1) return pick(hits[0])
+      notFound(code, viaButton)
     }
     if (!navigator.onLine) return offlineLookup()
     try {
@@ -182,13 +191,18 @@ export function ProductPicker({
         })
         return reset()
       }
-      if (hits.length === 1) return pick(hits[0])
-      notFound(code)
+      if (!viaButton && hits.length === 1) return pick(hits[0])
+      notFound(code, viaButton)
     } catch (e) {
       if (isNetworkError(e)) return offlineLookup()
       setError(t(`errors.${toAppError(e).key}`))
     }
   }
+
+  useImperativeHandle(handle, () => ({
+    focus: () => input.current?.focus(),
+    pickCode: (code: string) => void onEnter(code, true),
+  }))
 
   return (
     <div className="relative">
@@ -197,6 +211,7 @@ export function ProductPicker({
       </label>
       <input
         id={id}
+        ref={input}
         value={text}
         autoFocus={autoFocus}
         onChange={(e) => {

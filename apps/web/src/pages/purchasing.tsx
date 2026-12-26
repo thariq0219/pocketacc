@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { refreshStock, useBranches, useBusiness, useLocalName, useSuppliers, useTaxes } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { useErrorText } from '../components/hooks'
+import { PaymentVoucherModal } from '../components/PaymentVoucherModal'
 import { ProductPicker } from '../components/ProductPicker'
 import { PurchaseAttachments } from '../components/PurchaseAttachments'
 import {
@@ -85,6 +86,7 @@ export function SuppliersPage() {
   })
   const [edit, setEdit] = useState<SupplierForm | null>(null)
   const [pay, setPay] = useState<Supplier | null>(null)
+  const [voucher, setVoucher] = useState<string | null>(null)
   const [error, setError] = useState('')
   const balanceOf = (id: string) => balances.data?.find((b) => b.supplier_id === id)
 
@@ -283,12 +285,30 @@ export function SuppliersPage() {
           </form>
         )}
       </Modal>
-      {pay && <PaymentModal supplier={pay} onClose={() => setPay(null)} />}
+      {pay && (
+        <PaymentModal
+          supplier={pay}
+          onClose={() => setPay(null)}
+          onRecorded={(id) => {
+            setPay(null)
+            setVoucher(id)
+          }}
+        />
+      )}
+      {voucher && <PaymentVoucherModal paymentId={voucher} justRecorded onClose={() => setVoucher(null)} />}
     </AppLayout>
   )
 }
 
-function PaymentModal({ supplier, onClose }: { supplier: Supplier; onClose: () => void }) {
+function PaymentModal({
+  supplier,
+  onClose,
+  onRecorded,
+}: {
+  supplier: Supplier
+  onClose: () => void
+  onRecorded: (paymentId: string) => void
+}) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const errorText = useErrorText()
@@ -310,9 +330,10 @@ function PaymentModal({ supplier, onClose }: { supplier: Supplier; onClose: () =
         paid_at: paidAt,
         idempotency_key: key,
       }),
-    onSuccess: async () => {
+    onSuccess: async (id) => {
       await qc.invalidateQueries({ queryKey: ['supplier-balances', businessId] })
-      onClose()
+      await qc.invalidateQueries({ queryKey: ['supplier-statement', businessId] })
+      onRecorded(id)
     },
     onError: (e) => setError(errorText(e)),
   })

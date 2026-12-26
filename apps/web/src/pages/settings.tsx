@@ -5,6 +5,7 @@ import { useBranches, useBusiness, useBusinessProfile } from '../app/business'
 import { arabicDocs } from '../domain/receipt'
 import { AppLayout } from '../app/layouts'
 import { DocumentDesignCard } from '../components/DocumentDesign'
+import { PosButtonsCard } from '../components/PosButtonsCard'
 import { useDebounced, useErrorText } from '../components/hooks'
 import {
   Alert,
@@ -40,6 +41,7 @@ export function SettingsPage() {
           <ProfileCard key={`p-${profile.dataUpdatedAt}`} profile={profile.data} />
           <AddressCard profile={profile.data} />
           <ReceiptCard key={`r-${profile.dataUpdatedAt}`} profile={profile.data} />
+          <PosButtonsCard key={`b-${profile.dataUpdatedAt}`} profile={profile.data} />
           <div className="lg:col-span-2">
             <DocumentDesignCard key={`d-${profile.dataUpdatedAt}`} profile={profile.data} />
           </div>
