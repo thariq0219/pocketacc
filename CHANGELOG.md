@@ -57,6 +57,14 @@
   - SKU is now optional (products, variants and import). A blank SKU is made from the English name ("USB-C cable 1 m" → `USB-C-CABLE-1-M`, then `-2`, `-3` … if taken; names without Latin letters get `ITEM`). A variant gets its product code plus the variant name.
   - Purchases: attach the supplier invoice (PDF, JPG, PNG or WebP, up to 5 MB, max 10 files) as proof of purchase. Only purchasing staff can see or add copies; they can be removed while the purchase is a draft and are kept once it is posted. Storage now accepts PDFs and files up to 5 MB.
   - Tests: 9 new database tests (144 total), 1 new web test (112 total).
+
+- Customer credit payments (Phase 6a):
+  - Customer account page (`/customers/<id>`, opened from the customer list or a credit invoice): balance, unpaid invoices, payments received and the account history with a running balance.
+  - "Receive payment": cash (with change), card or bank transfer. It pays the oldest unpaid invoices first and cannot be more than the customer owes. Retrying is safe. It prints a bilingual payment receipt (`RCV-YYYY-NNNNN`, its own number series) on roll paper or A4.
+  - Cash payments go into the open cash drawer and count towards its expected cash. The owner overview and sales summary show only what is still owed.
+  - Users with `sale.void` can void a payment receipt (with a reason). The balance comes back and cash leaves the drawer. An invoice with later payments can be voided only after those payments are voided.
+  - The invoice page shows "Paid later" and "Still owed". Printed invoices are unchanged.
+  - Tests: 6 new database tests (150 total), 3 new web tests (115 total).
 ### Fixed
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.

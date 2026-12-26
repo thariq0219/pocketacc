@@ -332,7 +332,27 @@ export function SaleDetailPage() {
                   </dd>
                 </>
               )}
+              {sale.data.collected && !Money.of(sale.data.collected).isZero() && (
+                <>
+                  <dt className="text-slate-600">{t('account.paidLater')}</dt>
+                  <dd className="text-end">
+                    <MoneyText value={sale.data.collected} />
+                  </dd>
+                  <dt className="font-semibold">{t('account.open')}</dt>
+                  <dd className="text-end font-semibold">
+                    <MoneyText value={Money.of(h.balance_due).minus(sale.data.collected).toString()} />
+                  </dd>
+                </>
+              )}
             </dl>
+            {h.customer_id && !Money.of(h.balance_due).isZero() && (
+              <Link
+                to={`/customers/${h.customer_id}`}
+                className="mt-2 inline-block text-sm font-semibold text-brand-700 hover:underline"
+              >
+                {t('account.view')}
+              </Link>
+            )}
             <h2 className="mb-1 mt-4 text-sm font-semibold">{t('sales.payments')}</h2>
             {payments.length === 0 ? (
               <p className="text-sm text-slate-500">{t('sales.noPayments')}</p>
@@ -917,7 +937,15 @@ export function CustomersPage() {
           <tbody className="divide-y divide-slate-100">
             {list.data!.map((c) => (
               <tr key={c.id}>
-                <Td className="font-medium">{c.name}</Td>
+                <Td className="font-medium">
+                  {can('sale.view_all') || can('customer.write') ? (
+                    <Link to={`/customers/${c.id}`} className="text-brand-700 hover:underline">
+                      {c.name}
+                    </Link>
+                  ) : (
+                    c.name
+                  )}
+                </Td>
                 <Td>{c.mobile ? <Code>{c.mobile}</Code> : '—'}</Td>
                 <Td>{c.vat_number ? <Code>{c.vat_number}</Code> : '—'}</Td>
                 <Td end>

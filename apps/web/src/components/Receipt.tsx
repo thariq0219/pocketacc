@@ -1,7 +1,7 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReceiptPaper } from '../data/api/sales'
-import type { ReceiptModel } from '../domain/receipt'
+import type { PaymentReceiptModel, ReceiptModel } from '../domain/receipt'
 import { receiptDate } from '../domain/receipt'
 import ar from '../i18n/ar'
 import en from '../i18n/en'
@@ -52,7 +52,7 @@ const AMOUNT = /^-?\d+(\.\d+)?$/
 
 const nonZero = (v: string) => !/^-?0(\.0+)?$/.test(v)
 
-function SellerBlock({ r, center }: { r: ReceiptModel; center?: boolean }) {
+function SellerBlock({ r, center }: { r: { seller: ReceiptModel['seller'] }; center?: boolean }) {
   return (
     <div className={center ? 'text-center' : ''}>
       <div className="text-[1.2em] font-bold">{r.seller.name_en}</div>
@@ -463,5 +463,66 @@ export function PrintPortal({ paper, children }: { paper: ReceiptPaper; children
       {children}
     </div>,
     document.body,
+  )
+}
+
+/** Payment receipt (RCV-…) for money received against a customer's credit; roll or A4. */
+export function PaymentReceiptDoc({ r }: { r: PaymentReceiptModel }) {
+  const a4 = r.paper === 'a4'
+  const width = a4 ? 'w-[186mm] text-[12px]' : r.paper === '58mm' ? 'w-[48mm] text-[10px]' : 'w-[72mm] text-[11px]'
+  return (
+    <div dir="ltr" className={`receipt mx-auto bg-white p-[2mm] leading-snug text-black ${width}`}>
+      {r.showLogo && r.logo && (
+        <img
+          src={r.logo}
+          alt=""
+          className={`mx-auto mb-1 object-contain ${a4 ? 'max-h-[22mm] max-w-[50mm]' : 'max-h-[18mm] max-w-[60%] grayscale'}`}
+        />
+      )}
+      <SellerBlock r={r} center />
+      <hr className="my-1.5 border-dashed border-black" />
+      <div className="text-center text-[1.15em] font-bold">
+        <Bi k="paymentReceipt" />
+      </div>
+      {r.voided && (
+        <div className="text-center font-bold">
+          <Bi k="voided" />
+        </div>
+      )}
+      <div className="mt-1 space-y-0.5">
+        <Row label={<Bi k="number" />} value={r.number} />
+        <Row label={<Bi k="date" />} value={receiptDate(r.issuedAt)} />
+        {r.seller.branch && <Row label={<Bi k="branch" />} value={r.seller.branch} />}
+      </div>
+      <hr className="my-1.5 border-dashed border-black" />
+      <div>
+        <Bi k="receivedFrom" />:
+      </div>
+      <div className="font-bold" dir="auto">
+        {r.customer.name}
+      </div>
+      {r.customer.mobile && <div dir="ltr">{r.customer.mobile}</div>}
+      <hr className="my-1.5 border-dashed border-black" />
+      <Row strong label={<Bi k="amountReceived" />} value={`OMR ${grp(r.amount)}`} />
+      <Row label={<Bi k="paidBy" />} value={en.receipt.method[r.method]} />
+      {r.reference && <Row label={<Bi k="reference" />} value={r.reference} />}
+      {r.allocations.length > 0 && (
+        <>
+          <div className="mt-1.5 font-semibold">
+            <Bi k="appliedTo" />
+          </div>
+          {r.allocations.map((a) => (
+            <Row key={a.invoice_number} label={<span dir="ltr">{a.invoice_number}</span>} value={a.amount} />
+          ))}
+        </>
+      )}
+      {r.balance !== null && (
+        <>
+          <hr className="my-1.5 border-dashed border-black" />
+          <Row strong label={<Bi k="balanceRemaining" />} value={r.balance} />
+        </>
+      )}
+      <PoweredBy className="mt-2" />
+    </div>
   )
 }

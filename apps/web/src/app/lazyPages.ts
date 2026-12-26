@@ -27,4 +27,7 @@ export const SaleDetailPage = lazy(() => import('../pages/sales').then((m) => ({
 export const ProformasPage = lazy(() => import('../pages/sales').then((m) => ({ default: m.ProformasPage })))
 export const ProformaEditorPage = lazy(() => import('../pages/sales').then((m) => ({ default: m.ProformaEditorPage })))
 export const CustomersPage = lazy(() => import('../pages/sales').then((m) => ({ default: m.CustomersPage })))
+export const CustomerAccountPage = lazy(() =>
+  import('../pages/customerAccount').then((m) => ({ default: m.CustomerAccountPage })),
+)
 export const SettingsPage = lazy(() => import('../pages/settings').then((m) => ({ default: m.SettingsPage })))

@@ -168,6 +168,67 @@ export interface SaleDetail {
   payments: SalePayment[]
   creditNote: Pick<SaleHeader, 'id' | 'invoice_number'> | null
   original: Pick<SaleHeader, 'id' | 'invoice_number'> | null
+  /** Paid later through customer receipts (not printed on the invoice). */
+  collected?: string
+}
+
+export interface CustomerReceipt {
+  id: string
+  number: string
+  date: string
+  branch_id: string
+  method: PaymentMethod
+  amount: string
+  reference: string | null
+  notes: string | null
+  status: 'posted' | 'voided'
+  void_reason: string | null
+  created_at: string
+  allocations: { sale_id: string; invoice_number: string; amount: string }[]
+}
+
+export interface CustomerStatement {
+  customer: {
+    id: string
+    name: string
+    mobile: string | null
+    email: string | null
+    vat_number: string | null
+    is_active: boolean
+  }
+  balance: string
+  open_invoices: {
+    sale_id: string
+    invoice_number: string
+    date: string
+    total: string
+    on_credit: string
+    collected: string
+    open: string
+  }[]
+  /** Oldest first; only amounts on credit, receipts and voided receipts. */
+  entries: {
+    at: string
+    date: string
+    kind: 'invoice' | 'credit_note' | 'receipt' | 'receipt_void'
+    id: string
+    number: string
+    debit: string | null
+    credit: string | null
+    balance: string
+    note: string | null
+  }[]
+  receipts: CustomerReceipt[]
+}
+
+export interface CustomerReceiptResult {
+  id: string
+  number: string
+  amount: string
+  change: string
+  balance: string | null
+  allocations: { sale_id: string; invoice_number: string; amount: string }[]
+  replayed: boolean
 }
 
 export interface ProformaHeader {
@@ -356,7 +417,7 @@ const saleCols =
   'id, business_id, branch_id, cashier_id, doc_type, invoice_number, original_sale_id, proforma_id, customer_id, customer_snapshot, status, invoice_discount, subtotal, discount_total, taxable_total, vat_total, rounding_adjustment, grand_total, amount_paid, balance_due, payment_status, notes, business_date, void_reason, voided_at, created_at, public_token'
 const itemCols =
   'id, line_no, product_id, variant_id, sku, name_en, name_ar, quantity, unit_price, catalog_price, price_includes_vat, line_discount, invoice_discount, tax_code, tax_rate, line_gross, line_net, line_vat, line_total'
-const paymentCols = 'id, method, amount, tendered, change_given, reference, received_at'
+const paymentCols = 'id, method, amount, tendered, change_given, reference, received_at, receipt_id'
 const sessionCols =
   'id, business_id, branch_id, opened_by, opened_at, opening_float, closed_at, counted_cash, expected_cash, variance, notes'
 const proformaCols =
@@ -392,6 +453,37 @@ export const salesService = {
     const rows = ((await unwrap(supabase.rpc('customer_balances', { p_business: businessId, p_customers: ids ?? null }))) ??
       []) as { customer_id: string; balance: string }[]
     return Object.fromEntries(rows.map((r) => [r.customer_id, r.balance]))
+  },
+
+  /** Balance, open invoices, account history and recent receipts of one customer. */
+  async customerStatement(businessId: string, customerId: string): Promise<CustomerStatement> {
+    return unwrap(
+      supabase.rpc('customer_statement', { p_business: businessId, p_customer: customerId }),
+    ) as Promise<CustomerStatement>
+  },
+
+  /** Money received against the customer's credit; pays the oldest invoices first. */
+  async receivePayment(p: {
+    /** Generated once per payment form; a resubmit with the same key is not counted twice. */
+    idempotency_key: string
+    business_id: string
+    branch_id: string
+    customer_id: string
+    method: PaymentMethod
+    amount: string
+    tendered?: string
+    reference?: string
+    notes?: string
+  }): Promise<CustomerReceiptResult> {
+    return unwrap(
+      supabase.rpc('receive_customer_payment', {
+        p: { ...p, id: p.idempotency_key },
+      }),
+    ) as Promise<CustomerReceiptResult>
+  },
+
+  async voidReceipt(id: string, reason: string): Promise<void> {
+    await unwrap(supabase.rpc('void_customer_receipt', { p_receipt: id, p_reason: reason }))
   },
 
   // Cash sessions ------------------------------------------------------------
@@ -480,10 +572,15 @@ export const salesService = {
         ? unwrap(supabase.from('sales').select('id, invoice_number').eq('id', header.original_sale_id).maybeSingle())
         : Promise.resolve(null),
     ])
+    const all = ((payments ?? []) as (SalePayment & { receipt_id?: string | null })[]).map((r) => str(r, paymentMoney))
     return {
       header,
       items: ((items ?? []) as SaleItem[]).map((r) => str(r, itemMoney)),
-      payments: ((payments ?? []) as SalePayment[]).map((r) => str(r, paymentMoney)),
+      payments: all.filter((p) => !p.receipt_id),
+      collected: all
+        .filter((p) => p.receipt_id)
+        .reduce((s, p) => s.plus(p.amount), Money.zero())
+        .toString(),
       creditNote: (credit as SaleDetail['creditNote']) ?? null,
       original: (original as SaleDetail['original']) ?? null,
     }

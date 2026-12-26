@@ -192,6 +192,9 @@ Modelled as **credit notes** (`sales.doc_type = 'credit_note'`, negative quantit
 ### invoice_links
 `id, business_id, sale_id, token_hash (sha256 of 32-byte random), expires_at, revoked_at, created_by, view_count`
 
+### customer_receipts (payments against credit)
+`customer_receipts(id, business_id, branch_id, customer_id, number RCV-…, idempotency_key, method, amount, reference, notes, cash_session_id, business_date, status posted|voided, received_by, voided_at, voided_by, void_reason)`. `receive_customer_payment` splits a receipt over the customer's open invoices, oldest first. Each part is a `sale_payments` row with `receipt_id` set, so drawers and payment totals include it. Open amount of an invoice = `balance_due − app.sale_collected(id)`. Sales stay immutable. Voiding a receipt adds reversing rows. A credit note cannot be issued for an invoice whose receipt payments are still active (`invoice_has_receipts`).
+
 ### cash_sessions (recommended, Q9)
 `id, business_id, branch_id, device_id, opened_by, opened_at, opening_float, closed_at, counted_cash, expected_cash, variance`
 

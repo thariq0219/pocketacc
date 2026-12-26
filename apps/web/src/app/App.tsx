@@ -153,6 +153,7 @@ export default function App() {
             <Route path="/proformas/new" element={biz(<Pages.ProformaEditorPage />)} />
             <Route path="/proformas/:id" element={biz(<Pages.ProformaEditorPage />)} />
             <Route path="/customers" element={biz(<Pages.CustomersPage />)} />
+            <Route path="/customers/:id" element={biz(<Pages.CustomerAccountPage />)} />
             <Route path="/team" element={biz(<Pages.TeamPage />)} />
             <Route path="/settings" element={biz(<Pages.SettingsPage />)} />
             <Route path="*" element={<Navigate to="/" replace />} />

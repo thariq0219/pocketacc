@@ -1,6 +1,7 @@
 import { Money } from './money'
 import type {
   BusinessProfile,
+  CustomerReceipt,
   InvoiceTemplate,
   PaymentMethod,
   ProformaHeader,
@@ -234,4 +235,61 @@ export function receiptDate(iso: string, timeZone = 'Asia/Muscat'): string {
   })
     .format(new Date(iso))
     .replace(',', '')
+}
+
+/** The seller block printed on every document. */
+export function sellerOf(business: BusinessProfile, branchName: string): ReceiptModel['seller'] {
+  return {
+    name_en: business.name_en,
+    name_ar: business.name_ar,
+    legal_name: business.legal_name,
+    vat_number: business.vat_registered ? business.vat_number : null,
+    cr_number: business.cr_number,
+    address: [business.address?.line1, business.address?.city].filter(Boolean).join(', '),
+    mobile: business.mobile,
+    branch: branchName,
+  }
+}
+
+/** A payment received against a customer's credit (RCV-…), printed for the customer. */
+export interface PaymentReceiptModel {
+  number: string
+  issuedAt: string
+  voided: boolean
+  seller: ReceiptModel['seller']
+  customer: { name: string; mobile: string | null }
+  method: PaymentMethod
+  amount: string
+  reference: string | null
+  allocations: { invoice_number: string; amount: string }[]
+  /** Balance still owed after this payment (null when unknown, e.g. a reprint). */
+  balance: string | null
+  paper: ReceiptPaper
+  logo: string | null
+  showLogo: boolean
+}
+
+export function buildPaymentReceipt(
+  receipt: Pick<CustomerReceipt, 'number' | 'created_at' | 'status' | 'method' | 'amount' | 'reference' | 'allocations'>,
+  customer: { name: string; mobile: string | null },
+  business: BusinessProfile,
+  branchName: string,
+  balance: string | null,
+): PaymentReceiptModel {
+  const settings = business.settings ?? {}
+  return {
+    number: receipt.number,
+    issuedAt: receipt.created_at,
+    voided: receipt.status === 'voided',
+    seller: sellerOf(business, branchName),
+    customer,
+    method: receipt.method,
+    amount: m(receipt.amount),
+    reference: receipt.reference,
+    allocations: receipt.allocations.map((a) => ({ invoice_number: a.invoice_number, amount: m(a.amount) })),
+    balance: balance === null ? null : Money.of(String(balance)).toString(),
+    paper: (settings.receipt_paper as ReceiptPaper | undefined) ?? '80mm',
+    logo: null,
+    showLogo: settings.receipt_show_logo !== false,
+  }
 }
