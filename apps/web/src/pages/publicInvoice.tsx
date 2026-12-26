@@ -73,6 +73,11 @@ export function PublicInvoicePage() {
               {d.credit_note && (
                 <p className="mt-1 text-sm text-red-700">{t('publicDoc.reversedBy', { number: d.credit_note.invoice_number })}</p>
               )}
+              {(d.returns ?? []).map((r) => (
+                <p key={r.invoice_number} className="mt-1 text-sm text-amber-700">
+                  {t('publicDoc.returnedBy', { number: r.invoice_number, total: r.total })}
+                </p>
+              ))}
               <div className="mt-3 flex flex-wrap gap-2">
                 <SharePdfButton model={model} />
               </div>

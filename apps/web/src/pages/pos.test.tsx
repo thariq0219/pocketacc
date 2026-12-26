@@ -14,6 +14,7 @@ const perms = vi.hoisted(() => ({ list: ['product.read', 'sale.create', 'sale.vi
 const api = vi.hoisted(() => ({
   createSale: vi.fn(),
   openSession: vi.fn(),
+  quickAdd: vi.fn(),
 }))
 
 vi.mock('../data/api/supabaseClient', () => ({ supabase: {}, isBackendConfigured: true }))
@@ -71,10 +72,13 @@ vi.mock('../data/api/catalog', () => ({
         : code === 'RCH'
           ? { product_id: 'p2', variant_id: null }
           : null,
+    quickAdd: api.quickAdd,
     get: async (id: string) =>
-      id === 'p2'
-        ? { ...detail, id: 'p2', sku: 'RCH', name_en: 'Recharge card', name_ar: null, selling_price: '0.000', open_price: true }
-        : detail,
+      id === 'p9'
+        ? { ...detail, id: 'p9', sku: 'ROSE-OUD', name_en: 'Rose Oud', name_ar: null, selling_price: '12.500' }
+        : id === 'p2'
+          ? { ...detail, id: 'p2', sku: 'RCH', name_en: 'Recharge card', name_ar: null, selling_price: '0.000', open_price: true }
+          : detail,
   },
 }))
 vi.mock('../data/api/purchasing', () => ({ purchasingService: { suppliers: async () => [] } }))
@@ -383,6 +387,44 @@ describe('POS', () => {
     expect(screen.getByLabelText('Price')).toHaveValue('5.000')
     const charge = screen.getByRole('button', { name: /^Charge/ })
     await waitFor(() => expect(charge).toHaveTextContent('5.000'))
+  })
+
+  it('quick add: an item not in the catalog is created from the sales screen and sold', async () => {
+    api.openSession.mockResolvedValue(session)
+    api.quickAdd.mockResolvedValue({ id: 'p9', sku: 'ROSE-OUD' })
+    const user = userEvent.setup()
+    // Without the permission nothing is offered.
+    const { unmount } = renderPos()
+    await user.type(await screen.findByRole('combobox'), '6291234567894{Enter}')
+    await screen.findByText('No product with this barcode or SKU.')
+    expect(screen.queryByRole('button', { name: /as a new item/ })).not.toBeInTheDocument()
+    unmount()
+
+    perms.list = [...perms.list, 'product.quick_add']
+    try {
+      renderPos()
+      await user.type(await screen.findByRole('combobox'), '6291234567894{Enter}')
+      await user.click(await screen.findByRole('button', { name: 'Add “6291234567894” as a new item' }))
+      const form = await screen.findByRole('dialog', { name: 'New item' })
+      // A scanned code goes into the barcode field.
+      expect(within(form).getByLabelText(/Barcode/)).toHaveValue('6291234567894')
+      await user.click(within(form).getByRole('button', { name: 'Add to sale' }))
+      expect(within(form).getByText('Enter a name.')).toBeInTheDocument()
+      await user.type(within(form).getByLabelText('Item name'), 'Rose Oud')
+      await user.type(within(form).getByLabelText(/Selling price/), '12.5')
+      await user.click(within(form).getByRole('button', { name: 'Add to sale' }))
+      await screen.findByText('Rose Oud')
+      expect(api.quickAdd).toHaveBeenCalledWith({
+        business_id: 'biz',
+        name_en: 'Rose Oud',
+        name_ar: undefined,
+        selling_price: '12.5',
+        barcode: '6291234567894',
+      })
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Charge/ })).toHaveTextContent('12.500'))
+    } finally {
+      perms.list = perms.list.filter((p) => p !== 'product.quick_add')
+    }
   })
 
   it('offers an explicit credit sale and a way to choose the customer', async () => {

@@ -11,6 +11,8 @@ export interface PublicDocument {
   payments: SaleDetail['payments']
   original: { invoice_number: string } | null
   credit_note: { invoice_number: string } | null
+  /** Partial returns (credit notes) of this invoice. */
+  returns?: { invoice_number: string; total: string }[]
 }
 
 /** Branding for <name>.pocketacc.app before sign-in (open businesses only). */

@@ -166,10 +166,41 @@ export interface SaleDetail {
   header: SaleHeader
   items: SaleItem[]
   payments: SalePayment[]
+  /** The credit note of a void (the whole invoice reversed). */
   creditNote: Pick<SaleHeader, 'id' | 'invoice_number'> | null
+  /** Returns of part of the invoice (credit notes). balance_due < 0 is credit against this invoice. */
+  returns?: Pick<SaleHeader, 'id' | 'invoice_number' | 'grand_total' | 'balance_due'>[]
   original: Pick<SaleHeader, 'id' | 'invoice_number'> | null
   /** Paid later through customer receipts (not printed on the invoice). */
   collected?: string
+}
+
+export interface ReturnableLine {
+  line_no: number
+  sku: string
+  name_en: string
+  name_ar: string | null
+  sold: string
+  returned: string
+  /** Line total per unit, for an estimate; the server computes the exact amounts. */
+  unit_total: string
+}
+
+export interface ReturnInput {
+  sale_id: string
+  idempotency_key: string
+  reason: string
+  refund_method: PaymentMethod
+  lines: { line_no: number; quantity: string; restock: boolean }[]
+}
+
+export interface ReturnResult {
+  id: string
+  invoice_number: string
+  total: string
+  credited: string
+  refunded: string
+  replayed: boolean
 }
 
 export interface CustomerReceipt {
@@ -556,6 +587,15 @@ export const salesService = {
     return unwrap(supabase.rpc('void_sale', { p: { sale_id: saleId, reason, idempotency_key: idempotencyKey } }))
   },
 
+  /** What can still be returned (null without permission). */
+  async returnable(saleId: string): Promise<{ open: string; lines: ReturnableLine[] } | null> {
+    return unwrap(supabase.rpc('returnable_lines', { p_sale: saleId }))
+  },
+
+  async returnSale(p: ReturnInput): Promise<ReturnResult> {
+    return unwrap(supabase.rpc('return_sale', { p }))
+  },
+
   async sales(
     businessId: string,
     f: { from?: string; to?: string; query?: string; docType?: 'invoice' | 'credit_note'; customerId?: string } = {},
@@ -577,7 +617,7 @@ export const salesService = {
 
   async sale(id: string): Promise<SaleDetail> {
     const header = str((await unwrap(supabase.from('sales').select(saleCols).eq('id', id).single())) as SaleHeader, headerMoney)
-    const [items, payments, credit, original] = await Promise.all([
+    const [items, payments, credit, original, returns] = await Promise.all([
       unwrap(supabase.from('sale_items').select(itemCols).eq('sale_id', id).order('line_no')),
       unwrap(supabase.from('sale_payments').select(paymentCols).eq('sale_id', id).order('received_at')),
       unwrap(
@@ -586,11 +626,20 @@ export const salesService = {
           .select('id, invoice_number')
           .eq('original_sale_id', id)
           .eq('doc_type', 'credit_note')
+          .eq('is_return', false)
           .maybeSingle(),
       ),
       header.original_sale_id
         ? unwrap(supabase.from('sales').select('id, invoice_number').eq('id', header.original_sale_id).maybeSingle())
         : Promise.resolve(null),
+      unwrap(
+        supabase
+          .from('sales')
+          .select('id, invoice_number, grand_total, balance_due')
+          .eq('original_sale_id', id)
+          .eq('is_return', true)
+          .order('created_at'),
+      ),
     ])
     const all = ((payments ?? []) as (SalePayment & { receipt_id?: string | null })[]).map((r) => str(r, paymentMoney))
     return {
@@ -603,6 +652,7 @@ export const salesService = {
         .toString(),
       creditNote: (credit as SaleDetail['creditNote']) ?? null,
       original: (original as SaleDetail['original']) ?? null,
+      returns: ((returns ?? []) as NonNullable<SaleDetail['returns']>).map((r) => str(r, ['grand_total', 'balance_due'])),
     }
   },
 

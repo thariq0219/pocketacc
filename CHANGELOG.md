@@ -94,6 +94,10 @@
   - When the admin changes it, every device on the old address first sends its offline sales, then signs out and moves to the new address. The old name forwards to the new one and is never given to another business. Devices check for a change when the app regains focus and every 5 minutes.
   - A business's address shows a "not your business" message to anyone signed in who does not belong to it.
   - Tests: database tests updated (162 total), 13 new web tests (159 total).
+- Returns and refunds (migration 24): a sale's page has **Return items**. Choose how many of each item come back; damaged items can be kept out of stock. The value first reduces what the customer still owes on that invoice, and the rest is refunded by cash, card or bank transfer. Each return is a numbered credit note that prints like an invoice. Returning an invoice in several steps adds up exactly to the invoice. Managers and owners can return and refund; cashiers cannot. A partly returned invoice can no longer be voided.
+- Quick add on the sales screen (migration 25): when a scanned or typed item is not found, staff who sell can create it with a name, price and barcode and sell it at once. Its code is made from the name; cost, category and stock can be added later in Products. New permission `product.quick_add` (owner, manager and cashier by default). Every quick add is in the audit log.
+- "Contact PocketAcc" messages now give hello@pocketacc.app as an email link.
+- Tests: 8 new database tests (170 total), 2 new web tests (161 total).
 ### Fixed
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.

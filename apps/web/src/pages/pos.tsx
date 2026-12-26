@@ -10,6 +10,7 @@ import { CustomerPicker } from '../components/CustomerPicker'
 import { useErrorText } from '../components/hooks'
 import { OpenPriceModal } from '../components/OpenPriceModal'
 import { ProductPicker } from '../components/ProductPicker'
+import { QuickAddModal } from '../components/QuickAddModal'
 import { SalesNav } from '../components/SalesNav'
 import { SalePrint } from '../components/SalePrint'
 import {
@@ -185,6 +186,9 @@ function PosScreen({
   const offlineIssue = offlineBlock(device)
 
   const [pricing, setPricing] = useState<CartItemSource | null>(null)
+  // Quick add: staff who sell may create a missing item here (product.quick_add).
+  const [quickAdd, setQuickAdd] = useState<string | null>(null)
+  const canQuickAdd = canWrite('product.quick_add') || canWrite('product.write')
   const onPick = (p: Parameters<Parameters<typeof ProductPicker>[0]['onPick']>[0]) => {
     const allows = units.data?.find((u) => u.id === p.unit_id)?.allows_decimal ?? false
     const item = toCartItem(p, allows)
@@ -271,7 +275,21 @@ function PosScreen({
         <section className="space-y-3" aria-label={t('pos.title')}>
           {!proformaNumber && (
             <Card>
-              <ProductPicker businessId={businessId} onPick={onPick} autoFocus />
+              <ProductPicker
+                businessId={businessId}
+                onPick={onPick}
+                autoFocus
+                onQuickAdd={canQuickAdd && canSell ? setQuickAdd : undefined}
+              />
+              <QuickAddModal
+                businessId={businessId}
+                text={quickAdd}
+                onClose={() => setQuickAdd(null)}
+                onAdded={(item) => {
+                  setQuickAdd(null)
+                  onPick(item)
+                }}
+              />
               {pricing && (
                 <OpenPriceModal
                   label={pricing.label}

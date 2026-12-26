@@ -35,11 +35,14 @@ export function ProductPicker({
   onPick,
   stockOnly = false,
   autoFocus,
+  onQuickAdd,
 }: {
   businessId: string
   onPick: (item: PickedItem) => void
   stockOnly?: boolean
   autoFocus?: boolean
+  /** When nothing matches (online): offer to create the item from what was typed or scanned. */
+  onQuickAdd?: (text: string) => void
 }) {
   const { t } = useTranslation()
   const name = useLocalName()
@@ -212,6 +215,23 @@ export function ProductPicker({
           {error}
         </p>
       )}
+      {onQuickAdd &&
+        online &&
+        text.trim() !== '' &&
+        !variantsOf &&
+        (error === t('products.notFound') || (q === text.trim() && q.length >= 2 && results.isSuccess && hits.length === 0)) && (
+          <button
+            type="button"
+            className="mt-1 min-h-11 text-sm font-semibold text-brand-700 hover:underline"
+            onClick={() => {
+              const typed = text.trim()
+              reset()
+              onQuickAdd(typed)
+            }}
+          >
+            {t('quickAdd.offer', { text: text.trim() })}
+          </button>
+        )}
       {(variantsOf || cachedChoices || (q.length >= 2 && hits.length > 0)) && (
         <ul
           id={`${id}-list`}

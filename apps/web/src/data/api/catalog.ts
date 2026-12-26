@@ -319,6 +319,17 @@ export const catalogService = {
     return out
   },
 
+  /** Create an item from the sales screen (name, price, optional barcode); its code comes from the name. */
+  async quickAdd(p: {
+    business_id: string
+    name_en: string
+    name_ar?: string
+    selling_price: string
+    barcode?: string
+  }): Promise<{ id: string; sku: string }> {
+    return unwrap(supabase.rpc('quick_add_product', { p }))
+  },
+
   async lookup(businessId: string, code: string): Promise<{ product_id: string; variant_id: string | null } | null> {
     return unwrap(supabase.rpc('lookup_code', { p_business: businessId, p_code: code }))
   },

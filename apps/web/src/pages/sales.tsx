@@ -9,6 +9,7 @@ import { CustomerPicker } from '../components/CustomerPicker'
 import { useDebounced, useErrorText } from '../components/hooks'
 import { OpenPriceModal } from '../components/OpenPriceModal'
 import { ProductPicker } from '../components/ProductPicker'
+import { ReturnModal } from '../components/ReturnModal'
 import { DocumentPrint, SalePrint } from '../components/SalePrint'
 import { SalesNav } from '../components/SalesNav'
 import type { Tone } from '../components/status'
@@ -196,6 +197,17 @@ export function SaleDetailPage() {
   const [key] = useState(() => crypto.randomUUID())
   const [error, setError] = useState('')
   const [voided, setVoided] = useState<string | null>(null)
+  const [returning, setReturning] = useState(false)
+  const [returned, setReturned] = useState<{ number: string; total: string; refunded: string } | null>(null)
+
+  const afterReturn = async () => {
+    await qc.invalidateQueries({ queryKey: ['sale', id] })
+    await qc.invalidateQueries({ queryKey: ['returnable', id] })
+    await qc.invalidateQueries({ queryKey: ['sales', businessId] })
+    await qc.invalidateQueries({ queryKey: ['cash-summary'] })
+    await qc.invalidateQueries({ queryKey: ['customer-balances', businessId] })
+    await refreshStock(qc, businessId)
+  }
 
   const doVoid = useMutation({
     mutationFn: () => salesService.voidSale(id, reason.trim(), key),
@@ -218,18 +230,36 @@ export function SaleDetailPage() {
     )
   if (!sale.data) return <Spinner />
   const { header: h, items, payments, creditNote, original } = sale.data
+  const returns = sale.data.returns ?? []
   const canVoid =
-    canWrite('sale.void') && h.doc_type === 'invoice' && h.status === 'finalized' && h.business_date === todayLocal()
+    canWrite('sale.void') &&
+    h.doc_type === 'invoice' &&
+    h.status === 'finalized' &&
+    h.business_date === todayLocal() &&
+    returns.length === 0
+  const canReturn = canWrite('sale.return') && h.doc_type === 'invoice' && h.status === 'finalized'
+  // Credit from returns is applied to this invoice (balance_due of a return is negative).
+  const credited = returns.reduce((s, r) => s.minus(r.balance_due), Money.zero())
+  const settled = Money.of(sale.data.collected ?? '0').plus(credited)
 
   return (
     <AppLayout>
       <PageHeader
         title={`${t(`sales.docType.${h.doc_type}`)} ${h.invoice_number}`}
         actions={
-          canVoid && (
-            <Button variant="danger" onClick={() => setVoiding(true)}>
-              {t('sales.void')}
-            </Button>
+          (canVoid || canReturn) && (
+            <div className="flex flex-wrap gap-2">
+              {canReturn && (
+                <Button variant="secondary" onClick={() => setReturning(true)}>
+                  {t('returns.action')}
+                </Button>
+              )}
+              {canVoid && (
+                <Button variant="danger" onClick={() => setVoiding(true)}>
+                  {t('sales.void')}
+                </Button>
+              )}
+            </div>
           )
         }
       >
@@ -244,6 +274,11 @@ export function SaleDetailPage() {
               {t('sales.creditNoteLink', { number: creditNote.invoice_number })}
             </Link>
           )}
+          {returns.map((r) => (
+            <Link key={r.id} to={`/sales/${r.id}`} className="text-brand-700 hover:underline">
+              {t('returns.link', { number: r.invoice_number })}
+            </Link>
+          ))}
           {original && (
             <Link to={`/sales/${original.id}`} className="text-brand-700 hover:underline">
               {t('sales.originalLink', { number: original.invoice_number })}
@@ -256,6 +291,24 @@ export function SaleDetailPage() {
         <div className="mb-4">
           <Alert tone="success">{t('sales.voided', { number: voided })}</Alert>
         </div>
+      )}
+      {returned && (
+        <div className="mb-4">
+          <Alert tone="success">
+            {t('returns.done', { number: returned.number, total: returned.total, refunded: returned.refunded })}{' '}
+            <Link
+              to={`/sales/${returns.find((r) => r.invoice_number === returned.number)?.id ?? ''}`}
+              className="font-semibold underline"
+            >
+              {t('returns.print')}
+            </Link>
+          </Alert>
+        </div>
+      )}
+      {h.notes && h.doc_type === 'credit_note' && h.status === 'finalized' && (
+        <p className="mb-3 text-sm text-slate-600">
+          {t('common.reason')}: {h.notes}
+        </p>
       )}
       {h.void_reason && h.status === 'voided' && (
         <p className="mb-3 text-sm text-slate-600">
@@ -338,9 +391,21 @@ export function SaleDetailPage() {
                   <dd className="text-end">
                     <MoneyText value={sale.data.collected} />
                   </dd>
+                </>
+              )}
+              {!credited.isZero() && (
+                <>
+                  <dt className="text-slate-600">{t('returns.creditedRow')}</dt>
+                  <dd className="text-end">
+                    <MoneyText value={credited.toString()} />
+                  </dd>
+                </>
+              )}
+              {!settled.isZero() && (
+                <>
                   <dt className="font-semibold">{t('account.open')}</dt>
                   <dd className="text-end font-semibold">
-                    <MoneyText value={Money.of(h.balance_due).minus(sale.data.collected).toString()} />
+                    <MoneyText value={Money.of(h.balance_due).minus(settled).toString()} />
                   </dd>
                 </>
               )}
@@ -390,6 +455,18 @@ export function SaleDetailPage() {
         </Card>
       </div>
 
+      {canReturn && (
+        <ReturnModal
+          saleId={id}
+          open={returning}
+          onClose={() => setReturning(false)}
+          onDone={(r) => {
+            setReturning(false)
+            setReturned({ number: r.invoice_number, total: r.total, refunded: r.refunded })
+            void afterReturn()
+          }}
+        />
+      )}
       <Modal open={voiding} title={t('sales.voidTitle')} onClose={() => setVoiding(false)}>
         <form
           className="space-y-3"

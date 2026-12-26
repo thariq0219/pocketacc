@@ -307,3 +307,9 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 
 - 2 businesses (`Muscat Mobiles`, `Sohar Grocery`) with 2 branches each, users for every role, ~200 products (with variants, bilingual names), sample purchases and sales. This gives tenant-isolation tests real data.
 - One platform admin (local only).
+
+### Returns (migration 24)
+`sales.is_return`: a credit note for part of an invoice (`return_sale`); several per invoice, while a void (`void_sale`) stays one per invoice and is refused after a return (`invoice_has_returns`). A return's `balance_due` (negative) is credit applied to its invoice: `app.sale_collected` counts it on the invoice and treats the return itself as settled, so customer balances, statements and open invoices stay consistent. Returned quantities restock as `customer_return`; damaged ones are written off with a `damaged` movement (`ref_table = 'sales_writeoff'`). `returnable_lines(sale)` lists what can still be returned. Permissions: `sale.return`, plus `sale.refund` when money is paid back.
+
+### Quick add (migration 25)
+`quick_add_product` creates a product (pcs, standard VAT, price incl. VAT, code from the name, optional barcode) for anyone with `product.quick_add` or `product.write`; audited as `product.quick_added`.
