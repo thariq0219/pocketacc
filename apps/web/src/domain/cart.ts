@@ -24,7 +24,9 @@ export interface CartLine extends CartItemSource {
   quantity: string
   /** Effective unit price; differs from selling_price only when overridden. */
   price: string
+  /** Line discount as typed: an OMR amount, or a percent when discount_pct is set. */
   discount: string
+  discount_pct?: boolean
   /** Price approved on a proforma: always sent to the server. */
   fixed_price?: boolean
   /** One-off proforma line: a typed description and price, no product and no stock. */
@@ -40,7 +42,9 @@ export interface CartCustomer {
 
 export interface Cart {
   lines: CartLine[]
+  /** An OMR amount, or a percent of the cart after line discounts when invoice_discount_pct is set. */
   invoice_discount: string
+  invoice_discount_pct?: boolean
   customer: CartCustomer | null
   proforma_id: string | null
 }
@@ -72,7 +76,30 @@ export function toCartItem(
   }
 }
 
-export const emptyCart = (): Cart => ({ lines: [], invoice_discount: '', customer: null, proforma_id: null })
+export const emptyCart = (): Cart => ({
+  lines: [],
+  invoice_discount: '',
+  invoice_discount_pct: defaultDiscountPct(),
+  customer: null,
+  proforma_id: null,
+})
+
+/** Whether new discounts are typed as a percent (the default) or an OMR amount; kept per device. */
+const DISCOUNT_MODE_KEY = 'pocketacc.discountMode'
+export function defaultDiscountPct(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(DISCOUNT_MODE_KEY) !== 'amount'
+  } catch {
+    return true
+  }
+}
+export function rememberDiscountPct(pct: boolean): void {
+  try {
+    globalThis.localStorage?.setItem(DISCOUNT_MODE_KEY, pct ? 'pct' : 'amount')
+  } catch {
+    // storage unavailable: the choice lasts for this cart only
+  }
+}
 
 export const lineKey = (productId: string, variantId: string | null) => `${productId}:${variantId ?? ''}`
 
@@ -84,6 +111,58 @@ const isQty = (q: string, allowDecimal: boolean) => {
 }
 const isAmount = (v: string) => /^\d+(\.\d{1,3})?$/.test(amountValue(v))
 const safeMoney = (v: string) => (isAmount(v) ? Money.of(amountValue(v)) : Money.zero())
+const isPct = (v: string) => /^\d+(\.\d{1,2})?$/.test(amountValue(v))
+const validDiscount = (v: string, pct: boolean | undefined) => (pct ? isPct(v) : isAmount(v))
+
+const lineGross = (l: CartLine) =>
+  isQty(l.quantity, true) && isAmount(l.price)
+    ? Money.of(amountValue(l.quantity)).times(amountValue(l.price)).round()
+    : Money.zero()
+
+/** A percent of a base, in whole baisa. */
+const percentOf = (base: Money, pct: string) => base.times(amountValue(pct)).dividedBy(100).round()
+
+/** The line discount in OMR (a percent is taken of quantity × price). */
+export function lineDiscountAmount(l: CartLine): string {
+  if (!validDiscount(l.discount, l.discount_pct)) return '0.000'
+  return (l.discount_pct ? percentOf(lineGross(l), l.discount) : Money.of(amountValue(l.discount))).toString()
+}
+
+/** The invoice discount in OMR (a percent is taken of the cart after line discounts). */
+export function invoiceDiscountAmount(cart: Cart): string {
+  if (!validDiscount(cart.invoice_discount, cart.invoice_discount_pct)) return '0.000'
+  if (!cart.invoice_discount_pct) return Money.of(amountValue(cart.invoice_discount)).toString()
+  const base = cart.lines.reduce((s, l) => s.plus(lineGross(l)).minus(lineDiscountAmount(l)), Money.zero())
+  return percentOf(base, cart.invoice_discount).toString()
+}
+
+/** Switch a discount between percent and amount, keeping what it is worth where possible. */
+function convertDiscount(value: string, toPct: boolean, base: Money, amount: string): string {
+  if (!isAmount(value) || safeMoney(value).isZero() || base.isZero()) return ''
+  const v = toPct ? Money.of(amount, 2).times(100).dividedBy(base.toString()).round() : Money.of(amount)
+  return v.toString().replace(/\.?0+$/, '')
+}
+
+export function setLineDiscountPct(cart: Cart, key: string, pct: boolean): Cart {
+  return {
+    ...cart,
+    lines: cart.lines.map((l) =>
+      l.key === key && Boolean(l.discount_pct) !== pct
+        ? { ...l, discount_pct: pct, discount: convertDiscount(l.discount, pct, lineGross(l), lineDiscountAmount(l)) }
+        : l,
+    ),
+  }
+}
+
+export function setInvoiceDiscountPct(cart: Cart, pct: boolean): Cart {
+  if (Boolean(cart.invoice_discount_pct) === pct) return cart
+  const base = cart.lines.reduce((s, l) => s.plus(lineGross(l)).minus(lineDiscountAmount(l)), Money.zero())
+  return {
+    ...cart,
+    invoice_discount_pct: pct,
+    invoice_discount: convertDiscount(cart.invoice_discount, pct, base, invoiceDiscountAmount(cart)),
+  }
+}
 
 /** Add an item; an open-price item carries the price entered for it (one line per price). */
 export function addItem(cart: Cart, item: CartItemSource, quantity = '1', price?: string): Cart {
@@ -102,7 +181,7 @@ export function addItem(cart: Cart, item: CartItemSource, quantity = '1', price?
   }
   return {
     ...cart,
-    lines: [...cart.lines, { ...item, key, quantity, price: unit, discount: '' }],
+    lines: [...cart.lines, { ...item, key, quantity, price: unit, discount: '', discount_pct: defaultDiscountPct() }],
   }
 }
 
@@ -132,6 +211,7 @@ export function addCustomLine(
         quantity: line.quantity,
         price,
         discount: '',
+        discount_pct: defaultDiscountPct(),
       },
     ],
   }
@@ -148,6 +228,7 @@ export function proformaLine(i: ProformaItem, label: string, keySuffix = ''): Ca
         `custom:${i.id}`,
       ).lines[0],
       discount: i.line_discount,
+      discount_pct: false,
       fixed_price: true,
     }
   }
@@ -168,6 +249,7 @@ export function proformaLine(i: ProformaItem, label: string, keySuffix = ''): Ca
     quantity,
     price: i.unit_price,
     discount: i.line_discount,
+    discount_pct: false,
     fixed_price: true,
   }
 }
@@ -195,7 +277,7 @@ export function invalidLines(cart: Cart): string[] {
       (l) =>
         !isQty(l.quantity, l.allows_decimal) ||
         !isAmount(l.price) ||
-        !isAmount(l.discount) ||
+        !validDiscount(l.discount, l.discount_pct) ||
         (l.open_price === true && safeMoney(l.price).isZero()),
     )
     .map((l) => l.key)
@@ -230,17 +312,18 @@ export function cartTotals(cart: Cart, rates: Record<string, string>, vatRegiste
     }
   }
   if (cart.lines.some((l) => !isQty(l.quantity, l.allows_decimal))) return { ok: false, error: 'invalid_quantity' }
-  if (invalidLines(cart).length > 0 || !isAmount(cart.invoice_discount)) return { ok: false, error: 'invalid_price' }
+  if (invalidLines(cart).length > 0 || !validDiscount(cart.invoice_discount, cart.invoice_discount_pct))
+    return { ok: false, error: 'invalid_price' }
   try {
     const priced = priceCart(
       cart.lines.map((l) => ({
         qty: amountValue(l.quantity),
         price: amountValue(l.price),
-        discount: amountValue(l.discount),
+        discount: lineDiscountAmount(l),
         rate: vatRegistered ? (rates[l.tax_code] ?? '0') : '0',
         inclusive: l.price_includes_vat,
       })),
-      amountValue(cart.invoice_discount),
+      invoiceDiscountAmount(cart),
     )
     return { ok: true, priced }
   } catch (e) {
@@ -258,19 +341,19 @@ export function toSaleLines(cart: Cart) {
         name_en: l.label,
         quantity: amountValue(l.quantity),
         unit_price: safeMoney(l.price).toString(),
-        ...(!safeMoney(l.discount).isZero() ? { discount: safeMoney(l.discount).toString() } : {}),
+        ...(!Money.of(lineDiscountAmount(l)).isZero() ? { discount: lineDiscountAmount(l) } : {}),
         tax_code: l.tax_code,
         price_includes_vat: l.price_includes_vat,
       }
     }
     const overridden = l.fixed_price || l.open_price || !safeMoney(l.price).equals(l.selling_price)
-    const discounted = !safeMoney(l.discount).isZero()
+    const discounted = !Money.of(lineDiscountAmount(l)).isZero()
     return {
       product_id: l.product_id,
       variant_id: l.variant_id,
       quantity: amountValue(l.quantity),
       ...(overridden ? { unit_price: safeMoney(l.price).toString() } : {}),
-      ...(discounted ? { discount: safeMoney(l.discount).toString() } : {}),
+      ...(discounted ? { discount: lineDiscountAmount(l) } : {}),
     }
   })
 }

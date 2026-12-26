@@ -1,6 +1,6 @@
 import type { SaleDetail } from '../data/api/sales'
 import type { Cart, PaymentPlan } from './cart'
-import { amountValue } from './cart'
+import { amountValue, invoiceDiscountAmount } from './cart'
 import { Money } from './money'
 import type { PricedCart } from './pricing'
 
@@ -44,7 +44,7 @@ export function offlineSaleDetail(input: {
         ? { name: cart.customer.name, mobile: cart.customer.mobile, vat_number: cart.customer.vat_number }
         : null,
       status: 'finalized',
-      invoice_discount: Money.of(amountValue(cart.invoice_discount)).toString(),
+      invoice_discount: invoiceDiscountAmount(cart),
       subtotal: priced.subtotal,
       discount_total: priced.discount_total,
       taxable_total: priced.taxable_total,

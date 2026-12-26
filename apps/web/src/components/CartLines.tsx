@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { invalidLines, removeLine, setDiscount, setPrice, setQuantity, type Cart } from '../domain/cart'
+import { invalidLines, removeLine, setDiscount, setLineDiscountPct, setPrice, setQuantity, type Cart } from '../domain/cart'
 import type { PricedCart } from '../domain/pricing'
 import { normalizeDigits } from '../domain/money'
+import { DiscountField } from './DiscountField'
 import { Code, EmptyState, MoneyText } from './ui'
 
 const inputCls =
@@ -88,16 +89,15 @@ export function CartLines({
                   />
                 </label>
                 {canDiscount && (
-                  <label className="w-24 text-xs text-slate-600">
-                    {t('pos.discount')}
-                    <input
-                      className={inputCls}
-                      inputMode="decimal"
-                      value={l.discount}
-                      placeholder="0"
-                      onChange={(e) => onChange(setDiscount(cart, l.key, clean(e.target.value)))}
-                    />
-                  </label>
+                  <DiscountField
+                    small
+                    label={t('pos.discount')}
+                    value={l.discount}
+                    pct={Boolean(l.discount_pct)}
+                    invalid={bad.has(l.key)}
+                    onChange={(v) => onChange(setDiscount(cart, l.key, v))}
+                    onModeChange={(pct) => onChange(setLineDiscountPct(cart, l.key, pct))}
+                  />
                 )}
               </>
             ) : (

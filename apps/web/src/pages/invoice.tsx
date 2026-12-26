@@ -11,12 +11,15 @@ import { useErrorText } from '../components/hooks'
 import { OpenPriceModal } from '../components/OpenPriceModal'
 import { ProductPicker } from '../components/ProductPicker'
 import { SalesNav } from '../components/SalesNav'
+import { DiscountField } from '../components/DiscountField'
 import { Alert, Button, Card, MoneyText, PageHeader, Spinner, TextArea, TextField } from '../components/ui'
 import { toAppError } from '../data/api/errors'
 import { salesService } from '../data/api/sales'
 import {
   addItem,
   amountValue,
+  invoiceDiscountAmount,
+  setInvoiceDiscountPct,
   cartTotals,
   emptyCart,
   needsDiscountPermission,
@@ -100,7 +103,7 @@ export function SalesInvoicePage() {
         branch_id: branch,
         customer_id: cart.customer?.id ?? null,
         proforma_id: null,
-        invoice_discount: Money.of(amountValue(cart.invoice_discount)).toString(),
+        invoice_discount: invoiceDiscountAmount(cart),
         expected_total: due,
         notes,
         lines: toSaleLines(cart),
@@ -200,13 +203,12 @@ export function SalesInvoicePage() {
           <Card>
             {canDiscount && (
               <div className="mb-3">
-                <TextField
+                <DiscountField
                   label={t('pos.invoiceDiscount')}
-                  inputMode="decimal"
                   value={cart.invoice_discount}
-                  placeholder="0"
-                  onChange={(e) => setCart({ ...cart, invoice_discount: clean(e.target.value) })}
-                  ltr
+                  pct={Boolean(cart.invoice_discount_pct)}
+                  onChange={(v) => setCart({ ...cart, invoice_discount: v })}
+                  onModeChange={(pct) => setCart(setInvoiceDiscountPct(cart, pct))}
                 />
               </div>
             )}

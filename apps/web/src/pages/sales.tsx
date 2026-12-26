@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { refreshStock, useBranches, useBusiness, useBusinessProfile, useLocalName, useTaxes, useUnits } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { CartLines } from '../components/CartLines'
+import { DiscountField } from '../components/DiscountField'
 import { CustomLineModal } from '../components/CustomLineModal'
 import { CustomerPicker } from '../components/CustomerPicker'
 import { useDebounced, useErrorText } from '../components/hooks'
@@ -44,7 +45,8 @@ import {
 } from '../data/api/sales'
 import {
   addItem,
-  amountValue,
+  invoiceDiscountAmount,
+  setInvoiceDiscountPct,
   cartTotals,
   emptyCart,
   needsDiscountPermission,
@@ -55,7 +57,7 @@ import {
   type Cart,
   type CartItemSource,
 } from '../domain/cart'
-import { Money, normalizeDigits } from '../domain/money'
+import { Money } from '../domain/money'
 import { arabicDocs, branchLabel, buildProformaReceipt, receiptDate } from '../domain/receipt'
 import { normalizeMobile } from '../domain/validation'
 import { formatDate } from '../i18n/format'
@@ -648,7 +650,7 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
         customer_id: cart.customer?.id ?? null,
         valid_until: validUntil || null,
         notes,
-        invoice_discount: Money.of(amountValue(cart.invoice_discount) || '0').toString(),
+        invoice_discount: invoiceDiscountAmount(cart),
         lines: toSaleLines(cart),
       }),
     onSuccess: async (r) => {
@@ -815,13 +817,12 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
                 onChange={(e) => setNotes(e.target.value)}
               />
               {canDiscount && editable && (
-                <TextField
+                <DiscountField
                   label={t('pos.invoiceDiscount')}
-                  inputMode="decimal"
                   value={cart.invoice_discount}
-                  placeholder="0"
-                  onChange={(e) => setCart({ ...cart, invoice_discount: normalizeDigits(e.target.value).replace(/[^\d.]/g, '') })}
-                  ltr
+                  pct={Boolean(cart.invoice_discount_pct)}
+                  onChange={(v) => setCart({ ...cart, invoice_discount: v })}
+                  onModeChange={(pct) => setCart(setInvoiceDiscountPct(cart, pct))}
                 />
               )}
             </div>

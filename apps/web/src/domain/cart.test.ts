@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   addCustomLine,
   addItem,
@@ -11,7 +11,12 @@ import {
   paymentPlan,
   proformaLine,
   removeLine,
+  invoiceDiscountAmount,
+  lineDiscountAmount,
+  rememberDiscountPct,
   setDiscount,
+  setInvoiceDiscountPct,
+  setLineDiscountPct,
   setPrice,
   setQuantity,
   toCartItem,
@@ -38,6 +43,9 @@ const rice: CartItemSource = {
   allows_decimal: true,
 }
 const rates = { STD: '5', ZERO: '0' }
+
+// Most cases type discounts in OMR; the percent mode has its own block below.
+beforeEach(() => rememberDiscountPct(false))
 
 describe('cart', () => {
   it('adds items and merges repeated scans', () => {
@@ -253,5 +261,79 @@ describe('one-off proforma lines', () => {
       sku: 'P1',
       label: 'Cable',
     })
+  })
+})
+
+describe('percent discounts', () => {
+  beforeEach(() => localStorage.removeItem('pocketacc.discountMode'))
+  const p2 = lineKey('p2', null)
+
+  it('types discounts as a percent by default and remembers the choice', () => {
+    const c = addItem(emptyCart(), rice)
+    expect(c.lines[0].discount_pct).toBe(true)
+    expect(c.invoice_discount_pct).toBe(true)
+    rememberDiscountPct(false)
+    expect(addItem(emptyCart(), rice).lines[0].discount_pct).toBe(false)
+    expect(emptyCart().invoice_discount_pct).toBe(false)
+  })
+
+  it('turns a line percent into baisa that follow the quantity', () => {
+    let c = setDiscount(addItem(emptyCart(), rice, '3'), p2, '10') // 3 × 0.800 = 2.400
+    expect(lineDiscountAmount(c.lines[0])).toBe('0.240')
+    expect(toSaleLines(c)).toEqual([{ product_id: 'p2', variant_id: null, quantity: '3', discount: '0.240' }])
+    c = setQuantity(c, p2, '5')
+    expect(lineDiscountAmount(c.lines[0])).toBe('0.400')
+    const t = cartTotals(c, rates, true)
+    expect(t.ok && t.priced.discount_total).toBe('0.400')
+    expect(needsDiscountPermission(c)).toBe(true)
+  })
+
+  it('takes an invoice percent of the cart after line discounts', () => {
+    let c = setDiscount(addItem(addItem(emptyCart(), phone), rice, '2'), p2, '50') // 105 + (1.600 − 0.800)
+    c = { ...c, invoice_discount: '10' }
+    expect(invoiceDiscountAmount(c)).toBe('10.580')
+    const t = cartTotals(c, rates, true)
+    expect(t.ok && t.priced.discount_total).toBe('11.380')
+  })
+
+  it('rejects more than 100% and more than two decimals', () => {
+    const c = addItem(emptyCart(), rice)
+    expect(cartTotals(setDiscount(c, p2, '101'), rates, true)).toEqual({ ok: false, error: 'discount_exceeds_total' })
+    expect(invalidLines(setDiscount(c, p2, '1.255'))).toEqual([p2])
+    expect(cartTotals({ ...c, invoice_discount: '120' }, rates, true)).toEqual({ ok: false, error: 'discount_exceeds_total' })
+  })
+
+  it('keeps the value when switching between percent and OMR', () => {
+    let c = setDiscount(addItem(emptyCart(), rice, '5'), p2, '10') // 4.000 × 10% = 0.400
+    c = setLineDiscountPct(c, p2, false)
+    expect(c.lines[0]).toMatchObject({ discount_pct: false, discount: '0.4' })
+    c = setLineDiscountPct(c, p2, true)
+    expect(c.lines[0]).toMatchObject({ discount_pct: true, discount: '10' })
+    c = setInvoiceDiscountPct({ ...c, invoice_discount: '25' }, false) // 25% of 3.600
+    expect(c).toMatchObject({ invoice_discount_pct: false, invoice_discount: '0.9' })
+    expect(setInvoiceDiscountPct({ ...c, invoice_discount: '' }, true).invoice_discount).toBe('')
+  })
+
+  it('loads proforma discounts as amounts', () => {
+    const line = proformaLine(
+      {
+        id: 'i1',
+        line_no: 1,
+        product_id: 'p2',
+        variant_id: null,
+        sku: 'RICE',
+        name_en: 'Rice',
+        name_ar: null,
+        quantity: '2.000',
+        unit_price: '0.800',
+        price_includes_vat: false,
+        tax_code: 'STD',
+        line_discount: '0.100',
+        custom: false,
+      } as Parameters<typeof proformaLine>[0],
+      'Rice',
+    )
+    expect(line).toMatchObject({ discount_pct: false, discount: '0.100' })
+    expect(lineDiscountAmount(line)).toBe('0.100')
   })
 })

@@ -6,6 +6,7 @@ import { useAuth } from '../app/AuthProvider'
 import { refreshStock, useBranches, useBusiness, useBusinessProfile, useLocalName, useTaxes, useUnits } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { CartLines } from '../components/CartLines'
+import { DiscountField } from '../components/DiscountField'
 import { CustomerPicker } from '../components/CustomerPicker'
 import { useErrorText } from '../components/hooks'
 import { OpenPriceModal } from '../components/OpenPriceModal'
@@ -42,6 +43,8 @@ import {
 import {
   addItem,
   amountValue,
+  invoiceDiscountAmount,
+  setInvoiceDiscountPct,
   cartTotals,
   emptyCart,
   needsDiscountPermission,
@@ -382,16 +385,14 @@ function PosScreen({
           <Card>
             <dl className="space-y-1.5 text-sm">
               {canDiscount && !proformaNumber && (
-                <label className="flex items-center justify-between gap-3">
-                  <span className="text-slate-600">{t('pos.invoiceDiscount')}</span>
-                  <input
-                    className="min-h-11 w-28 rounded-lg border border-slate-300 bg-white px-2 text-end tabular-nums"
-                    inputMode="decimal"
-                    placeholder="0"
-                    value={cart.invoice_discount}
-                    onChange={(e) => setCart({ ...cart, invoice_discount: cleanAmount(e.target.value) })}
-                  />
-                </label>
+                <DiscountField
+                  inline
+                  label={t('pos.invoiceDiscount')}
+                  value={cart.invoice_discount}
+                  pct={Boolean(cart.invoice_discount_pct)}
+                  onChange={(v) => setCart({ ...cart, invoice_discount: v })}
+                  onModeChange={(pct) => setCart(setInvoiceDiscountPct(cart, pct))}
+                />
               )}
               {totals.ok && (
                 <>
@@ -585,7 +586,7 @@ function PaymentModal({
         branch_id: branchId,
         customer_id: cart.customer?.id ?? null,
         proforma_id: cart.proforma_id,
-        invoice_discount: Money.of(amountValue(cart.invoice_discount)).toString(),
+        invoice_discount: invoiceDiscountAmount(cart),
         expected_total: due,
         lines: toSaleLines(cart),
         payments: plan.payments,
