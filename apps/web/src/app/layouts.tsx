@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Modal } from '../components/ui'
 import { ACCENTS, setAppearance, storedAccent, storedMode, type Accent, type Mode } from './theme'
 import { useAuth } from './AuthProvider'
-import { usePermissions } from './business'
+import { useBusinessLogo, usePermissions } from './business'
 import { ScreenLockButton } from '../components/ScreenLock'
 
 export function LanguageToggle() {
@@ -172,6 +172,13 @@ function BusinessNav() {
   )
 }
 
+/** The business's own logo next to its name (nothing while loading or when none is set). */
+function BusinessMark({ businessId }: { businessId: string }) {
+  const { logo } = useBusinessLogo(businessId)
+  if (!logo) return null
+  return <img src={logo} alt="" className="h-8 max-w-24 shrink-0 rounded object-contain" />
+}
+
 export function AppLayout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation()
   const { active, memberships, profile, signOut } = useAuth()
@@ -185,6 +192,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <Link to="/">
               <Logo />
             </Link>
+            {active && <BusinessMark businessId={active.business_id} />}
             {name && <span className="truncate text-sm text-slate-600">· {name}</span>}
           </div>
           <nav className="flex flex-wrap items-center justify-end gap-1">

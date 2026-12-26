@@ -1,6 +1,32 @@
 /**
+ * Where each PDF page starts (in canvas pixels). A page ends at the last safe edge (bottom of a
+ * table row or block) that fits, as long as that keeps the page at least half full; otherwise it
+ * is cut at the full page height (a single block taller than a page).
+ */
+export function pageStarts(total: number, pagePx: number, safeEdges: number[]): number[] {
+  const edges = [...new Set(safeEdges.map((e) => Math.round(e)))].sort((a, b) => a - b)
+  const starts: number[] = []
+  let y = 0
+  while (y < total) {
+    starts.push(y)
+    if (y + pagePx >= total) break
+    const limit = y + pagePx
+    const fit = edges.filter((e) => e > y + pagePx / 2 && e <= limit)
+    y = fit.length ? fit[fit.length - 1] : limit
+  }
+  return starts
+}
+
+/** Bottom edges of table rows and blocks inside `el`, in pixels of a canvas `scale` times larger. */
+function safeEdges(el: HTMLElement, scale: number): number[] {
+  const top = el.getBoundingClientRect().top
+  const nodes = el.querySelectorAll('tr, thead, tbody > *, .receipt > *, .receipt > * > *')
+  return [...nodes].map((n) => (n.getBoundingClientRect().bottom - top) * scale).filter((e) => e > 0)
+}
+
+/**
  * A4 PDF from a rendered document. The page is drawn by the browser (so Arabic shaping and
- * fonts match the screen), captured as an image and split over A4 pages.
+ * fonts match the screen), captured as an image and split over A4 pages between table rows.
  * Libraries load only when a PDF is actually made.
  */
 export async function elementToPdf(el: HTMLElement, fileName: string): Promise<File> {
@@ -12,15 +38,22 @@ export async function elementToPdf(el: HTMLElement, fileName: string): Promise<F
   const contentH = 297 - margin * 2
   const pxPerMm = canvas.width / contentW
   const pagePx = Math.floor(contentH * pxPerMm)
-  for (let y = 0, page = 0; y < canvas.height; y += pagePx, page += 1) {
-    const h = Math.min(pagePx, canvas.height - y)
+  const scale = canvas.height / Math.max(1, el.getBoundingClientRect().height)
+  const starts = pageStarts(canvas.height, pagePx, safeEdges(el, scale))
+  starts.forEach((y, page) => {
+    const h = (starts[page + 1] ?? canvas.height) - y
     const slice = document.createElement('canvas')
     slice.width = canvas.width
     slice.height = h
-    slice.getContext('2d')?.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h)
+    const ctx = slice.getContext('2d')
+    if (ctx) {
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, slice.width, h)
+      ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h)
+    }
     if (page > 0) pdf.addPage()
     pdf.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, contentW, h / pxPerMm)
-  }
+  })
   return new File([pdf.output('blob')], fileName, { type: 'application/pdf' })
 }
 

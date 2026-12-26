@@ -183,6 +183,13 @@ body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  /* Long invoices: never split a line across pages; repeat the column headings. */
+  .receipt tr {
+    break-inside: avoid;
+  }
+  .receipt thead {
+    display: table-header-group;
+  }
 }
 
 @media screen {

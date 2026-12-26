@@ -70,6 +70,8 @@
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.
 - A4 printing no longer adds the browser header and footer (page title, web address, date, page numbers).
 - "Share PDF" is now a compact share icon.
+- Shared PDFs and printed A4 invoices no longer split an invoice line across two pages. Column headings repeat on each printed page.
+- The business logo now appears in the app header next to the business name.
 - The public invoice page (QR link) asks search engines not to index or archive it.
 - Stock quantities now refresh on every screen (products list, product page, movements, valuation, overview, POS search) right after a sale, void, purchase, purchase return or stock adjustment. Before, some screens showed the old quantity until the page was reloaded; the stock itself was always recorded correctly.
 ### Changed
