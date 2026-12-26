@@ -362,6 +362,8 @@ const en = {
     passwordUpdated: 'Your password has been updated.',
   },
   onboarding: {
+    address: 'Your PocketAcc address',
+    addressHelp: 'Your team signs in here; it shows your name and logo. It cannot be changed later.',
     title: 'Register your business',
     intro: 'Tell us about your business. A platform administrator will review it.',
     businessNameEn: 'Business name (English)',
@@ -538,6 +540,21 @@ const en = {
     lockNow: 'Lock now',
   },
   admin: {
+    activate: 'Activate',
+    renew: 'Renew',
+    activatePrompt: 'Activate for how many days? (free during the pilot)',
+    renewPrompt: 'Add how many days to the subscription?',
+    mail: {
+      send: 'Email the owner ({{email}})',
+      approvedDone: '{{name}} is approved for a trial.',
+      activatedDone: '{{name}} is active.',
+      approvedSubject: 'Your business {{name}} is approved on PocketAcc',
+      approvedBody:
+        'Hello {{owner}},\n\nYour business {{name}} is approved on PocketAcc and your trial has started.\n\nSign in at {{address}} with the email you registered with.\n\nQuestions? Reply to this email or write to hello@pocketacc.app.\n\nPocketAcc',
+      activatedSubject: 'Your business {{name}} is active on PocketAcc',
+      activatedBody:
+        'Hello {{owner}},\n\nYour business {{name}} is now active on PocketAcc, until {{date}}.\n\nSign in at {{address}} with the email you registered with.\n\nQuestions? Reply to this email or write to hello@pocketacc.app.\n\nPocketAcc',
+    },
     editions: { full: 'Full (POS and stock)', simple: 'Simple accounts' },
     useSimple: 'Switch to Simple accounts',
     useFull: 'Switch to Full',
@@ -1194,6 +1211,7 @@ const en = {
     kind: { cost_of_sales: 'Cost of sales (goods to sell)', expense: 'Running expense' },
   },
   errors: {
+    invalid_days: 'Enter a number of days from 1 to 3660.',
     day_has_sales: 'This day already has sales made in the app, so totals cannot be typed for it.',
     day_has_manual_totals: 'Totals were typed for this day, so sales cannot be made in the app for it.',
     vat_not_registered: 'VAT can be entered only when the business is VAT registered.',

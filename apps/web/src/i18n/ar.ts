@@ -362,6 +362,8 @@ const ar: Dictionary = {
     passwordUpdated: 'تم تحديث كلمة المرور.',
   },
   onboarding: {
+    address: 'عنوانك على PocketAcc',
+    addressHelp: 'يسجّل فريقك الدخول من هنا، ويظهر فيه اسمك وشعارك. لا يمكن تغييره لاحقًا.',
     title: 'سجّل نشاطك التجاري',
     intro: 'أخبرنا عن نشاطك التجاري. سيقوم مسؤول المنصة بمراجعته.',
     businessNameEn: 'اسم النشاط (بالإنجليزية)',
@@ -537,6 +539,21 @@ const ar: Dictionary = {
     lockNow: 'اقفل الآن',
   },
   admin: {
+    activate: 'تفعيل',
+    renew: 'تجديد',
+    activatePrompt: 'التفعيل لكم يومًا؟ (مجانًا خلال الفترة التجريبية)',
+    renewPrompt: 'كم يومًا تضيف إلى الاشتراك؟',
+    mail: {
+      send: 'راسل المالك ({{email}})',
+      approvedDone: 'تمت الموافقة على {{name}} لفترة تجريبية.',
+      activatedDone: '{{name}} مفعّل.',
+      approvedSubject: 'تمت الموافقة على نشاطك {{name}} في PocketAcc',
+      approvedBody:
+        'مرحبًا {{owner}}،\n\nتمت الموافقة على نشاطك {{name}} في PocketAcc وبدأت فترتك التجريبية.\n\nسجّل الدخول من {{address}} بالبريد الذي سجلت به.\n\nلأي استفسار راسلنا على hello@pocketacc.app.\n\nPocketAcc',
+      activatedSubject: 'نشاطك {{name}} مفعّل في PocketAcc',
+      activatedBody:
+        'مرحبًا {{owner}}،\n\nنشاطك {{name}} مفعّل الآن في PocketAcc حتى {{date}}.\n\nسجّل الدخول من {{address}} بالبريد الذي سجلت به.\n\nلأي استفسار راسلنا على hello@pocketacc.app.\n\nPocketAcc',
+    },
     editions: { full: 'كامل (نقطة البيع والمخزون)', simple: 'حسابات مبسطة' },
     useSimple: 'التحويل إلى الحسابات المبسطة',
     useFull: 'التحويل إلى الكامل',
@@ -1189,6 +1206,7 @@ const ar: Dictionary = {
     kind: { cost_of_sales: 'تكلفة المبيعات (بضائع للبيع)', expense: 'مصروف جارٍ' },
   },
   errors: {
+    invalid_days: 'أدخل عدد أيام من 1 إلى 3660.',
     day_has_sales: 'لهذا اليوم مبيعات في التطبيق، فلا يمكن إدخال مجاميع له.',
     day_has_manual_totals: 'أُدخلت مجاميع لهذا اليوم، فلا يمكن البيع له في التطبيق.',
     vat_not_registered: 'يمكن إدخال الضريبة فقط عندما يكون النشاط مسجلًا في ضريبة القيمة المضافة.',

@@ -11,7 +11,16 @@ import { businessService, type Membership, type Subscription } from '../data/api
 import { businessRegistrationSchema, type BusinessRegistrationForm } from '../domain/validation'
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
-import { APP_ORIGIN, businessAddress, hostSubdomain, leaveTo } from '../lib/tenantHost'
+import { useDebounced } from '../components/hooks'
+import {
+  APP_ORIGIN,
+  businessAddress,
+  hostSubdomain,
+  leaveTo,
+  ROOT_DOMAIN,
+  suggestSubdomain,
+  validSubdomain,
+} from '../lib/tenantHost'
 import { forgetInvite, pendingInvite, rememberInvite } from '../lib/invite'
 import { useQuery } from '@tanstack/react-query'
 
@@ -46,7 +55,18 @@ export function OnboardingPage() {
     cr_number: '',
     vat_registered: false,
     vat_number: '',
+    subdomain: '',
   })
+  // The address follows the business name until the owner types one.
+  const [addressTyped, setAddressTyped] = useState(false)
+  const subdomain = addressTyped ? form.subdomain : suggestSubdomain(form.name_en)
+  const q = useDebounced(subdomain)
+  const check = useQuery({
+    queryKey: ['subdomain-free', q],
+    queryFn: () => businessService.subdomainFree(q),
+    enabled: validSubdomain(q),
+  })
+  const addressStatus = !subdomain ? null : !validSubdomain(subdomain) ? 'invalid' : q === subdomain ? (check.data ?? null) : null
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -57,7 +77,7 @@ export function OnboardingPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    const parsed = businessRegistrationSchema.safeParse(form)
+    const parsed = businessRegistrationSchema.safeParse({ ...form, subdomain })
     if (!parsed.success) {
       const errs: Record<string, string> = {}
       for (const issue of parsed.error.issues) {
@@ -65,6 +85,10 @@ export function OnboardingPage() {
         errs[key] ??= t(`errors.${issue.message}`, { defaultValue: t('errors.required') })
       }
       setErrors(errs)
+      return
+    }
+    if (addressStatus === 'taken' || addressStatus === 'reserved') {
+      setErrors({ subdomain: t(`errors.subdomain_${addressStatus}`) })
       return
     }
     setErrors({})
@@ -83,6 +107,7 @@ export function OnboardingPage() {
         vat_registered: v.vat_registered,
         vat_number: v.vat_registered ? v.vat_number || undefined : undefined,
         country_code: 'OM',
+        subdomain: v.subdomain,
       })
       setActiveBusiness(id)
       await refresh()
@@ -143,6 +168,41 @@ export function OnboardingPage() {
               onChange={set('email')}
               error={errors.email}
             />
+            <div className="sm:col-span-2">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="reg-address">
+                {t('onboarding.address')}
+              </label>
+              <div className="mt-1 flex items-center gap-1" dir="ltr">
+                <span className="text-sm text-slate-500">https://</span>
+                <input
+                  id="reg-address"
+                  className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
+                  value={subdomain}
+                  maxLength={30}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={Boolean(errors.subdomain) || undefined}
+                  aria-describedby="reg-address-help"
+                  onChange={(e) => {
+                    setAddressTyped(true)
+                    setForm({ ...form, subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })
+                  }}
+                />
+                <span className="shrink-0 text-sm text-slate-500">.{ROOT_DOMAIN}</span>
+              </div>
+              <p id="reg-address-help" className="mt-1 text-xs text-slate-500">
+                {t('onboarding.addressHelp')}
+              </p>
+              {errors.subdomain ? (
+                <p className="mt-1 text-sm text-red-700">{errors.subdomain}</p>
+              ) : (
+                addressStatus && (
+                  <p className={`mt-1 text-sm ${addressStatus === 'ok' ? 'text-emerald-700' : 'text-red-700'}`} role="status">
+                    {t(`settings.address.status.${addressStatus}`)}
+                  </p>
+                )
+              )}
+            </div>
             <TextField label={t('onboarding.city')} optional value={form.city} onChange={set('city')} />
             <TextField label={t('onboarding.addressLine')} optional value={form.line1} onChange={set('line1')} />
             <TextField

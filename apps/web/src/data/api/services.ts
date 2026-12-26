@@ -52,6 +52,7 @@ export interface BusinessRegistration {
   vat_registered: boolean
   vat_number?: string
   country_code: string
+  subdomain?: string
 }
 
 export interface Subscription {
@@ -164,6 +165,11 @@ export const businessService = {
     )
   },
 
+  /** Whether an address is free, before the business exists. */
+  async subdomainFree(subdomain: string): Promise<'ok' | 'invalid' | 'reserved' | 'taken'> {
+    return unwrap(supabase.rpc('subdomain_free', { p_subdomain: subdomain }))
+  },
+
   async register(input: BusinessRegistration): Promise<string> {
     return unwrap(supabase.rpc('register_business', { p_business: input }))
   },
@@ -202,6 +208,11 @@ export const adminService = {
 
   async setUserLimit(businessId: string, maxUsers: number) {
     await unwrap(supabase.rpc('admin_set_user_limit', { p_business: businessId, p_max_users: maxUsers }))
+  },
+
+  /** A subscription on the standard plan (free during the pilot); renews an active one. Returns the end date. */
+  async activate(businessId: string, days: number): Promise<string> {
+    return unwrap(supabase.rpc('admin_activate_business', { p_business: businessId, p_days: days }))
   },
 
   async setEdition(businessId: string, edition: Edition) {

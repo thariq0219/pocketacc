@@ -29,12 +29,14 @@ describe('businessRegistrationSchema', () => {
     mobile: '91234567',
     email: 'shop@example.com',
     vat_registered: false,
+    subdomain: ' Muscat-Mobiles ',
   }
 
   it('accepts a minimal valid form and normalizes the mobile', () => {
     const r = businessRegistrationSchema.safeParse(base)
     expect(r.success).toBe(true)
     if (r.success) expect(r.data.mobile).toBe('+96891234567')
+    if (r.success) expect(r.data.subdomain).toBe('muscat-mobiles')
   })
 
   it('requires a VAT number when VAT registered', () => {
@@ -44,5 +46,10 @@ describe('businessRegistrationSchema', () => {
 
   it('rejects malformed CR numbers', () => {
     expect(businessRegistrationSchema.safeParse({ ...base, cr_number: 'a b' }).success).toBe(false)
+  })
+
+  it('requires a valid business address', () => {
+    expect(businessRegistrationSchema.safeParse({ ...base, subdomain: '' }).success).toBe(false)
+    expect(businessRegistrationSchema.safeParse({ ...base, subdomain: '-shop' }).success).toBe(false)
   })
 })

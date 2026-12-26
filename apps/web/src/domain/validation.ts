@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validSubdomain } from '../lib/tenantHost'
 import { normalizeDigits } from './money'
 
 /**
@@ -62,6 +63,8 @@ export const businessRegistrationSchema = z
     cr_number: optionalText(/^[0-9A-Za-z-]{3,20}$/, 'invalid_cr'),
     vat_registered: z.boolean(),
     vat_number: optionalText(/^[0-9A-Za-z]{5,20}$/, 'invalid_vat'),
+    /** The business address, <subdomain>.pocketacc.app. */
+    subdomain: z.string().trim().toLowerCase().refine(validSubdomain, 'invalid_subdomain'),
   })
   .refine((v) => !v.vat_registered || (v.vat_number ?? '') !== '', { path: ['vat_number'], message: 'required' })
 

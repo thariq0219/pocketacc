@@ -323,3 +323,8 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 - `proforma_items.custom` (boolean); `product_id` and `sku` are null on a one-off line (check: custom = product_id is null).
 - `save_proforma` accepts `{custom: true, name_en, quantity, unit_price, discount?, tax_code?, price_includes_vat?}` lines beside catalog lines. Any price may be typed; a discount needs `sale.discount`. `create_sale` takes products only, so one-off lines are turned into items before conversion.
 - `settings.pos_favourites`: up to 24 `{sku, label}` (label up to 24 characters), editable with `settings.print` or `business.settings`.
+
+## Address at registration and activation (migration 33)
+- `register_business` accepts `subdomain` (same rules as `set_business_subdomain`: `invalid_subdomain`, `subdomain_reserved`, `subdomain_taken`). It is optional in the database so older clients still register; the app requires it.
+- `subdomain_free(p_subdomain)` → `ok | invalid | reserved | taken`, for a signed-in user before the business exists.
+- `admin_activate_business(p_business, p_days = 365, p_price = 0)` (platform admin): a new current subscription on the `standard` plan, status `active`, grace 7 days; the business becomes `active`. An active subscription is renewed from its end date. User, branch and device limits keep the larger of the plan's and the previous subscription's. Events `activated` / `renewed`; audited as `business.activated`.

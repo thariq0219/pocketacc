@@ -9,7 +9,7 @@ import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
 import { statusTone } from '../components/status'
 import { salesService } from '../data/api/sales'
-import { ROOT_DOMAIN, validSubdomain } from '../lib/tenantHost'
+import { APP_ORIGIN, businessAddress, ROOT_DOMAIN, validSubdomain } from '../lib/tenantHost'
 
 const FILTERS: (BusinessStatus | 'all')[] = ['pending_approval', 'trial', 'active', 'suspended', 'rejected', 'all']
 
@@ -24,6 +24,8 @@ export function AdminBusinessesPage() {
   const [result, setResult] = useState<{ key: string; rows: AdminBusinessRow[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  // After approving or activating: a ready-made email to the owner.
+  const [told, setTold] = useState<{ b: AdminBusinessRow; kind: 'approved' | 'activated'; ends?: string } | null>(null)
   const [limits, setLimits] = useState<Record<string, { max_users: number | null; used: number }>>({})
   const key = `${filter}:${version}`
   const rows = result?.key === key ? result.rows : null
@@ -107,6 +109,37 @@ export function AdminBusinessesPage() {
     }
   }
 
+  async function activate(b: AdminBusinessRow) {
+    const input = window.prompt(t(b.status === 'active' ? 'admin.renewPrompt' : 'admin.activatePrompt'), '365')
+    if (input === null) return
+    const days = Number(input)
+    if (!Number.isInteger(days) || days < 1 || days > 3660) return setError(t('errors.invalid_days'))
+    setBusyId(b.id)
+    setError(null)
+    try {
+      const ends = await adminService.activate(b.id, days)
+      setTold({ b, kind: 'activated', ends })
+      await refreshMemberships()
+      load()
+    } catch (err) {
+      setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  function ownerEmail({ b, kind, ends }: NonNullable<typeof told>) {
+    const values = {
+      name: b.name_en,
+      owner: b.owner_name,
+      address: b.subdomain ? businessAddress(b.subdomain) : APP_ORIGIN,
+      date: ends ? formatDate(ends, lang) : '',
+    }
+    const subject = t(`admin.mail.${kind}Subject`, values)
+    const body = t(`admin.mail.${kind}Body`, values)
+    return `mailto:${encodeURIComponent(b.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  }
+
   async function act(id: string, status: BusinessStatus) {
     let reason: string | undefined
     if (status === 'rejected' || status === 'suspended') {
@@ -117,6 +150,8 @@ export function AdminBusinessesPage() {
     setError(null)
     try {
       await adminService.setStatus(id, status, reason)
+      const row = rows?.find((r) => r.id === id)
+      if (status === 'trial' && row?.status === 'pending_approval') setTold({ b: row, kind: 'approved' })
       await refreshMemberships() // the admin may also own the business just approved
       load()
     } catch (err) {
@@ -146,6 +181,16 @@ export function AdminBusinessesPage() {
       {error && (
         <div className="mb-4">
           <Alert>{error}</Alert>
+        </div>
+      )}
+      {told && (
+        <div className="mb-4">
+          <Alert tone="success">
+            <span>{t(`admin.mail.${told.kind}Done`, { name: told.b.name_en })} </span>
+            <a className="font-semibold underline" href={ownerEmail(told)}>
+              {t('admin.mail.send', { email: told.b.email })}
+            </a>
+          </Alert>
         </div>
       )}
       {rows === null ? (
@@ -212,6 +257,11 @@ export function AdminBusinessesPage() {
                       {t('admin.reject')}
                     </Button>
                   </>
+                )}
+                {b.status !== 'pending_approval' && b.status !== 'rejected' && (
+                  <Button disabled={busyId === b.id} onClick={() => void activate(b)}>
+                    {b.status === 'active' ? t('admin.renew') : t('admin.activate')}
+                  </Button>
                 )}
                 {(b.status === 'trial' || b.status === 'active') && (
                   <Button variant="danger" loading={busyId === b.id} onClick={() => void act(b.id, 'suspended')}>
