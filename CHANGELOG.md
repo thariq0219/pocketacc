@@ -72,6 +72,17 @@
   - Statement of account for customers (on their account page) and suppliers (Suppliers → Statement). Choose a period from one date to another; the statement shows an opening balance, every entry with a running balance, and a closing balance. Print it or share it as a bilingual A4 PDF.
   - Branding: the app header shows only the shop's own logo and name. "Powered by PocketAcc" is in the page footer and on printed documents.
   - Tests: 3 new database tests (153 total), 4 new web tests (123 total).
+
+- Phase 5 offline selling:
+  - Each browser or phone used as a till registers itself as a device (D01, D02 …) the first time the POS opens online. It reserves 50 invoice numbers from the business's normal series and tops them up while online, so offline sales get real, unique invoice numbers.
+  - The POS keeps working without a connection: products, barcodes, prices and customers come from a copy on the device (refreshed every 10 minutes while online). A completed sale is saved on the device together with its invoice number in one step, and the receipt prints (80 mm, 58 mm or A4) at once. Cash offline does not need an open drawer.
+  - If the connection drops during payment, the sale is saved on the device with the same id and idempotency key, so it can never be recorded twice.
+  - Sales sync automatically when the connection returns (also on focus and every 30 seconds), with increasing waits after failures. A sale the server refuses is kept and marked "Needs attention"; nothing unsynced is ever deleted. Sales by another cashier on the same device sync when that cashier signs in.
+  - Server: an offline sale keeps the device's price and time. A price that differs from the catalog, a different total, or a device clock that is ahead (server time used) is flagged, not refused. Inactive products and stock levels never block an offline sale. A device sells only for the branch it was registered at.
+  - Offline selling is allowed for 7 days after the device was last online. A device revoked by the owner can no longer sell offline or send sales.
+  - The app opens offline after a reload: the signed-in session, business, permissions, branches, taxes and business details are kept on the device (removed on sign-out; unsynced sales are kept).
+  - Sync center (Sales → Sync center, and a header badge when offline or when sales are waiting): offline sales with their status, retry, export of unsynced sales (JSON), the device's numbers left and offline time left, catalog update, and for owners the list of registered devices with revoke.
+  - Tests: 5 new database tests (158 total), 16 new web tests (139 total).
 ### Fixed
 - Invoices and receipts always print amounts with 3 decimals and thousands separators (e.g. `1,250.500`). Before, some amounts printed as `14.5` or `2`.
 - Printed documents, previews and shared PDFs stay white with dark text while the app is in dark mode.

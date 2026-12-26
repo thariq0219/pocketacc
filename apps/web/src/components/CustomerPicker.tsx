@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AppError } from '../data/api/errors'
+import { AppError, isNetworkError } from '../data/api/errors'
+import { searchCachedCustomers } from '../lib/offline/catalog'
+import { useOnline } from '../lib/offline/hooks'
 import { salesService, type Customer } from '../data/api/sales'
 import type { CartCustomer } from '../domain/cart'
 import { normalizeMobile } from '../domain/validation'
@@ -30,10 +32,22 @@ export function CustomerPicker({
   const [form, setForm] = useState({ name: '', mobile: '', vat_number: '' })
   const [error, setError] = useState('')
   const q = useDebounced(text.trim())
+  const online = useOnline()
+  // Without a connection: the device's copy of the customer list (new customers need a connection).
   const list = useQuery({
-    queryKey: ['customers', businessId, q],
-    queryFn: () => salesService.customers(businessId, q, 20),
+    queryKey: ['customers', businessId, q, online],
+    queryFn: async (): Promise<Pick<Customer, 'id' | 'name' | 'mobile' | 'vat_number' | 'is_active'>[]> => {
+      const cached = async () => (await searchCachedCustomers(businessId, q, 20)).map((c) => ({ ...c, is_active: true }))
+      if (!navigator.onLine) return cached()
+      try {
+        return await salesService.customers(businessId, q, 20)
+      } catch (e) {
+        if (isNetworkError(e)) return cached()
+        throw e
+      }
+    },
     enabled: open && !adding,
+    networkMode: 'always',
   })
 
   const pick = (c: Pick<Customer, 'id' | 'name' | 'mobile' | 'vat_number'>) => {

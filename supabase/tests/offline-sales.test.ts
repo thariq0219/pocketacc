@@ -71,7 +71,7 @@ beforeAll(async () => {
   ownerB = await createUser(db)
   biz = await registerApprovedBusiness(db, owner, admin)
   bizB = await registerApprovedBusiness(db, ownerB, admin)
-  await db.query('update public.subscriptions set max_users = 20 where business_id = $1', [biz])
+  await db.query('update public.subscriptions set max_users = 20, max_branches = 5 where business_id = $1', [biz])
   const token = await as<string>(owner, 'create_invitation', {
     p_business: biz,
     p_email: 'cashier-off@example.test',
@@ -167,9 +167,10 @@ describe('offline sales', () => {
     })
     expect(r.flags).toEqual(['clock_ahead'])
     const date = (
-      await db.query<{ ok: boolean }>('select business_date = app.business_today(business_id) ok from public.sales where id = $1', [
-        r.id,
-      ])
+      await db.query<{ ok: boolean }>(
+        'select business_date = app.business_today(business_id) ok from public.sales where id = $1',
+        [r.id],
+      )
     ).rows[0]
     expect(date.ok).toBe(true)
 
@@ -183,13 +184,22 @@ describe('offline sales', () => {
   it('offline mode needs a registered device of this business and the device time', async () => {
     const d = await as<Device>(ownerB, 'register_device', {
       p_business: bizB,
-      p_branch: (await db.query<{ id: string }>('select id from public.branches where business_id = $1', [bizB])).rows[0]
-        .id,
+      p_branch: (await db.query<{ id: string }>('select id from public.branches where business_id = $1', [bizB])).rows[0].id,
       p_label: 'Other shop',
     })
     await expect(offlineSale(cashier, d.id, 'X')).rejects.toThrow(/device_not_registered/)
     const mine = await as<Device>(cashier, 'register_device', { p_business: biz, p_branch: branch, p_label: 'Mine' })
     await expect(offlineSale(cashier, mine.id, 'X', { device_created_at: null })).rejects.toThrow(/invalid_request/)
+    // A device sells only for the branch it was registered at (its numbers belong to that branch).
+    const second = (
+      await db.query<{ id: string }>(
+        `insert into public.branches (business_id, code, name_en) values ($1, 'B2', 'Second') returning id`,
+        [biz],
+      )
+    ).rows[0].id
+    const other = await as<Device>(owner, 'register_device', { p_business: biz, p_branch: second, p_label: 'B2 till' })
+    const otherPool = await as<Pool>(owner, 'reserve_invoice_numbers', { p_device: other.id, p_count: 1 })
+    await expect(offlineSale(owner, other.id, otherPool.numbers[0])).rejects.toThrow(/device_branch_mismatch/)
     await expect(as(cashier, 'register_device', { p_business: biz, p_branch: branch, p_label: ' ' })).rejects.toThrow(
       /invalid_device_label/,
     )

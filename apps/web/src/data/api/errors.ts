@@ -33,6 +33,12 @@ export function toAppError(err: unknown): AppError {
   if (/email not confirmed/i.test(message)) return new AppError('email_not_confirmed', message)
   if (e?.name === 'TypeError' && /fetch|network/i.test(message)) return new AppError('network', message)
   if (e?.name === 'AuthRetryableFetchError') return new AppError('network', message)
+  // supabase-js reports a failed fetch as a plain error object: "TypeError: Failed to fetch" etc.
+  if (/^(TypeError|AbortError)\b|failed to fetch|networkerror|load failed|fetch failed/i.test(message))
+    return new AppError('network', message)
 
   return new AppError('generic', message)
 }
+
+/** True when the request never reached the server (offline, DNS, dropped connection). */
+export const isNetworkError = (err: unknown) => toAppError(err).key === 'network'

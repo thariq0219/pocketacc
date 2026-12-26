@@ -14,6 +14,8 @@ describe('toAppError', () => {
   })
   it('maps network failures', () => {
     expect(toAppError(new TypeError('Failed to fetch')).key).toBe('network')
+    expect(toAppError({ message: 'TypeError: Failed to fetch', code: '' }).key).toBe('network')
+    expect(toAppError({ message: 'app_error:forbidden' }).key).not.toBe('network')
   })
   it('never leaks raw SQL errors as keys', () => {
     expect(toAppError({ message: 'relation "x" does not exist' }).key).toBe('generic')

@@ -72,8 +72,12 @@ export async function unwrap<R extends { data: unknown; error: unknown }>(p: Pro
 // ---------------------------------------------------------------------------
 export const authService = {
   async getSession(): Promise<Session | null> {
-    const { data } = await supabase.auth.getSession()
-    return data.session
+    const { data, error } = await supabase.auth.getSession()
+    if (data.session) return data.session
+    // Offline with an expired access token: supabase-js keeps the stored session (it cannot be
+    // refreshed yet). Use it so the till opens; nothing reaches the server until it is refreshed.
+    if (!navigator.onLine || error?.name === 'AuthRetryableFetchError') return storedSession()
+    return null
   },
 
   onChange(cb: (session: Session | null) => void): () => void {
@@ -184,4 +188,19 @@ export const adminService = {
       supabase.rpc('admin_set_business_status', { p_business: businessId, p_status: status, p_reason: reason ?? null }),
     )
   },
+}
+
+/** The session supabase-js saved in this browser (used only while offline). */
+function storedSession(): Session | null {
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (!key || !/^sb-.+-auth-token$/.test(key)) continue
+    try {
+      const s = JSON.parse(localStorage.getItem(key) ?? 'null') as Session | null
+      if (s?.access_token && s.user?.id) return s
+    } catch {
+      // not a session
+    }
+  }
+  return null
 }

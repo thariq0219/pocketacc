@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { authService, businessService, type Membership, type Profile } from '../data/api/services'
 import { setLanguage } from '../i18n'
+import { clearSavedData, savedUser, saveUser } from '../lib/offline/persist'
 
 const ACTIVE_KEY = 'pocketacc.activeBusiness'
 
@@ -19,7 +20,18 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null)
 
-const loadUserData = (userId: string) => Promise.all([businessService.myProfile(userId), businessService.myMemberships()])
+/** Profile and memberships; offline, the copy saved at the last successful load. */
+async function loadUserData(userId: string): Promise<[Profile | null, Membership[]]> {
+  try {
+    const [p, m] = await Promise.all([businessService.myProfile(userId), businessService.myMemberships()])
+    void saveUser(userId, { profile: p, memberships: m })
+    return [p, m]
+  } catch (e) {
+    const saved = await savedUser(userId).catch(() => undefined)
+    if (saved) return [saved.profile, saved.memberships]
+    throw e
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -75,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await authService.signOut()
+    await clearSavedData().catch(() => undefined)
     localStorage.removeItem(ACTIVE_KEY)
     setActiveId(null)
   }, [])

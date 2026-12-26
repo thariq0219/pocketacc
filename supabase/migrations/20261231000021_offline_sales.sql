@@ -337,6 +337,9 @@ begin
     if v_device.status <> 'active' then
       perform app.raise_app_error('device_revoked');
     end if;
+    if v_device.branch_id <> v_branch then
+      perform app.raise_app_error('device_branch_mismatch');
+    end if;
     v_dev_at := nullif(p ->> 'device_created_at', '')::timestamptz;
     if v_dev_at is null or nullif(p ->> 'invoice_number', '') is null then
       perform app.raise_app_error('invalid_request');

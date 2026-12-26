@@ -15,5 +15,6 @@ export function SalesNav() {
   if (can('sale.view_all') || can('sale.view_own')) items.push({ to: '/sales', label: t('sales.title'), end: false })
   if (can('proforma.write') || can('sale.view_all')) items.push({ to: '/proformas', label: t('proformas.title'), end: false })
   if (can('customer.write')) items.push({ to: '/customers', label: t('customers.title'), end: false })
+  if (can('sale.create') || can('device.manage')) items.push({ to: '/sync', label: t('sync.title'), end: false })
   return <SubNav items={items} />
 }

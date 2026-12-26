@@ -1,4 +1,4 @@
-﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+﻿import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -78,6 +78,32 @@ vi.mock('../data/api/catalog', () => ({
   },
 }))
 vi.mock('../data/api/purchasing', () => ({ purchasingService: { suppliers: async () => [] } }))
+vi.mock('../data/api/devices', () => ({
+  deviceService: {
+    register: async () => ({ id: 'dev1', device_code: 'D01', offline_max_hours: 168 }),
+    reserveNumbers: async () => ({ status: 'active', offline_max_hours: 168, numbers: ['INV-2026-000050', 'INV-2026-000051'] }),
+    snapshot: async () => ({
+      products: [
+        {
+          id: 'p1',
+          sku: 'CHG-20W',
+          name_en: 'Charger 20W',
+          name_ar: 'شاحن',
+          unit_id: 'pcs',
+          selling_price: '1.050',
+          price_includes_vat: true,
+          tax_code: 'STD',
+          has_variants: false,
+          track_stock: true,
+          open_price: false,
+        },
+      ],
+      variants: [],
+      codes: [{ code: '6291041500213', product_id: 'p1', variant_id: null }],
+      customers: [],
+    }),
+  },
+}))
 
 const business = {
   id: 'biz',
@@ -143,6 +169,14 @@ vi.mock('../data/api/sales', () => ({
 }))
 
 const { PosPage } = await import('./pos')
+const { db } = await import('../lib/offline/db')
+const { localDevice } = await import('../lib/offline/device')
+const { catalogInfo } = await import('../lib/offline/catalog')
+
+function setOnline(on: boolean) {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => on })
+  window.dispatchEvent(new Event(on ? 'online' : 'offline'))
+}
 
 const session = {
   id: 'cs1',
@@ -188,15 +222,85 @@ beforeAll(async () => {
   await i18n.changeLanguage('en')
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  setOnline(true)
+  onlineManager.setOnline(true)
+  cleanup()
+})
 
-beforeEach(() => {
+beforeEach(async () => {
   api.createSale.mockReset()
   api.openSession.mockReset()
   localStorage.clear()
+  await Promise.all([db.items.clear(), db.customers.clear(), db.meta.clear(), db.outbox.clear()])
 })
 
 describe('POS', () => {
+  it('sells without a connection: the sale waits on the device and its receipt prints', async () => {
+    api.openSession.mockResolvedValue(null)
+    const user = userEvent.setup()
+    renderPos()
+    // While online the till registers, reserves invoice numbers and copies the catalog.
+    await waitFor(async () => {
+      expect((await localDevice('biz', 'br1'))?.numbers).toHaveLength(2)
+      expect(await catalogInfo('biz')).toBeDefined()
+    })
+    await screen.findByRole('combobox')
+
+    setOnline(false)
+    expect(await screen.findByText(/Offline: sales are saved on this device/)).toBeInTheDocument()
+    // Offline, cash needs no drawer.
+    expect(screen.queryByText('Open the cash drawer to take cash payments.')).not.toBeInTheDocument()
+    await scanCharger(user)
+
+    const charge = screen.getByRole('button', { name: /^Charge/ })
+    await waitFor(() => expect(charge).toBeEnabled())
+    await user.click(charge)
+    const dialog = await screen.findByRole('dialog', { name: 'Payment' })
+    const tendered = within(dialog).getByLabelText('Cash received')
+    await user.clear(tendered)
+    await user.type(tendered, '2')
+    await user.click(within(dialog).getByRole('button', { name: 'Complete sale' }))
+
+    const done = await screen.findByRole('dialog', { name: 'Sale completed' })
+    expect(within(done).getAllByText('INV-2026-000050').length).toBeGreaterThan(0)
+    expect(within(done).getByText(/Saved on this device/)).toBeInTheDocument()
+    expect(within(done).getByText('0.950')).toBeInTheDocument()
+    expect(await within(done).findByRole('button', { name: 'Print receipt' })).toBeInTheDocument()
+    expect(document.querySelector('.print-root')?.textContent).toContain('شاحن')
+    expect(api.createSale).not.toHaveBeenCalled()
+
+    const queued = await db.outbox.toArray()
+    expect(queued).toHaveLength(1)
+    expect(queued[0]).toMatchObject({ state: 'pending', invoice_number: 'INV-2026-000050', grand_total: '1.050' })
+    expect(queued[0].payload).toMatchObject({
+      offline: true,
+      device_id: 'dev1',
+      invoice_number: 'INV-2026-000050',
+      payments: [{ method: 'cash', amount: '1.050', tendered: '2.000' }],
+    })
+    expect((await localDevice('biz', 'br1'))?.numbers).toEqual(['INV-2026-000051'])
+  })
+
+  it('a dropped connection during payment queues the sale with the same id and key', async () => {
+    api.openSession.mockResolvedValue(session)
+    api.createSale.mockRejectedValue({ message: 'TypeError: Failed to fetch', code: '' })
+    const user = userEvent.setup()
+    renderPos()
+    await waitFor(async () => expect((await localDevice('biz', 'br1'))?.numbers).toHaveLength(2))
+    await scanCharger(user)
+    const charge = screen.getByRole('button', { name: /^Charge/ })
+    await waitFor(() => expect(charge).toBeEnabled())
+    await user.click(charge)
+    const dialog = await screen.findByRole('dialog', { name: 'Payment' })
+    await user.click(within(dialog).getByRole('button', { name: 'Complete sale' }))
+
+    await screen.findByRole('dialog', { name: 'Sale completed' })
+    const sent = api.createSale.mock.calls[0][0]
+    const [queued] = await db.outbox.toArray()
+    expect(queued.payload).toMatchObject({ id: sent.id, idempotency_key: sent.idempotency_key, offline: true })
+  })
+
   it('scans an item, takes cash with change and shows the receipt', async () => {
     api.openSession.mockResolvedValue(session)
     api.createSale.mockResolvedValue({

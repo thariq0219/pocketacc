@@ -8,6 +8,7 @@ import { ACCENTS, setAppearance, storedAccent, storedMode, type Accent, type Mod
 import { useAuth } from './AuthProvider'
 import { useBusinessLogo, usePermissions } from './business'
 import { ScreenLockButton } from '../components/ScreenLock'
+import { SyncBadge } from '../components/OfflineSync'
 
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
@@ -212,6 +213,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 {t('business.switch')}
               </Link>
             )}
+            {active && <SyncBadge businessId={active.business_id} />}
             <ScreenLockButton />
             <AppearanceButton />
             <LanguageToggle />

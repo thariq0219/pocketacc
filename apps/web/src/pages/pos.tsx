@@ -28,8 +28,8 @@ import {
   TextField,
   Th,
 } from '../components/ui'
-import { toAppError } from '../data/api/errors'
-import { salesService, type CashSession, type SaleResult, type SessionSummary } from '../data/api/sales'
+import { AppError, isNetworkError, toAppError } from '../data/api/errors'
+import { salesService, type CashSession, type SaleDetail, type SaleResult, type SessionSummary } from '../data/api/sales'
 import {
   addItem,
   amountValue,
@@ -45,6 +45,13 @@ import {
   type TenderLine,
 } from '../domain/cart'
 import { Money, normalizeDigits } from '../domain/money'
+import { offlineSaleDetail } from '../domain/offlineSale'
+import { localToday } from '../domain/overview'
+import type { PricedCart } from '../domain/pricing'
+import { cachedNames } from '../lib/offline/catalog'
+import { offlineBlock } from '../lib/offline/device'
+import { useLocalDevice, useOfflinePrep, useOnline } from '../lib/offline/hooks'
+import { queueOfflineSale } from '../lib/offline/sync'
 import type { Language } from '../i18n'
 
 const BRANCH_KEY = 'pocketacc.posBranch'
@@ -159,7 +166,7 @@ function PosScreen({
   const [picking, setPicking] = useState(false)
   const [paying, setPaying] = useState(false)
   const [opening, setOpening] = useState(false)
-  const [done, setDone] = useState<SaleResult | null>(null)
+  const [done, setDone] = useState<{ result: SaleResult; detail?: SaleDetail } | null>(null)
   const [autoPrint, setAutoPrint] = useState(() => localStorage.getItem(AUTO_PRINT_KEY) === '1')
 
   const rates = Object.fromEntries((taxes.data ?? []).map((x) => [x.code, x.rate]))
@@ -171,6 +178,11 @@ function PosScreen({
   const ready = taxes.isSuccess && profile.isSuccess && units.isSuccess && Boolean(pos.branchId)
   const canSell = canWrite('sale.create')
   const finished = proformaStatus === 'converted' || proformaStatus === 'cancelled'
+  // Offline selling: keep the device registered, its invoice numbers topped up and the catalog fresh.
+  const online = useOnline()
+  const prepError = useOfflinePrep(businessId, pos.branchId, canSell && !proformaNumber)
+  const device = useLocalDevice(businessId, pos.branchId)
+  const offlineIssue = offlineBlock(device)
 
   const [pricing, setPricing] = useState<CartItemSource | null>(null)
   const onPick = (p: Parameters<Parameters<typeof ProductPicker>[0]['onPick']>[0]) => {
@@ -229,13 +241,27 @@ function PosScreen({
         }
       />
       <SalesNav />
+      {!online && canSell && (
+        <div className="mb-3">
+          {offlineIssue ? (
+            <Alert tone="warning">{t(`errors.${offlineIssue}`)}</Alert>
+          ) : (
+            <Alert tone="info">{t('pos.offlineMode', { count: device?.numbers.length ?? 0 })}</Alert>
+          )}
+        </div>
+      )}
+      {online && prepError && prepError !== 'network' && canSell && (
+        <div className="mb-3">
+          <Alert tone="warning">{t('pos.offlinePrepFailed', { reason: t(`errors.${prepError}`) })}</Alert>
+        </div>
+      )}
       {!pos.loading && !pos.branchId && <Alert>{t('errors.branch_not_in_business')}</Alert>}
       {proformaNumber && (
         <Alert tone={finished ? 'warning' : 'info'}>
           {finished ? t('errors.proforma_already_converted') : t('pos.converting', { number: proformaNumber })}
         </Alert>
       )}
-      {drawer.isSuccess && !drawer.data && requireSession && canSell && (
+      {online && drawer.isSuccess && !drawer.data && requireSession && canSell && (
         <div className="mb-3">
           <Alert tone="warning">{t('pos.sessionRequired')}</Alert>
         </div>
@@ -352,6 +378,8 @@ function PosScreen({
           cart={cart}
           branchId={pos.branchId}
           due={totals.priced.grand_total}
+          priced={totals.priced}
+          rates={rates}
           drawerOpen={Boolean(drawer.data)}
           requireSession={requireSession}
           onOpenDrawer={() => setOpening(true)}
@@ -360,9 +388,9 @@ function PosScreen({
             setPaying(false)
             setPicking(true)
           }}
-          onDone={(r) => {
+          onDone={(result, detail) => {
             setPaying(false)
-            setDone(r)
+            setDone({ result, detail })
           }}
         />
       )}
@@ -370,17 +398,25 @@ function PosScreen({
         {done && (
           <div className="space-y-4">
             <div className="rounded-xl bg-emerald-50 p-4 text-center">
-              <div className="text-sm text-emerald-800">{done.invoice_number}</div>
-              {!Money.of(done.change).isZero() && (
+              <div className="text-sm text-emerald-800">{done.result.invoice_number}</div>
+              {done.detail && <div className="mt-1 text-xs font-medium text-amber-800">{t('pos.savedOffline')}</div>}
+              {!Money.of(done.result.change).isZero() && (
                 <>
                   <div className="mt-1 text-sm text-emerald-800">{t('pos.changeDue')}</div>
                   <div className="text-3xl font-bold text-emerald-900">
-                    <MoneyText value={done.change} />
+                    <MoneyText value={done.result.change} />
                   </div>
                 </>
               )}
             </div>
-            <SalePrint businessId={businessId} saleId={done.id} compact autoPrint={autoPrint} onPrinted={newSale} />
+            <SalePrint
+              businessId={businessId}
+              saleId={done.result.id}
+              detail={done.detail}
+              compact
+              autoPrint={autoPrint}
+              onPrinted={newSale}
+            />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Checkbox
                 label={t('pos.autoPrint')}
@@ -433,6 +469,8 @@ function PaymentModal({
   cart,
   branchId,
   due,
+  priced,
+  rates,
   drawerOpen,
   requireSession,
   onOpenDrawer,
@@ -443,17 +481,21 @@ function PaymentModal({
   cart: Cart
   branchId: string
   due: string
+  priced: PricedCart
+  rates: Record<string, string>
   drawerOpen: boolean
   requireSession: boolean
   onOpenDrawer: () => void
   onChooseCustomer: () => void
   onClose: () => void
-  onDone: (r: SaleResult) => void
+  onDone: (r: SaleResult, offlineDetail?: SaleDetail) => void
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const errorText = useErrorText()
   const { businessId } = useBusiness()
+  const { session } = useAuth()
+  const online = useOnline()
   const [tenders, setTenders] = useState<TenderLine[]>([{ method: 'cash', amount: due }])
   // One id + idempotency key per payment attempt, so a retry after a timeout never sells twice.
   const [ids] = useState(() => ({ id: crypto.randomUUID(), key: crypto.randomUUID() }))
@@ -462,13 +504,16 @@ function PaymentModal({
   const safe = tenders.map((x) => ({ ...x, amount: AMOUNT.test(amountValue(x.amount)) ? amountValue(x.amount) : '0' }))
   const plan = paymentPlan(due, safe)
   const hasCash = plan.payments.some((p) => p.method === 'cash')
-  const needsDrawer = hasCash && requireSession && !drawerOpen
+  // Offline, cash is not tied to a drawer (the server records it when the sale syncs).
+  const needsDrawer = hasCash && requireSession && !drawerOpen && online
   const onCredit = !Money.of(plan.remaining).isZero()
   const blocked = Boolean(plan.error) || needsDrawer || (onCredit && !cart.customer)
 
   const sale = useMutation({
-    mutationFn: () =>
-      salesService.createSale({
+    // Runs without a connection too: the sale is then queued on this device.
+    networkMode: 'always',
+    mutationFn: async (): Promise<{ r: SaleResult; detail?: SaleDetail }> => {
+      const input = {
         id: ids.id,
         idempotency_key: ids.key,
         business_id: businessId,
@@ -479,14 +524,51 @@ function PaymentModal({
         expected_total: due,
         lines: toSaleLines(cart),
         payments: plan.payments,
-      }),
-    onSuccess: async (r) => {
-      await Promise.all([
+      }
+      // Same sale id and idempotency key: if the online attempt did reach the server, the
+      // queued copy is recognised there and never sold twice.
+      const offline = async () => {
+        if (cart.proforma_id) throw new AppError('offline_proforma')
+        const now = new Date()
+        const r = await queueOfflineSale(input, {
+          grand_total: due,
+          change: plan.change,
+          user_id: session?.user.id ?? '',
+          now,
+        })
+        const names = await cachedNames(businessId, cart.lines)
+        const detail = offlineSaleDetail({
+          id: r.id,
+          invoice_number: r.invoice_number,
+          business_id: businessId,
+          branch_id: branchId,
+          created_at: now.toISOString(),
+          business_date: localToday(now),
+          cart,
+          priced,
+          rates,
+          plan,
+          names,
+        })
+        return { r, detail }
+      }
+      if (!navigator.onLine) return offline()
+      try {
+        return { r: await salesService.createSale(input) }
+      } catch (e) {
+        if (isNetworkError(e)) return offline()
+        throw e
+      }
+    },
+    onSuccess: async ({ r, detail }) => {
+      const refresh = Promise.all([
         qc.invalidateQueries({ queryKey: ['sales', businessId] }),
         refreshStock(qc, businessId),
         qc.invalidateQueries({ queryKey: ['proformas', businessId] }),
       ])
-      onDone(r)
+      // Offline, refetches wait for the connection: do not hold the receipt for them.
+      if (!detail) await refresh
+      onDone(r, detail)
     },
     onError: async (e) => {
       if (toAppError(e).key === 'totals_mismatch') await qc.invalidateQueries({ queryKey: ['picker', businessId] })

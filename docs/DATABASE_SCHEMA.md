@@ -84,9 +84,10 @@ Index: `unique(lower(email))` among non-rejected businesses, and `unique(mobile)
 - `unique(business_id, doc_type, scope_key, period)`
 - Advanced only inside `app.next_document_number()` / `app.reserve_number_block()` with `SELECT … FOR UPDATE`
 
-### number_blocks
-`id, business_id, device_id, doc_type, scope_key, period, range_start, range_end, last_used, status ('active','exhausted','closed_unused'), reserved_at, closed_at`
-- A device's offline numbers come from its active block. Unused ranges are kept for audit
+### device_number_pool (built in Phase 5, replaces number_blocks)
+`business_id, device_id, doc_type ('invoice'), number, reserved_at, used_sale_id, used_at`, primary key `(business_id, doc_type, number)`
+- `reserve_invoice_numbers(device, count)` tops a device up to `count` unused numbers taken from the normal series with `app.next_document_number()`, so all invoices share one sequence.
+- An offline `create_sale` must use an unused number of its own device; the row is then marked used. Members can read the pool (RLS); only the RPCs write it.
 
 ## 4. Catalog
 

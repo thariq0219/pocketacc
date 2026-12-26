@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { Suspense, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -10,10 +10,8 @@ import { AcceptInvitePage, DashboardPage, OnboardingPage, PendingView, SelectBus
 import { AuthProvider, useAuth } from './AuthProvider'
 import * as Pages from './lazyPages'
 import { ScreenLockGate } from '../components/ScreenLock'
-
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
-})
+import { OfflineRunner } from '../components/OfflineSync'
+import { queryClient } from './queryClient'
 
 /** Signed in + approved business + page loaded lazily. */
 const biz = (page: ReactNode) => (
@@ -155,11 +153,13 @@ export default function App() {
             <Route path="/proformas/:id" element={biz(<Pages.ProformaEditorPage />)} />
             <Route path="/customers" element={biz(<Pages.CustomersPage />)} />
             <Route path="/customers/:id" element={biz(<Pages.CustomerAccountPage />)} />
+            <Route path="/sync" element={biz(<Pages.SyncCenterPage />)} />
             <Route path="/team" element={biz(<Pages.TeamPage />)} />
             <Route path="/settings" element={biz(<Pages.SettingsPage />)} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <ScreenLockGate />
+          <OfflineRunner />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

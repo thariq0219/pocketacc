@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBranches, useBusiness, useBusinessLogo, useBusinessProfile } from '../app/business'
-import { salesService, type ReceiptPaper } from '../data/api/sales'
+import { salesService, type ReceiptPaper, type SaleDetail } from '../data/api/sales'
 import { branchLabel, buildReceipt, type ReceiptModel } from '../domain/receipt'
 import { elementToPdf, shareOrDownload } from '../lib/pdf'
 import { A4Invoice, PrintDocument, PrintPortal } from './Receipt'
@@ -153,16 +153,18 @@ export function DocumentPrint({
   )
 }
 
-/** Loads a sale and shows its receipt / invoice ready to print. */
+/** Loads a sale and shows its receipt / invoice ready to print (`detail`: a sale made offline). */
 export function SalePrint({
   businessId,
   saleId,
+  detail,
   compact,
   autoPrint,
   onPrinted,
 }: {
   businessId: string
   saleId: string
+  detail?: SaleDetail
   compact?: boolean
   autoPrint?: boolean
   onPrinted?: () => void
@@ -170,11 +172,12 @@ export function SalePrint({
   const errorText = useErrorText()
   const business = useBusinessProfile(businessId)
   const branches = useBranches(businessId)
-  const sale = useQuery({ queryKey: ['sale', saleId], queryFn: () => salesService.sale(saleId) })
-  if (sale.isError) return <Alert>{errorText(sale.error)}</Alert>
+  const sale = useQuery({ queryKey: ['sale', saleId], queryFn: () => salesService.sale(saleId), enabled: !detail })
+  const data = detail ?? sale.data
+  if (!detail && sale.isError) return <Alert>{errorText(sale.error)}</Alert>
   if (business.isError) return <Alert>{errorText(business.error)}</Alert>
-  if (!sale.data || !business.data) return <Spinner />
-  const branch = branches.data?.find((b) => b.id === sale.data.header.branch_id)
-  const model = buildReceipt(sale.data, business.data, branch ? branchLabel(branch) : '')
+  if (!data || !business.data) return <Spinner />
+  const branch = branches.data?.find((b) => b.id === data.header.branch_id)
+  const model = buildReceipt(data, business.data, branch ? branchLabel(branch) : '')
   return <DocumentPrint model={model} compact={compact} autoPrint={autoPrint} onPrinted={onPrinted} />
 }

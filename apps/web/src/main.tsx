@@ -6,6 +6,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import App from './app/App'
+import { startQueryCache } from './app/queryClient'
 import { applyAppearance, watchSystemMode } from './app/theme'
 
 // Service worker: caches the app shell so the PWA opens offline. Updates apply on next load.
@@ -15,8 +16,11 @@ registerSW({ immediate: true })
 applyAppearance()
 watchSystemMode()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// Data saved for offline use is restored before the first render (so the till opens offline).
+void startQueryCache().finally(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 )

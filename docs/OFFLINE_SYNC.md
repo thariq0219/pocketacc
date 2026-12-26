@@ -1,6 +1,6 @@
 # Offline-First and Synchronization Design
 
-> Status: **Phase 1 – draft for review.** Not implemented. Offline support is a critical requirement (spec §13).
+> Status: **Phase 5 – built 2026-12-26** (see §10 for what was implemented and how it differs from this design). Offline support is a critical requirement (spec §13).
 
 ## 1. Goals (the strict rules, restated)
 1. Never lose an offline sale. 2. Never create duplicate invoices. 3. Never deduct stock twice. 4. Never silently overwrite conflicts. 5. Never rely only on device timestamps. 6. Keep both device and server timestamps. 7. Manual retry. 8. Keep failed items. 9. Several offline devices. 10. Reconcile negative stock correctly.
@@ -95,3 +95,19 @@ The response is processed by the client, which marks each item according to its 
 
 ## 9. Test scenarios
 See [TESTING.md §6](TESTING.md). Each rule in §1 maps to at least one automated test.
+
+## 10. As built (Phase 5)
+
+| Design item | Implementation |
+|---|---|
+| Dexie stores | `items` (one row per sellable product or variant, with its codes), `customers`, `meta` (devices, catalog time, saved app data), `outbox`. Code: `apps/web/src/lib/offline/` |
+| Catalog sync | Full snapshot of active products, variants, codes and customers while online, at most every 10 minutes (`deviceService.snapshot`). Delta sync is left for when catalogs grow past ~20k items |
+| Number blocks | `device_number_pool`: each device holds up to 50 unused numbers taken from the business's normal invoice series (`reserve_invoice_numbers`). No emergency series: when the pool is empty offline, selling stops with a clear message. Numbers of a revoked device stay unused (a recorded gap) |
+| `sync_ingest` | Not a separate batch RPC: each queued sale is sent to `create_sale` with `offline: true`, `device_id`, `device_created_at` and `invoice_number`. The existing idempotency key makes every retry safe |
+| Clock rules | Device time more than 10 minutes ahead: server time is used and `clock_ahead` is flagged. The business date comes from the device time in the business time zone |
+| Prices | Device price stands; `price_differs` and `total_mismatch` are flagged and `totals_verified` is false on a mismatch. Inactive products and the discount permission are not re-checked for offline sales |
+| States | pending → synchronizing → synced / failed (network, retried with backoff 2 s … 5 min) / requires_attention (refused by the server; retried only by hand). Boot resets synchronizing to pending; synced rows older than 30 days are removed |
+| Offline period | 168 hours (7 days) after the last successful contact with the server |
+| Cashier | The server records the signed-in user as cashier, so a sale syncs only when the user who made it is signed in |
+| Offline start | The supabase session (even with an expired access token), profile, memberships, permissions, branches, taxes, units and business profile are restored from the device. Cleared on sign-out |
+| Not yet built | New customers offline, offline returns, local projected stock, conflict screens beyond "needs attention", server-side `sync_events` table, Background Sync API |

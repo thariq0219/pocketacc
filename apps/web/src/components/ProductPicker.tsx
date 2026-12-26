@@ -3,9 +3,14 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocalName } from '../app/business'
 import { catalogService, type ProductDetail, type ProductListItem } from '../data/api/catalog'
-import { toAppError } from '../data/api/errors'
+import { isNetworkError, toAppError } from '../data/api/errors'
+import { lookupCached, searchCached } from '../lib/offline/catalog'
+import type { CachedItem } from '../lib/offline/db'
+import { useOnline } from '../lib/offline/hooks'
 import { useDebounced } from './hooks'
 import { Code } from './ui'
+
+type Hit = { kind: 'online'; p: ProductListItem } | { kind: 'cached'; item: CachedItem }
 
 export interface PickedItem {
   product_id: string
@@ -23,6 +28,7 @@ export interface PickedItem {
 /**
  * Search box for adding products to a document. Typing searches name/SKU; pressing Enter
  * with a scanned barcode or SKU picks the exact match. Variant products ask for the variant.
+ * Without a connection it searches the device's copy of the catalog (each variant is its own row).
  */
 export function ProductPicker({
   businessId,
@@ -41,19 +47,49 @@ export function ProductPicker({
   const [text, setText] = useState('')
   const [variantsOf, setVariantsOf] = useState<ProductDetail | null>(null)
   const [error, setError] = useState('')
+  const [cachedChoices, setCachedChoices] = useState<CachedItem[] | null>(null)
   const q = useDebounced(text.trim())
+  const online = useOnline()
 
   const results = useQuery({
-    queryKey: ['picker', businessId, q],
-    queryFn: () => catalogService.search(businessId, { query: q, limit: 10 }),
+    queryKey: ['picker', businessId, q, online],
+    queryFn: async (): Promise<Hit[]> => {
+      const cached = async () => (await searchCached(businessId, q, 10)).map((item): Hit => ({ kind: 'cached', item }))
+      if (!navigator.onLine) return cached()
+      try {
+        const r = await catalogService.search(businessId, { query: q, limit: 10 })
+        return r.items.map((p): Hit => ({ kind: 'online', p }))
+      } catch (e) {
+        if (isNetworkError(e)) return cached()
+        throw e
+      }
+    },
     enabled: q.length >= 2,
+    networkMode: 'always',
   })
-  const items = (results.data?.items ?? []).filter((p) => !stockOnly || p.track_stock)
+  const hits = (results.data ?? []).filter((h) => !stockOnly || (h.kind === 'online' ? h.p.track_stock : h.item.track_stock))
 
   const reset = () => {
     setText('')
     setVariantsOf(null)
+    setCachedChoices(null)
     setError('')
+  }
+
+  const chooseCached = (i: CachedItem) => {
+    onPick({
+      product_id: i.product_id,
+      variant_id: i.variant_id,
+      sku: i.sku,
+      label: i.product_en ? `${name(i.product_en, i.product_ar)} – ${name(i.name_en, i.name_ar)}` : name(i.name_en, i.name_ar),
+      purchase_price: null,
+      tax_code: i.tax_code,
+      selling_price: i.selling_price,
+      price_includes_vat: i.price_includes_vat,
+      unit_id: i.unit_id,
+      open_price: i.open_price,
+    })
+    reset()
   }
 
   const choose = async (p: ProductListItem, variantId: string | null = null) => {
@@ -97,10 +133,20 @@ export function ProductPicker({
     reset()
   }
 
+  const pick = (h: Hit) => (h.kind === 'online' ? void choose(h.p) : chooseCached(h.item))
+
   // Enter = scanner: exact barcode/SKU first, otherwise the single search result.
   const onEnter = async () => {
     const code = text.trim()
     if (!code) return
+    const offlineLookup = async () => {
+      const found = (await lookupCached(businessId, code)).filter((i) => !stockOnly || i.track_stock)
+      if (found.length === 1) return chooseCached(found[0])
+      if (found.length > 1) return setCachedChoices(found)
+      if (hits.length === 1) return pick(hits[0])
+      setError(t('products.notFound'))
+    }
+    if (!navigator.onLine) return offlineLookup()
     try {
       const hit = await catalogService.lookup(businessId, code)
       if (hit) {
@@ -124,9 +170,10 @@ export function ProductPicker({
         })
         return reset()
       }
-      if (items.length === 1) return void choose(items[0])
+      if (hits.length === 1) return pick(hits[0])
       setError(t('products.notFound'))
     } catch (e) {
+      if (isNetworkError(e)) return offlineLookup()
       setError(t(`errors.${toAppError(e).key}`))
     }
   }
@@ -143,6 +190,7 @@ export function ProductPicker({
         onChange={(e) => {
           setText(e.target.value)
           setVariantsOf(null)
+          setCachedChoices(null)
           setError('')
         }}
         onKeyDown={(e) => {
@@ -156,7 +204,7 @@ export function ProductPicker({
         autoComplete="off"
         className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100 sm:text-sm"
         role="combobox"
-        aria-expanded={items.length > 0 || Boolean(variantsOf)}
+        aria-expanded={hits.length > 0 || Boolean(variantsOf) || Boolean(cachedChoices)}
         aria-controls={`${id}-list`}
       />
       {error && (
@@ -164,7 +212,7 @@ export function ProductPicker({
           {error}
         </p>
       )}
-      {(variantsOf || (q.length >= 2 && items.length > 0)) && (
+      {(variantsOf || cachedChoices || (q.length >= 2 && hits.length > 0)) && (
         <ul
           id={`${id}-list`}
           role="listbox"
@@ -185,21 +233,38 @@ export function ProductPicker({
                     </button>
                   </li>
                 ))
-            : items.map((p) => (
-                <li key={p.id} role="option" aria-selected={false}>
-                  <button
-                    type="button"
-                    className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-start text-sm hover:bg-slate-50"
-                    onClick={() => void choose(p)}
-                  >
-                    <span>
-                      {name(p.name_en, p.name_ar)}
-                      {p.has_variants && <span className="ms-2 text-xs text-slate-500">({t('products.variants')})</span>}
-                    </span>
-                    <Code>{p.sku}</Code>
-                  </button>
-                </li>
-              ))}
+            : (cachedChoices ? cachedChoices.map((item): Hit => ({ kind: 'cached', item })) : hits).map((h) =>
+                h.kind === 'online' ? (
+                  <li key={h.p.id} role="option" aria-selected={false}>
+                    <button
+                      type="button"
+                      className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-start text-sm hover:bg-slate-50"
+                      onClick={() => void choose(h.p)}
+                    >
+                      <span>
+                        {name(h.p.name_en, h.p.name_ar)}
+                        {h.p.has_variants && <span className="ms-2 text-xs text-slate-500">({t('products.variants')})</span>}
+                      </span>
+                      <Code>{h.p.sku}</Code>
+                    </button>
+                  </li>
+                ) : (
+                  <li key={h.item.key} role="option" aria-selected={false}>
+                    <button
+                      type="button"
+                      className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-start text-sm hover:bg-slate-50"
+                      onClick={() => chooseCached(h.item)}
+                    >
+                      <span>
+                        {h.item.product_en
+                          ? `${name(h.item.product_en, h.item.product_ar)} – ${name(h.item.name_en, h.item.name_ar)}`
+                          : name(h.item.name_en, h.item.name_ar)}
+                      </span>
+                      <Code>{h.item.sku}</Code>
+                    </button>
+                  </li>
+                ),
+              )}
         </ul>
       )}
     </div>
