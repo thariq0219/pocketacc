@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBranches, useBusiness, useLocalName } from '../app/business'
 import { AppLayout } from '../app/layouts'
@@ -23,6 +23,8 @@ import { supabase } from '../data/api/supabaseClient'
 import { unwrap } from '../data/api/services'
 import type { MenuGroup } from '../domain/menu'
 import { useMenu } from '../lib/offline/menu'
+import { HELPER_DOWNLOAD, helperStatus, printTicket } from '../lib/print/helper'
+import type { KitchenPrinter } from '../data/api/restaurant'
 import { CatalogNav } from './products'
 
 const PRICE = /^\d{1,4}(\.\d{1,3})?$/
@@ -337,6 +339,7 @@ export function KitchenStationsCard() {
           {t('restaurant.addStation')}
         </Button>
       </div>
+      <HelperStatus />
       {(branches.data?.length ?? 0) > 1 && (
         <div className="mt-3 max-w-xs">
           <SelectField label={t('pos.branchLabel')} value={branch} onChange={(e) => setBranchId(e.target.value)}>
@@ -369,9 +372,12 @@ export function KitchenStationsCard() {
                   {printer ? `${printer.host}:${printer.port} · ${printer.paper_width} mm` : t('restaurant.noPrinter')}
                 </div>
               </div>
-              <Button variant="ghost" onClick={() => setEditing(s)}>
-                {t('common.edit')}
-              </Button>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Button variant="ghost" onClick={() => setEditing(s)}>
+                  {t('common.edit')}
+                </Button>
+                {printer && s.is_active && <TestPrint station={s.name} printer={printer} />}
+              </div>
             </li>
           )
         })}
@@ -532,5 +538,77 @@ function StationModal({
         </div>
       </form>
     </Modal>
+  )
+}
+
+/** Whether the PocketAcc Print helper runs on this PC, with the download when it does not. */
+function HelperStatus() {
+  const { t } = useTranslation()
+  const [status, setStatus] = useState<{ ok: boolean; version?: string } | null>(null)
+  const check = () => {
+    setStatus(null)
+    void helperStatus().then(setStatus)
+  }
+  useEffect(() => {
+    void helperStatus().then(setStatus)
+  }, [])
+  if (!status) return <p className="mt-3 text-sm text-slate-500">{t('restaurant.helperChecking')}</p>
+  if (status.ok)
+    return <p className="mt-3 text-sm text-emerald-700">{t('restaurant.helperOk', { version: status.version ?? '' })}</p>
+  return (
+    <div className="mt-3">
+      <Alert tone="warning">
+        <p>{t('restaurant.helperMissing')}</p>
+        <ol className="mt-1 list-decimal ps-5">
+          <li>
+            <a href={HELPER_DOWNLOAD} className="font-semibold underline">
+              {t('restaurant.helperDownload')}
+            </a>
+          </li>
+          <li>{t('restaurant.helperRun')}</li>
+          <li>{t('restaurant.helperAllow')}</li>
+        </ol>
+        <Button variant="secondary" className="mt-2" onClick={check}>
+          {t('restaurant.helperCheckAgain')}
+        </Button>
+      </Alert>
+    </div>
+  )
+}
+
+function TestPrint({ station, printer }: { station: string; printer: KitchenPrinter }) {
+  const { t } = useTranslation()
+  const [state, setState] = useState<'idle' | 'busy' | 'ok' | string>('idle')
+  const run = async () => {
+    setState('busy')
+    try {
+      await printTicket(
+        printer,
+        {
+          station,
+          orderNumber: '0',
+          orderType: null,
+          orderRef: t('restaurant.testTicket'),
+          invoice: 'TEST',
+          at: new Date(),
+          lines: [{ product_id: 'test', qty: '1', name: 'PocketAcc', name_ar: 'تجربة الطباعة', options: [], note: null }],
+        },
+        (type) => t(`restaurant.types.${type}`),
+      )
+      setState('ok')
+    } catch (e) {
+      setState(e instanceof Error ? e.message : 'print_failed')
+    }
+  }
+  return (
+    <div className="text-end text-xs">
+      <Button variant="secondary" disabled={state === 'busy'} onClick={() => void run()}>
+        {t('restaurant.testPrint')}
+      </Button>
+      {state === 'ok' && <div className="text-emerald-700">{t('restaurant.printed')}</div>}
+      {state !== 'idle' && state !== 'busy' && state !== 'ok' && (
+        <div className="text-red-700">{t(`restaurant.printErrors.${state}`)}</div>
+      )}
+    </div>
   )
 }

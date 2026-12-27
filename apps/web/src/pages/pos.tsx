@@ -14,6 +14,9 @@ import { ProductPicker, type PickerHandle } from '../components/ProductPicker'
 import { ProformaOneOffs } from '../components/ProformaOneOffs'
 import { QuickAddModal } from '../components/QuickAddModal'
 import { OrderTypeBar, RestaurantMenu, type MenuPick } from '../components/RestaurantMenu'
+import { KitchenPrintStatus } from '../components/KitchenPrint'
+import { orderTickets } from '../lib/print/orderTickets'
+import type { StationJob } from '../lib/print/kitchen'
 import { SalesNav } from '../components/SalesNav'
 import { SalePrint } from '../components/SalePrint'
 import {
@@ -181,7 +184,12 @@ function PosScreen({
   const [picking, setPicking] = useState(false)
   const [paying, setPaying] = useState(false)
   const [opening, setOpening] = useState(false)
-  const [done, setDone] = useState<{ result: SaleResult; detail?: SaleDetail; order?: string } | null>(null)
+  const [done, setDone] = useState<{
+    result: SaleResult
+    detail?: SaleDetail
+    order?: string
+    kitchen?: StationJob[]
+  } | null>(null)
   const [autoPrint, setAutoPrint] = useState(() => localStorage.getItem(AUTO_PRINT_KEY) === '1')
 
   const rates = Object.fromEntries((taxes.data ?? []).map((x) => [x.code, x.rate]))
@@ -493,6 +501,18 @@ function PosScreen({
           onDone={(result, detail, orderNumber) => {
             setPaying(false)
             setDone({ result, detail, order: orderNumber })
+            // Restaurant: kitchen tickets per station, printed through the helper (works offline).
+            if (restaurant && menu.data) {
+              const paid = { ...cart, order }
+              void orderTickets({
+                businessId,
+                branchId: pos.branchId,
+                cart: paid,
+                menu: menu.data,
+                invoice: result.invoice_number,
+                orderNumber: orderNumber ?? null,
+              }).then((kitchen) => setDone((d) => (d && d.result.id === result.id ? { ...d, kitchen } : d)))
+            }
           }}
         />
       )}
@@ -517,6 +537,7 @@ function PosScreen({
                 </>
               )}
             </div>
+            {done.kitchen && <KitchenPrintStatus key={done.result.id} jobs={done.kitchen} />}
             <SalePrint
               businessId={businessId}
               saleId={done.result.id}

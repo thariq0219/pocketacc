@@ -14,7 +14,8 @@ Set by the till, so they work offline: a daily counter per device, starting at 1
 
 ## Printing to network printers
 A web page cannot open a connection to a printer's IP address, so a small **PocketAcc Print** helper runs on the counter PC (Windows first):
-- listens only on `127.0.0.1`, accepts requests only from `https://*.pocketacc.app` pages, and only forwards to private-network addresses (192.168.x, 10.x, 172.16–31.x) on the printer port;
+- listens only on `127.0.0.1:17777`, accepts requests only from `https://pocketacc.app` and `https://<name>.pocketacc.app` pages, and only forwards to private-network IPv4 addresses (192.168.x, 10.x, 172.16–31.x) on raw printing ports 9100–9109;
+- installs itself on first run (copies to `%LOCALAPPDATA%\PocketAcc`, starts at sign-in through the user's Run key; `-uninstall` removes it) and logs to `print.log` there;
 - needs no internet, so kitchen tickets print during an outage;
 - the app renders each ticket as an image (so Arabic prints on printers without Arabic fonts) and sends ESC/POS raster data through the helper.
 
@@ -27,4 +28,6 @@ Limits of version 1: the till must be a Windows PC (the helper does not run on A
 ## Build steps
 1. Database (migration 40): editions, options, stations, order details. **Done.**
 2. Screens: menu options, product options, kitchen stations in Settings, restaurant till (tiles, options, notes, order type, order number), receipt with order number. **Done.**
-3. Print helper and ticket printing: ESC/POS raster rendering, kitchen tickets per station, test print, reprint from the sale.
+3. Print helper and ticket printing: ESC/POS raster rendering, kitchen tickets per station, test print, print again after a failure. **Done.** The helper is in `tools/print-helper` (Go, built and tested by `.github/workflows/print-helper.yml`); a tag `print-helper-vX.Y.Z` publishes `pocketacc-print.exe` as a GitHub release, which the app links to.
+
+Later: reprint kitchen tickets from a past sale; receipts through the helper (no print window); Android tills.
