@@ -38,9 +38,24 @@ Checked on every CI run by `security-invariants.test.ts`, unless noted:
 - Pipeline (CI): no secret keys in the built bundle, gitleaks on every push, CodeQL weekly and on push, Dependabot.
 - Live (2026-12-27): the new admin RPCs refuse a signed-out caller (`42501`).
 
+## 3b. ZAP baseline, first run (2026-12-27)
+
+There were **no failures** on either site: app.pocketacc.app passed 63 rules with 7 warnings, and pocketacc.app passed 64 rules with 6 warnings. Every warning was reviewed:
+
+| Rule | Where | Decision |
+|---|---|---|
+| 10015 Re-examine Cache-control | both | Accepted: hashed static assets are cached on purpose; pages and the service worker are revalidated. |
+| 10027 Suspicious comments | both | Accepted: words such as "user" or "select" inside minified library code, not secrets. |
+| 10055 CSP: style-src 'unsafe-inline' | app | Accepted for now: React style attributes (theme colours, logo sizes). It does not allow scripts. Revisit when the theme moves to classes only. |
+| 10055 CSP: directive with no fallback | site | The marketing site has only the `frame-ancestors` header. This is finding F4: add a full CSP once its inline script moves to a file. |
+| 10094 Base64 disclosure | both | Accepted: data URIs and hashed file names in the bundle, no credentials (CI also checks the bundle for secret keys). |
+| 10109 Modern web application | app | Informational. |
+| 90004 Cross-Origin-Embedder-Policy missing | both | Accepted: COEP would block the business logos and icons served from Supabase Storage, and the app needs no cross-origin isolation. |
+| 90005 Sec-Fetch-Dest missing | both | Informational: this rule looks at the scanner's own requests, not at the site. |
+
 ## 4. Still to do in Phase 8
 
-1. **ZAP baseline:** `.github/workflows/zap.yml` scans `app.pocketacc.app` and `pocketacc.app` weekly (passive only) and on demand. Review the first report and fix or record each alert here.
+1. **ZAP baseline:** runs weekly (`.github/workflows/zap.yml`). First report reviewed above. Check new warnings after each run.
 2. **Backup restore drill:** restore the latest encrypted backup into a scratch Supabase project or a local database. Then run the reconciliation tests' row counts against it and record how long it took (RPO / RTO in BACKUP_RECOVERY.md).
 3. **Performance and offline stress:**
    - 10k products are already measured.
