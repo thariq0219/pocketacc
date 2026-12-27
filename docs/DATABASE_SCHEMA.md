@@ -347,3 +347,9 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 
 ## Simple accounts reads (migration 37)
 - `grant select on daily_sales, expense_categories to authenticated`. The screens read them directly; their RLS policies (from migration 27) decide which rows are returned.
+
+## Bill suppliers and VAT numbers (migration 38)
+- `suppliers.is_system`: one built-in "Paid directly" supplier per business (unique partial index) for costs recorded without one. It is left out of the supplier-name uniqueness, users cannot change it (update policy), and the app does not list it.
+- `save_bill`: with no `supplier_id` and no `supplier_name`, the bill must be paid now (`supplier_needed_unpaid`) and carry no VAT (`supplier_needed_vat`). It goes to the built-in supplier.
+- `save_bill`: VAT above zero needs the supplier's VAT number. `supplier_vat_number` (spaces removed, upper case) is saved on a supplier that has none and never overwrites one. Errors: `supplier_vat_number_required`, `invalid_vat_number`.
+- `app.is_valid_vat_number(text)`: 5–20 letters and digits, and Omani numbers (`OM…`) must be `OM` plus 10 digits. `suppliers.vat_number` is checked with it for new and changed rows (constraint `supplier_vat_number_format`, `not valid` so older rows stay as they are).

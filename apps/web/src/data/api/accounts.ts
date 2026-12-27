@@ -41,6 +41,8 @@ export interface Bill {
 }
 
 export interface BillInput {
+  /** Saved on the supplier when it has no VAT number yet; needed when the bill has VAT. */
+  supplier_vat_number?: string
   business_id: string
   branch_id: string
   supplier_id?: string

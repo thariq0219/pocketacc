@@ -149,9 +149,18 @@ export function secured(res) {
   return out
 }
 
+/** The marketing site has no meta CSP of its own: a complete policy (no inline scripts, nothing third-party). */
+export const SITE_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; " +
+  "connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'"
+
 export default {
   async fetch(request, env) {
-    return secured(await route(request, env))
+    const res = secured(await route(request, env))
+    if (new URL(request.url).hostname === SITE && (res.headers.get('content-type') ?? '').includes('text/html')) {
+      res.headers.set('content-security-policy', SITE_CSP)
+    }
+    return res
   },
 }
 

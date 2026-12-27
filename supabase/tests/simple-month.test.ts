@@ -54,6 +54,7 @@ beforeAll(async () => {
         business_id: biz,
         branch_id: branch,
         supplier_name: name,
+        supplier_vat_number: 'OM1100000001',
         invoice_date: date,
         category_id: await category(code),
         net,

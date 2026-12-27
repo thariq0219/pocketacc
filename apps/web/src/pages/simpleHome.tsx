@@ -57,7 +57,10 @@ export function SimpleHome() {
   )
   const unpaid = (bills.data ?? []).filter((b) => b.status === 'posted' && !b.paid_method).length
   const recent = (bills.data ?? []).filter((b) => b.status === 'posted').slice(0, 5)
-  const supplierName = (id: string) => suppliers.data?.find((s) => s.id === id)?.name ?? '—'
+  const supplierName = (id: string) => {
+    const s = suppliers.data?.find((x) => x.id === id)
+    return s?.is_system ? t('bills.paidDirectly') : (s?.name ?? '—')
+  }
   const weekday = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-OM' : 'en-GB', { weekday: 'short', timeZone: 'UTC' })
   const dayNum = (d: string) => Number(d.slice(8))
 

@@ -42,7 +42,7 @@ import {
 } from '../data/api/purchasing'
 import { lineAmounts, parseDecimal, sumLines } from '../domain/lines'
 import { Money } from '../domain/money'
-import { normalizeMobile } from '../domain/validation'
+import { normalizeMobile, normalizeVatNumber, validVatNumber } from '../domain/validation'
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
 
@@ -89,12 +89,16 @@ export function SuppliersPage() {
   const [voucher, setVoucher] = useState<string | null>(null)
   const [error, setError] = useState('')
   const balanceOf = (id: string) => balances.data?.find((b) => b.supplier_id === id)
+  // The built-in "Paid directly" supplier holds costs recorded without one; it is not a real supplier.
+  const listed = (suppliers.data ?? []).filter((s) => !s.is_system)
 
   const save = useMutation({
     mutationFn: async () => {
       const f = edit!
       const mobile = f.mobile ? normalizeMobile(f.mobile) : null
       if (f.mobile && !mobile) throw new AppError('invalid_mobile')
+      const vatNumber = normalizeVatNumber(f.vat_number ?? '')
+      if (vatNumber && !validVatNumber(vatNumber)) throw new AppError('invalid_vat_number')
       await purchasingService.saveSupplier({
         id: f.id,
         business_id: businessId,
@@ -102,7 +106,7 @@ export function SuppliersPage() {
         contact_person: f.contact_person?.trim() || null,
         mobile,
         email: f.email?.trim() || null,
-        vat_number: f.vat_number?.trim() || null,
+        vat_number: vatNumber || null,
         payment_terms_days: Number(f.payment_terms_days || 0),
         notes: f.notes?.trim() || null,
         is_active: f.is_active,
@@ -142,7 +146,7 @@ export function SuppliersPage() {
       <PurchasingNav />
       {suppliers.isPending ? (
         <Spinner />
-      ) : suppliers.data?.length === 0 ? (
+      ) : listed.length === 0 ? (
         <EmptyState>{t('suppliers.empty')}</EmptyState>
       ) : (
         <Table>
@@ -156,7 +160,7 @@ export function SuppliersPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {suppliers.data?.map((s) => {
+            {listed.map((s) => {
               const b = balanceOf(s.id)
               return (
                 <tr key={s.id}>
@@ -749,7 +753,7 @@ function HeaderFields({
         <SelectField label={t('purchasing.supplier')} value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required>
           <option value="">{t('purchasing.chooseSupplier')}</option>
           {suppliers.data
-            ?.filter((s) => s.is_active || s.id === supplierId)
+            ?.filter((s) => !s.is_system && (s.is_active || s.id === supplierId))
             .map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}

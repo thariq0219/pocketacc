@@ -25,6 +25,12 @@ export const mobileSchema = z
   .transform((v) => normalizeMobile(v))
   .refine((v) => E164.test(v), 'invalid_mobile')
 
+/** A VAT number as stored: no spaces, upper case. */
+export const normalizeVatNumber = (v: string) => normalizeDigits(v).replace(/\s/g, '').toUpperCase()
+
+/** Oman: OM followed by 10 digits. Other GCC numbers: 5–20 letters and digits (the database checks the same). */
+export const validVatNumber = (v: string) => /^[0-9A-Z]{5,20}$/.test(v) && (!v.startsWith('OM') || /^OM\d{10}$/.test(v))
+
 export const emailSchema = z.string().trim().min(1, 'required').email('invalid_email').max(254)
 
 export const passwordSchema = z

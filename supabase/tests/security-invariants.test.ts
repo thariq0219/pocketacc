@@ -13,6 +13,25 @@ const list = async (sql: string) => (await db.query<{ x: string }>(sql)).rows.ma
  *  invitation preview, and the public invoice page behind the QR code. */
 const ANON_FUNCTIONS = ['business_by_subdomain(text)', 'health()', 'invitation_preview(text)', 'public_document(text)']
 
+/** Master data signed-in users may insert or update column by column, under RLS write policies. */
+const DIRECT_WRITES = [
+  'branches:INSERT',
+  'branches:UPDATE',
+  'brands:INSERT',
+  'brands:UPDATE',
+  'businesses:UPDATE',
+  'categories:INSERT',
+  'categories:UPDATE',
+  'numbering_settings:UPDATE',
+  'profiles:UPDATE',
+  'suppliers:INSERT',
+  'suppliers:UPDATE',
+  'tax_configurations:INSERT',
+  'tax_configurations:UPDATE',
+  'units:INSERT',
+  'units:UPDATE',
+]
+
 beforeAll(async () => {
   db = await createDb()
 })
@@ -54,12 +73,26 @@ describe('security invariants', () => {
     expect(await list(`select 'app' x where has_schema_privilege('anon', 'app', 'usage')`)).toEqual([])
   })
 
-  it('signed-in users write only through the checked RPCs: no direct insert, update or delete on any table', async () => {
+  it('signed-in users have no table-wide writes; direct column writes only on master data, each behind a write policy', async () => {
     expect(
       await list(`select table_name || ':' || privilege_type x from information_schema.role_table_grants
                    where grantee = 'authenticated' and table_schema in ('public', 'app')
                      and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')`),
     ).toEqual([])
+    // Sales, purchases, stock, payments and every money record are written only through RPCs.
+    expect(
+      await list(`select distinct table_name || ':' || privilege_type x from information_schema.role_column_grants
+                   where grantee = 'authenticated' and table_schema in ('public', 'app')
+                     and privilege_type in ('INSERT', 'UPDATE')`),
+    ).toEqual([...DIRECT_WRITES].sort())
+    const withoutPolicy = await db.query<{ x: string }>(
+      `select g.x from unnest($1::text[]) g(x)
+        where not exists (select 1 from pg_policies p
+                           where p.schemaname = 'public' and p.tablename = split_part(g.x, ':', 1)
+                             and p.cmd in (split_part(g.x, ':', 2), 'ALL'))`,
+      [DIRECT_WRITES],
+    )
+    expect(withoutPolicy.rows).toEqual([])
   })
 
   it('every app helper used by a policy, a column default or a security invoker function is granted to authenticated', async () => {

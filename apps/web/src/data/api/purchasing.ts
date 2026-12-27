@@ -16,6 +16,8 @@ export interface Supplier {
   payment_terms_days: number
   notes: string | null
   is_active: boolean
+  /** The built-in "Paid directly" supplier for costs recorded without one (not listed, not editable). */
+  is_system?: boolean
 }
 
 export interface SupplierBalance {
@@ -108,7 +110,8 @@ export interface PurchaseOrderInput {
   lines: PurchaseLine[]
 }
 
-const supplierCols = 'id, business_id, name, contact_person, mobile, email, vat_number, payment_terms_days, notes, is_active'
+const supplierCols =
+  'id, business_id, name, contact_person, mobile, email, vat_number, payment_terms_days, notes, is_active, is_system'
 const purchaseCols =
   'id, business_id, branch_id, supplier_id, po_id, number, status, supplier_invoice_no, invoice_date, notes, subtotal, vat_total, grand_total, version, created_at'
 const lineCols =
@@ -202,7 +205,7 @@ export const purchasingService = {
       []) as Supplier[]
   },
 
-  async saveSupplier(s: Omit<Supplier, 'id'> & { id?: string }) {
+  async saveSupplier(s: Omit<Supplier, 'id' | 'is_system'> & { id?: string }) {
     const { id, business_id, ...fields } = s
     if (id) await unwrap(supabase.from('suppliers').update(fields).eq('id', id))
     else await unwrap(supabase.from('suppliers').insert({ business_id, ...fields }))

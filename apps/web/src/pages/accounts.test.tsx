@@ -145,6 +145,14 @@ describe('bills', () => {
     await user.type(within(dialog).getByLabelText('VAT'), '5')
     await user.selectOptions(within(dialog).getByLabelText('Paid now?'), 'bank_transfer')
     await user.type(within(dialog).getByLabelText(/Reference/), 'TRX9')
+    // VAT for a supplier without a VAT number: the number is asked, checked and sent.
+    const vatNo = within(dialog).getByLabelText('Supplier VAT number')
+    await user.type(vatNo, 'OM123')
+    await user.click(within(dialog).getByRole('button', { name: 'Save bill' }))
+    expect(await within(dialog).findByText(/Omani numbers are OM followed by 10 digits/)).toBeInTheDocument()
+    expect(state.api.saveBill).not.toHaveBeenCalled()
+    await user.clear(vatNo)
+    await user.type(vatNo, 'om 1100 123456')
     await user.click(within(dialog).getByRole('button', { name: 'Save bill' }))
     await waitFor(() => expect(state.api.saveBill).toHaveBeenCalled())
     const p = state.api.saveBill.mock.calls[0][0]
@@ -156,6 +164,7 @@ describe('bills', () => {
       net: '100',
       vat: '5',
       paid: { method: 'bank_transfer', reference: 'TRX9' },
+      supplier_vat_number: 'OM1100123456',
     })
     expect(p.idempotency_key).toMatch(/^[0-9a-f-]{36}$/)
     expect(await screen.findByText('Bill PUR-1 recorded.')).toBeInTheDocument()
@@ -258,5 +267,41 @@ describe('opened from the home screen', () => {
   it('"Add a bill" opens the bill form straight away', async () => {
     at('/bills?add=1', <BillsPage />)
     expect(await screen.findByRole('heading', { name: 'Record a bill' })).toBeInTheDocument()
+  })
+})
+
+describe('bills without a supplier', () => {
+  it('a cost paid now without VAT needs no supplier; unpaid it does', async () => {
+    state.api.saveBill.mockResolvedValue({ id: 'b2', number: 'PUR-2', total: '250.000', replayed: false })
+    const user = userEvent.setup()
+    show(<BillsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Record a bill' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/Leave empty for a cost paid now without VAT/)).toBeInTheDocument()
+    await user.selectOptions(within(dialog).getByLabelText('Category'), 'rent')
+    await user.type(within(dialog).getByLabelText('Amount excl. VAT'), '250')
+    await user.click(within(dialog).getByRole('button', { name: 'Save bill' }))
+    expect(await within(dialog).findByText(/a bill not paid now is owed to someone/)).toBeInTheDocument()
+    await user.selectOptions(within(dialog).getByLabelText('Paid now?'), 'cash')
+    await user.click(within(dialog).getByRole('button', { name: 'Save bill' }))
+    await waitFor(() => expect(state.api.saveBill).toHaveBeenCalled())
+    const p = state.api.saveBill.mock.calls[0][0]
+    expect(p).not.toHaveProperty('supplier_name')
+    expect(p).not.toHaveProperty('supplier_id')
+    expect(p).toMatchObject({ net: '250', paid: { method: 'cash' } })
+  })
+
+  it('VAT without a supplier is refused before saving', async () => {
+    const user = userEvent.setup()
+    show(<BillsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Record a bill' }))
+    const dialog = screen.getByRole('dialog')
+    await user.selectOptions(within(dialog).getByLabelText('Category'), 'rent')
+    await user.type(within(dialog).getByLabelText('Amount excl. VAT'), '100')
+    await user.type(within(dialog).getByLabelText('VAT'), '5')
+    await user.selectOptions(within(dialog).getByLabelText('Paid now?'), 'cash')
+    await user.click(within(dialog).getByRole('button', { name: 'Save bill' }))
+    expect(await within(dialog).findByText(/VAT can be claimed only with the supplier/)).toBeInTheDocument()
+    expect(state.api.saveBill).not.toHaveBeenCalled()
   })
 })

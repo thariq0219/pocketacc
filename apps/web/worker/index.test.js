@@ -100,3 +100,13 @@ describe('security headers', () => {
     expect(await asset.text()).toBe('asset')
   })
 })
+
+describe('marketing site policy', () => {
+  it('the site page gets a full CSP without inline scripts; the app keeps its own meta policy', async () => {
+    const site = await worker.fetch(new Request('https://pocketacc.app/'), env({ '/site/': '<html><head></head></html>' }))
+    expect(site.headers.get('content-security-policy')).toMatch(/^default-src 'self'; script-src 'self';/)
+    expect(site.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+    const app = await worker.fetch(new Request('https://app.pocketacc.app/'), env({ '/': '<html><head></head></html>' }))
+    expect(app.headers.get('content-security-policy')).toBe("frame-ancestors 'none'")
+  })
+})

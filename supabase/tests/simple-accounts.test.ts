@@ -17,7 +17,14 @@ const category = async (code: string) =>
     .rows[0].id
 const bill = (p: Record<string, unknown>, user = owner) =>
   as<{ id: string; number: string; supplier_id: string; total: string; replayed: boolean }>(user, 'save_bill', {
-    p: { business_id: biz, branch_id: branch, invoice_date: today, idempotency_key: uuid(), ...p },
+    p: {
+      business_id: biz,
+      branch_id: branch,
+      invoice_date: today,
+      idempotency_key: uuid(),
+      supplier_vat_number: 'OM1100000001',
+      ...p,
+    },
   })
 const supplierBalance = async (supplier: string) =>
   (
@@ -121,7 +128,6 @@ describe('simple accounts', () => {
     await expect(as(owner, 'void_bill', { p_purchase: b.id, p_reason: 'Wrong' })).rejects.toThrow(/bill_has_payments/)
     await expect(bill({ supplier_name: 'X', category_id: rent, net: '0' })).rejects.toThrow(/invalid_amount/)
     await expect(bill({ supplier_name: 'X', category_id: rent, net: '1.0001' })).rejects.toThrow(/invalid_amount/)
-    await expect(bill({ supplier_name: '', category_id: rent, net: '1' })).rejects.toThrow(/supplier_required/)
     await expect(bill({ supplier_name: 'X', category_id: uuid(), net: '1' })).rejects.toThrow(/invalid_category/)
     await expect(bill({ supplier_name: 'X', category_id: rent, net: '1' }, cashier)).rejects.toThrow(/forbidden/)
     // Posted bills stay immutable.
@@ -236,5 +242,55 @@ describe('simple accounts', () => {
       ['goods', '110.000'],
       ['transport', '20.000'],
     ])
+  })
+
+  it('a cost paid on the spot without VAT needs no supplier; unpaid or with VAT it does', async () => {
+    const salary = await bill({ supplier_name: '', category_id: rent, net: '250.000', paid: { method: 'cash' } })
+    const fee = await bill({ category_id: rent, net: '2.500', paid: { method: 'bank_transfer' } })
+    expect(fee.supplier_id).toBe(salary.supplier_id)
+    const sys = await db.query<{ name: string; is_system: boolean }>(
+      'select name, is_system from public.suppliers where id = $1',
+      [salary.supplier_id],
+    )
+    expect(sys.rows[0]).toEqual({ name: 'Paid directly', is_system: true })
+    expect(await supplierBalance(salary.supplier_id)).toBe('0.000')
+
+    await expect(bill({ supplier_name: '', category_id: rent, net: '1' })).rejects.toThrow(/supplier_needed_unpaid/)
+    await expect(bill({ category_id: rent, net: '10', vat: '0.5', paid: { method: 'cash' } })).rejects.toThrow(
+      /supplier_needed_vat/,
+    )
+    // The built-in supplier cannot be chosen by id, found by name, renamed or changed.
+    await expect(bill({ supplier_id: salary.supplier_id, category_id: rent, net: '1' })).rejects.toThrow(/supplier_required/)
+    const byName = await bill({ supplier_name: 'Paid directly', category_id: rent, net: '1' })
+    expect(byName.supplier_id).not.toBe(salary.supplier_id)
+    await asUser(db, owner, (tx) => tx.query("update public.suppliers set name = 'Mine' where id = $1", [salary.supplier_id]))
+    expect(
+      (await db.query<{ name: string }>('select name from public.suppliers where id = $1', [salary.supplier_id])).rows[0].name,
+    ).toBe('Paid directly')
+  })
+
+  it('VAT on a bill needs the supplier VAT number, saved on the supplier; Omani numbers are OM + 10 digits', async () => {
+    const p = { supplier_name: 'Gulf Packaging', category_id: goods, net: '40.000', vat: '2.000' }
+    await expect(bill({ ...p, supplier_vat_number: null })).rejects.toThrow(/supplier_vat_number_required/)
+    await expect(bill({ ...p, supplier_vat_number: 'OM12345' })).rejects.toThrow(/invalid_vat_number/)
+    const b = await bill({ ...p, supplier_vat_number: ' om 1100 123456 ' })
+    const s = await db.query<{ vat_number: string }>('select vat_number from public.suppliers where id = $1', [b.supplier_id])
+    expect(s.rows[0].vat_number).toBe('OM1100123456')
+    // Known now: later bills need no number, and a different one never overwrites it.
+    await bill({ ...p, supplier_vat_number: null })
+    await bill({ ...p, supplier_vat_number: 'OM9999999999' })
+    expect(
+      (await db.query<{ vat_number: string }>('select vat_number from public.suppliers where id = $1', [b.supplier_id])).rows[0]
+        .vat_number,
+    ).toBe('OM1100123456')
+    // Without VAT nothing is asked; a supplier from another GCC country keeps the general format.
+    await bill({ supplier_name: 'No VAT Shop', category_id: goods, net: '5', supplier_vat_number: null })
+    await bill({ ...p, supplier_name: 'Dubai Traders', supplier_vat_number: '100123456700003' })
+    // Saving a supplier directly checks the format too.
+    await expect(
+      asUser(db, owner, (tx) =>
+        tx.query("insert into public.suppliers (business_id, name, vat_number) values ($1, 'Bad VAT', 'OM1')", [biz]),
+      ),
+    ).rejects.toThrow(/supplier_vat_number_format/)
   })
 })

@@ -32,6 +32,7 @@ import {
   type ExpenseCategory,
 } from '../data/api/accounts'
 import { Money, normalizeDigits } from '../domain/money'
+import { normalizeVatNumber, validVatNumber } from '../domain/validation'
 import { addDays, isDate, monthStart, todayLocal } from '../lib/localDate'
 
 const AMOUNT = /^\d+(\.\d{1,3})?$/
@@ -440,7 +441,14 @@ export function BillsPage() {
       </AppLayout>
     )
 
-  const supplierName = (id: string) => suppliers.data?.find((s) => s.id === id)?.name ?? '—'
+  const supplierOf = (id: string) => suppliers.data?.find((s) => s.id === id)
+  const supplierName = (id: string) => {
+    const s = supplierOf(id)
+    return s?.is_system ? t('bills.paidDirectly') : (s?.name ?? '—')
+  }
+  // VAT claimed on a bill whose supplier has no VAT number (bills from before the number was asked).
+  const vatUnbacked = (b: Bill) =>
+    !Money.of(b.vat_total).isZero() && !!supplierOf(b.supplier_id) && !supplierOf(b.supplier_id)?.vat_number
   const category = (id: string | null) => categories.data?.find((c) => c.id === id)
   const rows = bills.data ?? []
   const posted = rows.filter((b) => b.status === 'posted')
@@ -571,6 +579,7 @@ export function BillsPage() {
                       <Td>
                         <div>{supplierName(b.supplier_id)}</div>
                         {b.supplier_invoice_no && <div className="text-xs text-slate-500">#{b.supplier_invoice_no}</div>}
+                        {!cancelled && vatUnbacked(b) && <Badge tone="amber">{t('bills.vatNumberMissing')}</Badge>}
                       </Td>
                       <Td>
                         <div>{c ? name(c.name_en, c.name_ar) : '—'}</div>
@@ -690,17 +699,24 @@ function BillModal({
   const [vat, setVat] = useState('')
   const [paid, setPaid] = useState<BillMethod | ''>('')
   const [reference, setReference] = useState('')
+  const [vatNumber, setVatNumber] = useState('')
   const [key] = useState(() => crypto.randomUUID())
   const [error, setError] = useState('')
   const branchId = branch || branches[0]?.id || ''
-  const known = suppliers.data?.find((s) => s.name.trim().toLowerCase() === supplier.trim().toLowerCase())
+  const real = (suppliers.data ?? []).filter((s) => !s.is_system)
+  const known = real.find((s) => s.name.trim().toLowerCase() === supplier.trim().toLowerCase())
+  const named = supplier.trim() !== ''
+  const hasVat = vatRegistered && validAmount(vat) && !Money.of(amount(vat)).isZero()
+  // Claimed VAT needs the supplier's VAT number; asked once, then kept on the supplier.
+  const askVatNumber = hasVat && named && !known?.vat_number
 
   const save = useMutation({
     mutationFn: () =>
       accountsService.saveBill({
         business_id: businessId,
         branch_id: branchId,
-        ...(known ? { supplier_id: known.id } : { supplier_name: supplier.trim() }),
+        ...(known ? { supplier_id: known.id } : named ? { supplier_name: supplier.trim() } : {}),
+        ...(askVatNumber ? { supplier_vat_number: normalizeVatNumber(vatNumber) } : {}),
         invoice_date: date,
         supplier_invoice_no: invoiceNo.trim() || undefined,
         category_id: categoryId,
@@ -722,9 +738,14 @@ function BillModal({
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!supplier.trim()) return setError(t('errors.supplier_required'))
     if (!categoryId) return setError(t('errors.invalid_category'))
     if (!validAmount(net) || !validAmount(vat) || Money.of(sum(net, vat)).isZero()) return setError(t('errors.invalid_amount'))
+    if (!named && !paid) return setError(t('errors.supplier_needed_unpaid'))
+    if (!named && hasVat) return setError(t('errors.supplier_needed_vat'))
+    if (askVatNumber) {
+      if (!vatNumber.trim()) return setError(t('errors.supplier_vat_number_required'))
+      if (!validVatNumber(normalizeVatNumber(vatNumber))) return setError(t('errors.invalid_vat_number'))
+    }
     if (!branchId) return setError(t('dailySales.noBranch'))
     setError('')
     save.mutate()
@@ -735,7 +756,8 @@ function BillModal({
       <form className="space-y-3" onSubmit={submit} noValidate>
         <TextField
           label={t('bills.supplier')}
-          hint={known || !supplier.trim() ? undefined : t('bills.newSupplier')}
+          optional={!!paid && !hasVat}
+          hint={known || named ? (known ? undefined : t('bills.newSupplier')) : t('bills.supplierHint')}
           value={supplier}
           maxLength={160}
           list="bill-suppliers"
@@ -743,7 +765,7 @@ function BillModal({
           onChange={(e) => setSupplier(e.target.value)}
         />
         <datalist id="bill-suppliers">
-          {(suppliers.data ?? []).map((s) => (
+          {real.map((s) => (
             <option key={s.id} value={s.name} />
           ))}
         </datalist>
@@ -767,6 +789,21 @@ function BillModal({
             />
           )}
         </div>
+        {askVatNumber && (
+          <TextField
+            label={t('bills.vatNumber')}
+            hint={t('bills.vatNumberHint')}
+            ltr
+            value={vatNumber}
+            maxLength={24}
+            onChange={(e) => setVatNumber(e.target.value)}
+          />
+        )}
+        {hasVat && known?.vat_number && (
+          <p className="text-xs text-slate-600">
+            {t('bills.vatNumberKnown')} <span dir="ltr">{known.vat_number}</span>
+          </p>
+        )}
         <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 font-semibold">
           <span>{t('bills.total')}</span>
           <MoneyText value={sum(net, vatRegistered ? vat : '')} />
