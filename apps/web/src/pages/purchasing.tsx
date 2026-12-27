@@ -406,7 +406,7 @@ export function PurchasesPage() {
   const [status, setStatus] = useState<PurchaseStatus | ''>('')
   const userId = useAuth().session?.user.id ?? ''
   const query = useQuery({
-    queryKey: ['purchases', businessId, status],
+    queryKey: ['purchases', businessId, status, 'copy'],
     queryFn: () =>
       orOfflineCopy(
         () => purchasingService.purchases(businessId, status || undefined),
@@ -821,7 +821,7 @@ export function PurchaseEditorPage() {
   const { t } = useTranslation()
   const userId = useAuth().session?.user.id ?? ''
   const docQuery = useQuery({
-    queryKey: ['purchase', id],
+    queryKey: ['purchase', id, 'copy'],
     queryFn: () =>
       orOfflineCopy(
         () => purchasingService.purchase(id!),

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Fixed
+- A sale's page and its receipt, and a proforma's page and converting it at the POS, no longer share cached data in different forms (introduced with the offline copies earlier today), which could leave the receipt or the conversion blank.
 - App updates: a new version now shows a bar at the bottom ("A new version of PocketAcc is ready … Update now"), and open tills look for one every hour. Before, a new version waited until every tab of the site was closed, so a till left open kept running an old version.
 - Staff invitations: the email confirmation link now carries the invitation, so an employee who confirms in another browser (for example the email app) still joins the business instead of seeing "invitation is invalid or has expired".
 - Sign-up and other account errors from the server no longer say "Cannot reach the server": a server error now says to try again in a few minutes, and a confirmation email that could not be sent says so.

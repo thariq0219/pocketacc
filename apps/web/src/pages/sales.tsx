@@ -97,7 +97,7 @@ export function SalesPage() {
   const [text, setText] = useState('')
   const query = useDebounced(text.trim())
   const sales = useQuery({
-    queryKey: ['sales', businessId, from, to, query],
+    queryKey: ['sales', businessId, from, to, query, 'copy'],
     // No connection: this device's copy of recent sales (lib/offline/recentSales.ts).
     queryFn: () =>
       orOfflineCopy(
@@ -229,7 +229,8 @@ export function SaleDetailPage() {
   const { businessId, canWrite } = useBusiness()
   const userId = useAuth().session?.user.id ?? ''
   const saleQuery = useQuery({
-    queryKey: ['sale', id],
+    // Own key: this query holds { data, offline }, SalePrint's ['sale', id] holds the sale itself.
+    queryKey: ['sale', id, 'copy'],
     queryFn: () =>
       orOfflineCopy(
         () => salesService.sale(id),
@@ -557,7 +558,7 @@ export function ProformasPage() {
   const { businessId, canWrite } = useBusiness()
   const userId = useAuth().session?.user.id ?? ''
   const query = useQuery({
-    queryKey: ['proformas', businessId],
+    queryKey: ['proformas', businessId, 'copy'],
     queryFn: () =>
       orOfflineCopy(
         () => salesService.proformas(businessId),
@@ -637,7 +638,8 @@ export function ProformaEditorPage() {
   const name = useLocalName()
   const userId = useAuth().session?.user.id ?? ''
   const pfQuery = useQuery({
-    queryKey: ['proforma', id],
+    // Own key: the POS's ['proforma', id] holds the proforma itself.
+    queryKey: ['proforma', id, 'copy'],
     queryFn: () =>
       orOfflineCopy(
         () => salesService.proforma(id!),
