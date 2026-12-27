@@ -1,6 +1,7 @@
 const en = {
   app: { name: 'PocketAcc', tagline: 'POS & inventory for Oman' },
   common: {
+    help: 'Help',
     email: 'Email',
     password: 'Password',
     confirmPassword: 'Confirm password',

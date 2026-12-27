@@ -14,6 +14,9 @@ import { useQuery } from '@tanstack/react-query'
 import { salesService } from '../data/api/sales'
 import type { HostBusiness } from '../data/api/public'
 import { splitForPhone, type NavItem } from '../lib/phoneNav'
+import { ROOT_DOMAIN } from '../lib/tenantHost'
+
+const GUIDE_URL = `https://${ROOT_DOMAIN}/guide`
 
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
@@ -327,6 +330,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
   )
   const accountButtons = (
     <>
+      <a
+        href={GUIDE_URL}
+        target="_blank"
+        rel="noopener"
+        className="min-h-11 content-center rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
+      >
+        {t('common.help')}
+      </a>
       <AppearanceButton />
       <LanguageToggle />
       <button

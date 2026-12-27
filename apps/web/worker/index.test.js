@@ -110,3 +110,15 @@ describe('marketing site policy', () => {
     expect(app.headers.get('content-security-policy')).toBe("frame-ancestors 'none'")
   })
 })
+
+describe('user guide', () => {
+  it('pocketacc.app/guide serves the guide page with the site policy', async () => {
+    const files = { '/site/guide.html': '<html><head></head><body>guide</body></html>' }
+    for (const path of ['/guide', '/guide/']) {
+      const res = await worker.fetch(new Request(`https://pocketacc.app${path}`), env(files))
+      expect(res.status).toBe(200)
+      expect(await res.text()).toContain('guide')
+      expect(res.headers.get('content-security-policy')).toMatch(/^default-src 'self'; script-src 'self';/)
+    }
+  })
+})

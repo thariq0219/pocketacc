@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PocketAcc user guide</title>
+    <meta
+      name="description"
+      content="How to set up PocketAcc and use it every day: daily sales and bills, the POS, stock, customers, offline selling, staff and printing."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://pocketacc.app/guide" />
+    <style>
+      :root {
+        --brand: #0f766e;
+        --brand-soft: #f0fdfa;
+        --ink: #0f172a;
+        --muted: #475569;
+        --line: #e2e8f0;
+        --soft: #f8fafc;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        font-family:
+          'Segoe UI',
+          system-ui,
+          -apple-system,
+          Roboto,
+          'Noto Sans Arabic',
+          Tahoma,
+          sans-serif;
+        color: var(--ink);
+        line-height: 1.65;
+      }
+      a {
+        color: var(--brand);
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        background: #fff;
+      }
+      .wrap {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        min-height: 4rem;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 700;
+        font-size: 1.1rem;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .logo img {
+        width: 2rem;
+        height: 2rem;
+      }
+      h1 {
+        font-size: 2rem;
+        line-height: 1.2;
+        margin: 2.5rem 0 0.5rem;
+      }
+      h2 {
+        font-size: 1.4rem;
+        margin: 3rem 0 0.75rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+      }
+      h3 {
+        font-size: 1.05rem;
+        margin: 1.5rem 0 0.25rem;
+      }
+      .lead {
+        color: var(--muted);
+        font-size: 1.1rem;
+        margin: 0 0 1.5rem;
+      }
+      nav.toc {
+        background: var(--soft);
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        padding: 1rem 1.25rem;
+      }
+      nav.toc ol {
+        margin: 0;
+        padding-inline-start: 1.25rem;
+        columns: 2 16rem;
+      }
+      .tip {
+        background: var(--brand-soft);
+        border-inline-start: 4px solid var(--brand);
+        border-radius: 0.5rem;
+        padding: 0.75rem 1rem;
+        margin: 1rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 1rem 0;
+        font-size: 0.95rem;
+      }
+      th,
+      td {
+        text-align: start;
+        vertical-align: top;
+        padding: 0.5rem 0.6rem;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        background: var(--soft);
+      }
+      kbd {
+        border: 1px solid var(--line);
+        border-radius: 0.3rem;
+        padding: 0 0.35rem;
+        background: var(--soft);
+        font-size: 0.9em;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 4rem;
+        padding: 2rem 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      @media print {
+        header,
+        nav.toc {
+          display: none;
+        }
+        h2 {
+          break-before: page;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="logo" href="/"><img src="/favicon.svg" alt="" /><span>PocketAcc</span></a>
+        <a href="https://app.pocketacc.app/login">Sign in</a>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <h1>PocketAcc user guide</h1>
+      <p class="lead">
+        For shop owners, managers and staff. Read the first two sections, then the one for the way your business uses PocketAcc.
+      </p>
+
+      <nav class="toc" aria-label="Contents">
+        <ol>
+          <li><a href="#start">Getting started</a></li>
+          <li><a href="#editions">Simple accounts or Full</a></li>
+          <li><a href="#simple">Simple accounts: daily sales and bills</a></li>
+          <li><a href="#products">Products and stock</a></li>
+          <li><a href="#pos">Selling at the POS</a></li>
+          <li><a href="#returns">Returns and voids</a></li>
+          <li><a href="#customers">Customers and credit</a></li>
+          <li><a href="#purchases">Suppliers and purchases</a></li>
+          <li><a href="#offline">Selling without internet</a></li>
+          <li><a href="#staff">Staff, roles and devices</a></li>
+          <li><a href="#printing">Printing</a></li>
+          <li><a href="#reports">Reports and VAT</a></li>
+          <li><a href="#subscription">Your subscription</a></li>
+          <li><a href="#help">Problems and support</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="start">1. Getting started</h2>
+      <h3>Register your business</h3>
+      <ol>
+        <li>
+          Open <a href="https://app.pocketacc.app/signup">app.pocketacc.app/signup</a> and create your account with your email.
+        </li>
+        <li>Confirm your email from the message we send you, then sign in.</li>
+        <li>
+          Enter your business details: name, the address you want (for example <em>yourshop</em>.pocketacc.app), VAT number if you
+          are registered.
+        </li>
+        <li>Your registration waits for approval by PocketAcc. We email you when it is approved and your free trial starts.</li>
+      </ol>
+      <h3>Your business address</h3>
+      <p>
+        After approval, use your own address, such as <strong>yourshop.pocketacc.app</strong>. Give it to your staff: it opens
+        your business directly and installs on a phone or computer with your shop's name and logo.
+      </p>
+      <h3>Install it like an app</h3>
+      <ul>
+        <li>
+          <strong>Android (Chrome):</strong> open your address, tap the menu <kbd>⋮</kbd>, then <em>Install app</em> or
+          <em>Add to Home screen</em>.
+        </li>
+        <li><strong>iPhone (Safari):</strong> tap Share, then <em>Add to Home Screen</em>.</li>
+        <li><strong>Windows or Mac (Chrome or Edge):</strong> click the install icon at the end of the address bar.</li>
+      </ul>
+      <h3>First settings</h3>
+      <p>
+        Open <strong>Settings</strong> and check: business name (English and, if you want it on documents, Arabic), VAT number and
+        rate, your logo, the receipt footer and the paper size of your printer. These appear on every receipt and invoice.
+      </p>
+      <div class="tip">
+        On a phone the main screens are in the bottom bar. Everything else, including Settings, Help and Sign out, is under
+        <strong>More</strong>.
+      </div>
+
+      <h2 id="editions">2. Simple accounts or Full</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Edition</th>
+            <th>Best for</th>
+            <th>What you do</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Simple accounts</strong></td>
+            <td>Shops that already use a till or sell few items, and want their numbers in one place.</td>
+            <td>Enter each day's sales totals, record bills and expenses, see profit and what you owe.</td>
+          </tr>
+          <tr>
+            <td><strong>Full (POS and stock)</strong></td>
+            <td>Shops that sell item by item and want stock to be counted automatically.</td>
+            <td>Sell at the POS, print receipts and VAT invoices, manage products, stock, purchases and customer accounts.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        The owner can switch edition in <strong>Settings</strong>. Menus change for everyone in the business; no data is removed.
+      </p>
+
+      <h2 id="simple">3. Simple accounts: daily sales and bills</h2>
+      <h3>Home screen</h3>
+      <p>
+        Shows today's sales, the last seven days, this month's profit and what you still owe suppliers, and your latest bills. Use
+        the two big buttons to enter today's sales or add a bill.
+      </p>
+      <h3>Daily sales</h3>
+      <ol>
+        <li>Open <strong>Daily sales</strong>. Use the arrows to move to another day.</li>
+        <li>
+          Enter the day's totals by how customers paid (cash, card, bank transfer, on credit) and the VAT they include, then save.
+        </li>
+        <li>You can correct a day later; the reports update.</li>
+      </ol>
+      <h3>Bills and expenses</h3>
+      <ol>
+        <li>Open <strong>Bills</strong> and choose <em>Record a bill</em>.</li>
+        <li>
+          Pick a <strong>category</strong> (rent, salaries, stock, electricity…). Categories group your costs in the profit
+          report.
+        </li>
+        <li>
+          Pick the <strong>supplier</strong> if you will pay later or the bill has VAT. A small expense paid on the spot can be
+          saved without a supplier.
+        </li>
+        <li>
+          If the bill includes VAT, the supplier's VAT number is needed (for example OM1100000001). It is asked once and kept on
+          the supplier.
+        </li>
+        <li>
+          Choose whether it is paid now or later. Unpaid bills show in what you owe; pay them later from the bill or the supplier.
+        </li>
+      </ol>
+      <div class="tip">
+        Why suppliers matter: with a supplier, PocketAcc keeps what you owe each one and a statement of bills and payments.
+        Without one, the expense still counts in your profit, but it cannot be owed.
+      </div>
+
+      <h2 id="products">4. Products and stock (Full)</h2>
+      <h3>Add products</h3>
+      <ul>
+        <li>
+          <strong>One by one:</strong> Products → <em>New product</em>. Enter the name, price, VAT category, barcode or SKU, and
+          cost.
+        </li>
+        <li>
+          <strong>From a spreadsheet:</strong> Products → <em>Import</em>. Download the template, fill it in (SKU and name are
+          required) and upload it as Excel (.xlsx) or CSV.
+        </li>
+        <li>
+          <strong>Price at the sale:</strong> for services, repairs or recharge cards, tick <em>Enter the price at each sale</em>.
+        </li>
+        <li><strong>Barcode labels:</strong> Products → <em>Barcode labels</em>, for 50 × 30 mm labels or A4 sheets.</li>
+      </ul>
+      <h3>Stock</h3>
+      <ul>
+        <li>Stock goes down with each sale and up with each purchase or customer return, automatically.</li>
+        <li>
+          <strong>Stock → Adjust</strong> to record a count, damage or loss. Every change is kept in the product's movement
+          history and cannot be deleted.
+        </li>
+        <li>
+          Selling more than you have is allowed so the queue never stops. The stock goes negative and shows in red until you
+          receive or count it.
+        </li>
+      </ul>
+
+      <h2 id="pos">5. Selling at the POS (Full)</h2>
+      <ol>
+        <li>
+          <strong>Open the cash drawer</strong> at the start of the shift (POS → Open drawer) and enter the cash already in it
+          (the opening float). Cash sales need an open drawer.
+        </li>
+        <li><strong>Add items:</strong> scan the barcode, or search by name or SKU and tap the product.</li>
+        <li>
+          <strong>Change quantity or price</strong> on the line. Discounts per line or for the whole invoice need a manager's
+          permission.
+        </li>
+        <li>
+          <strong>Choose a customer</strong> if needed (required for a sale on credit or a VAT invoice with the customer's
+          details).
+        </li>
+        <li>
+          <strong>Pay:</strong> cash, card or transfer, or split between them. For cash, enter the amount received to see the
+          change.
+        </li>
+        <li>
+          <strong>Print</strong> the receipt or an A4 invoice, or share it as a PDF. You can turn on automatic printing after each
+          sale.
+        </li>
+      </ol>
+      <h3>End of shift</h3>
+      <p>
+        POS → <strong>Cash drawer</strong> → <em>Close drawer</em>. Count all the cash in the drawer, including the opening float.
+        PocketAcc shows the expected amount and any difference.
+      </p>
+      <h3>Proformas (quotations)</h3>
+      <p>Create a proforma for a customer, print or share it, and convert it into a sale when they buy.</p>
+
+      <h2 id="returns">6. Returns and voids (Full)</h2>
+      <ul>
+        <li>
+          <strong>Return items:</strong> open the sale (Sales → the invoice) → <em>Returns</em>. Enter how many of each item come
+          back. A credit note is issued, stock goes back up, and the money is refunded or taken off what the customer owes.
+        </li>
+        <li>
+          <strong>Void a whole sale:</strong> possible only on the day of the sale, with permission. It issues a credit note for
+          the full amount.
+        </li>
+        <li>
+          Finished invoices are never edited or deleted. Corrections are always made with a credit note, as VAT rules require.
+        </li>
+      </ul>
+
+      <h2 id="customers">7. Customers and credit (Full)</h2>
+      <ul>
+        <li>Customers → add the customer's name, phone and, for businesses, their VAT number.</li>
+        <li>A sale can be left unpaid or partly paid. It then shows on the customer's account.</li>
+        <li>Open the customer to record a payment received, print a receipt for it, or print their statement.</li>
+      </ul>
+
+      <h2 id="purchases">8. Suppliers and purchases</h2>
+      <ul>
+        <li>
+          <strong>Suppliers:</strong> name, phone and VAT number. The supplier statement shows bills, purchases, returns and
+          payments.
+        </li>
+        <li>
+          <strong>Purchases (Full):</strong> Purchases → new purchase. Enter the supplier's invoice and the items received.
+          Posting it adds the stock and what you owe.
+        </li>
+        <li>
+          <strong>Purchase orders:</strong> send an order to a supplier, then receive it as a purchase when the goods arrive.
+        </li>
+        <li><strong>Return to supplier:</strong> from a posted purchase. Stock and the supplier balance go down.</li>
+      </ul>
+
+      <h2 id="offline">9. Selling without internet (Full)</h2>
+      <p>
+        When the connection drops, the POS keeps working. Sales are saved on the device and sent automatically when it comes back.
+        A badge at the top shows the connection and how many sales are waiting.
+      </p>
+      <ul>
+        <li>
+          <strong>Before you go offline:</strong> open the POS once while online on each till, so it registers the device and
+          downloads products and a block of invoice numbers.
+        </li>
+        <li>
+          <strong>How long:</strong> a device can sell offline for up to 72 hours by default (the owner can change it). The Sync
+          screen shows the hours and invoice numbers left.
+        </li>
+        <li>
+          <strong>Do not clear the browser data or uninstall the app</strong> while sales are waiting: they exist only on that
+          device until sent.
+        </li>
+        <li>A sale is never counted twice, even if the device sends it more than once.</li>
+        <li>
+          The <strong>Sync</strong> screen lists sales made offline and any that need attention, and the devices in use. Revoke a
+          lost phone there.
+        </li>
+      </ul>
+
+      <h2 id="staff">10. Staff, roles and devices</h2>
+      <h3>Add staff</h3>
+      <p>
+        <strong>Staff</strong> → <em>Add a staff member</em>. Enter their email and role and send them the link by WhatsApp or
+        email. Each person signs in with their own account. Never share one login.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>Can do</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Owner</td>
+            <td>Everything, including staff, settings and the subscription.</td>
+          </tr>
+          <tr>
+            <td>Manager</td>
+            <td>Sales, discounts, voids, stock, purchasing and reports.</td>
+          </tr>
+          <tr>
+            <td>Cashier</td>
+            <td>POS sales, their own sales, proformas and customers.</td>
+          </tr>
+          <tr>
+            <td>Inventory</td>
+            <td>Products, stock counts and adjustments, receiving and suppliers.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>When someone leaves, suspend them in Staff straight away. Their access stops at once.</p>
+      <h3>Devices</h3>
+      <p>
+        Each phone or computer used as a till counts as a device. Your plan includes a number of devices; when they are all in
+        use, a new till is refused. Revoke an old device in <strong>Sync</strong>, or ask us for more.
+      </p>
+      <h3>Screen lock</h3>
+      <p>On a shared till, set a 4 to 6 digit passcode in Settings → Screen lock. The app locks after the time you choose.</p>
+
+      <h2 id="printing">11. Printing</h2>
+      <ul>
+        <li>
+          PocketAcc prints through the browser: receipts for 80 mm and 58 mm thermal printers, and A4 invoices. Choose the paper
+          size in Settings.
+        </li>
+        <li>
+          Install your printer in Windows, Android or macOS first. In the print window, pick the printer, set margins to
+          <em>None</em>
+          and turn off headers and footers.
+        </li>
+        <li>For automatic printing after each sale, turn on <em>Print automatically after each sale</em> on the POS.</li>
+        <li>Arabic beside English on documents, the logo on receipts and a QR code are options in Settings.</li>
+      </ul>
+
+      <h2 id="reports">12. Reports and VAT</h2>
+      <ul>
+        <li>
+          <strong>Reports</strong> show sales, payments by method, profit, purchases and expenses for any period up to one year.
+        </li>
+        <li>Sales count on their business day; returns count on the day they are made.</li>
+        <li>
+          The <strong>VAT summary</strong> helps you prepare your VAT return: VAT on sales less VAT you can reclaim on purchases
+          and bills. Have it checked by your tax advisor before filing.
+        </li>
+        <li>Print a report, or export it as CSV for your accountant.</li>
+      </ul>
+
+      <h2 id="subscription">13. Your subscription</h2>
+      <ul>
+        <li>Your plan sets the number of staff, branches and devices.</li>
+        <li>The owner sees a reminder 14 days before the trial or subscription ends.</li>
+        <li>
+          After it ends there is a short grace period, then the business becomes read-only: you can view and print everything, but
+          not make new sales or changes. Nothing is deleted.
+        </li>
+        <li>To renew or change your plan, email <a href="mailto:hello@pocketacc.app">hello@pocketacc.app</a>.</li>
+      </ul>
+
+      <h2 id="help">14. Problems and support</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>What you see</th>
+            <th>What to do</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>"You do not have permission to do this."</td>
+            <td>Your role does not include this action. Ask the owner to change your role.</td>
+          </tr>
+          <tr>
+            <td>Sales waiting to be sent</td>
+            <td>Check the internet connection and sign in. They send automatically. Do not clear the browser data.</td>
+          </tr>
+          <tr>
+            <td>The till refuses to sell: device limit reached</td>
+            <td>Revoke an unused device in Sync, or ask us for more devices.</td>
+          </tr>
+          <tr>
+            <td>A sale needs attention on the Sync screen</td>
+            <td>
+              Open it to see the reason (for example a revoked device or an expired offline period) and contact us if unsure.
+            </td>
+          </tr>
+          <tr>
+            <td>Forgot password</td>
+            <td>On the sign-in page choose <em>Forgot password</em> and follow the email.</td>
+          </tr>
+          <tr>
+            <td>The receipt prints too small or with margins</td>
+            <td>Check the paper size in Settings and set margins to None in the print window.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Anything else: email <a href="mailto:hello@pocketacc.app">hello@pocketacc.app</a> with your business address and a
+        screenshot.
+      </p>
+    </main>
+
+    <footer>
+      <div class="wrap bar">
+        <span>© PocketAcc</span>
+        <span><a href="/">pocketacc.app</a> · <a href="mailto:hello@pocketacc.app">hello@pocketacc.app</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

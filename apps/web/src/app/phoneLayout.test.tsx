@@ -77,7 +77,8 @@ describe('phone layout', () => {
       within(more)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Suppliers', 'Staff', 'Settings', 'Switch business'])
+    ).toEqual(['Suppliers', 'Staff', 'Settings', 'Switch business', 'Help'])
+    expect(within(more).getByRole('link', { name: 'Help' })).toHaveAttribute('href', 'https://pocketacc.app/guide')
     expect(within(more).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
   })
 

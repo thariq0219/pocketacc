@@ -176,6 +176,9 @@ async function route(request, env) {
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return env.ASSETS.fetch(new Request(new URL('/site/', url), request))
     }
+    if (url.pathname === '/guide' || url.pathname === '/guide/') {
+      return env.ASSETS.fetch(new Request(new URL('/site/guide.html', url), request))
+    }
     if (url.pathname === '/sw.js' || url.pathname === '/registerSW.js') {
       return new Response(url.pathname === '/sw.js' ? REMOVE_SW : '', {
         headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' },

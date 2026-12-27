@@ -3,6 +3,7 @@ import type { Dictionary } from './en'
 const ar: Dictionary = {
   app: { name: 'PocketAcc', tagline: 'نقاط البيع والمخزون في عُمان' },
   common: {
+    help: 'المساعدة',
     email: 'البريد الإلكتروني',
     password: 'كلمة المرور',
     confirmPassword: 'تأكيد كلمة المرور',

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- Launch (Phase 9): a user guide at pocketacc.app/guide, opened from a new **Help** link in the app and linked from the website footer. Uptime monitoring every 30 minutes (website, guide, app, security headers, database health, certificate expiry); a failure emails the owner (docs/MONITORING.md). Definition of Done checklist with evidence and the owner's remaining launch items (docs/LAUNCH_CHECKLIST.md).
 - Phase 1 architecture documentation (docs/). No application code yet.
 
 - Phase 2 foundation:

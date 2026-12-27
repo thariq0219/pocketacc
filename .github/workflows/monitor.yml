@@ -1,0 +1,73 @@
+# Uptime monitoring (docs/MONITORING.md). Every 30 minutes, checks the website, the app, the database
+# and the TLS certificate. A failed run makes GitHub email the repository owner; a run that fails again
+# on the next check means a real outage, not a blip (each check already retries 3 times).
+name: Monitor
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  uptime:
+    name: Uptime
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://pocketacc.app
+      APP: https://app.pocketacc.app
+      SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Website, guide and app answer
+        run: |
+          set -euo pipefail
+          check() { # url, text that must be in the page
+            body=$(curl -fsS --retry 3 --retry-all-errors --retry-delay 10 --max-time 20 "$1")
+            grep -q "$2" <<<"$body" || { echo "::error::$1 answered without \"$2\""; exit 1; }
+            echo "OK $1"
+          }
+          check "$SITE/" "PocketAcc"
+          check "$SITE/guide" "PocketAcc user guide"
+          check "$APP/" '<div id="root">'
+          check "$APP/manifest.webmanifest" '"name"'
+
+      - name: Security headers present
+        run: |
+          set -euo pipefail
+          headers=$(curl -fsSI --retry 3 --retry-all-errors --retry-delay 10 --max-time 20 "$APP/")
+          for h in strict-transport-security x-frame-options x-content-type-options; do
+            grep -qi "^$h:" <<<"$headers" || { echo "::error::$APP is missing the $h header"; exit 1; }
+          done
+          echo "OK headers"
+
+      - name: Database health
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Repository variables VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY are not set"; exit 1
+          fi
+          start=$(date +%s%N)
+          body=$(curl -fsS --retry 3 --retry-all-errors --retry-delay 10 --max-time 20 -X POST \
+            "$SUPABASE_URL/rest/v1/rpc/health" -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}')
+          ms=$(( ($(date +%s%N) - start) / 1000000 ))
+          grep -q '"ok": *true' <<<"$body" || { echo "::error::Health RPC answered: $body"; exit 1; }
+          echo "OK database in ${ms} ms"
+          if [ "$ms" -gt 5000 ]; then echo "::warning::Database health took ${ms} ms"; fi
+
+      - name: TLS certificates valid for 14 more days
+        run: |
+          set -euo pipefail
+          for host in pocketacc.app app.pocketacc.app; do
+            end=$(echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2)
+            days=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
+            echo "$host certificate: $days days left"
+            if [ "$days" -lt 14 ]; then echo "::error::$host certificate expires in $days days"; exit 1; fi
+          done
