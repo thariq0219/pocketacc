@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Fixed
+- After a sale, receipts, the sale page and returns showed "You do not have permission to do this" although the sale was saved (migration 43). The restaurant update added two sale-line columns without read access.
 - A sale's page and its receipt, and a proforma's page and converting it at the POS, no longer share cached data in different forms (introduced with the offline copies earlier today), which could leave the receipt or the conversion blank.
 - App updates: a new version now shows a bar at the bottom ("A new version of PocketAcc is ready … Update now"), and open tills look for one every hour. Before, a new version waited until every tab of the site was closed, so a till left open kept running an old version.
 - Staff invitations: the email confirmation link now carries the invitation, so an employee who confirms in another browser (for example the email app) still joins the business instead of seeing "invitation is invalid or has expired".
