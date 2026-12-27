@@ -122,3 +122,26 @@ describe('user guide', () => {
     }
   })
 })
+
+describe('caching', () => {
+  it('hashed build files are kept for a year; pages and unknown names stay fresh', async () => {
+    const files = { '/assets/index-abc.js': 'js' }
+    const e = {
+      ASSETS: {
+        fetch: async (req) => {
+          const path = new URL(req.url).pathname
+          if (path in files) return new Response(files[path], { headers: { 'content-type': 'text/javascript' } })
+          return new Response('<html>', {
+            headers: { 'content-type': 'text/html', 'cache-control': 'public, max-age=0, must-revalidate' },
+          })
+        },
+      },
+    }
+    const js = await worker.fetch(new Request('https://app.pocketacc.app/assets/index-abc.js'), e)
+    expect(js.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+    const page = await worker.fetch(new Request('https://app.pocketacc.app/login'), e)
+    expect(page.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate')
+    const missing = await worker.fetch(new Request('https://app.pocketacc.app/assets/gone-123.js'), e)
+    expect(missing.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate')
+  })
+})

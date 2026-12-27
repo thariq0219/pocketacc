@@ -9,7 +9,7 @@
 - Sign-up and other account errors from the server no longer say "Cannot reach the server": a server error now says to try again in a few minutes, and a confirmation email that could not be sent says so.
 
 ### Changed
-- Lighter app: the first download is 16% smaller (321 KB to 270 KB compressed). The Arabic screen translation loads only when the screen is switched to Arabic (Arabic on printed documents still works, from a small file of its own); the form checks no longer use a validation library (zod removed); the PocketAcc admin page loads only for the admin.
+- Lighter app: the first download is 16% smaller (321 KB to 270 KB compressed). The Arabic screen translation loads only when the screen is switched to Arabic (Arabic on printed documents still works, from a small file of its own); the form checks no longer use a validation library (zod removed); the PocketAcc admin page loads only for the admin. The app shows its name and a spinner at once while it loads (instead of a blank page), and browsers keep the built files for a year instead of checking each one on every visit (a new version has new file names, so updates still arrive).
 
 ### Added
 - Invoice layout block designer (no migration): Settings › Document design › Use my own layout now shows the invoice as an outline of sections, top to bottom. The top of the page, item table and totals stay in place; the sections after the totals (terms, footer, signature lines, text blocks) are dragged by their dots with the mouse or a finger, or moved with the arrows. Clicking a section in the outline or on the preview opens its settings and outlines it on the preview. No extra library, so the app stays as light.

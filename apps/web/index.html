@@ -12,9 +12,44 @@
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:17777 http://127.0.0.1:54321 ws://localhost:*; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
     />
     <title>PocketAcc</title>
+    <!-- Shown instantly while the app's JavaScript loads; React replaces it. -->
+    <style>
+      .boot {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        font:
+          600 18px system-ui,
+          sans-serif;
+        color: #0f766e;
+      }
+      .boot i {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 3px solid #ccfbf1;
+        border-top-color: #0f766e;
+        animation: boot 0.8s linear infinite;
+      }
+      @keyframes boot {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot i {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status"><i></i>PocketAcc</div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

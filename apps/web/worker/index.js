@@ -154,9 +154,25 @@ export const SITE_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; " +
   "connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'"
 
+/**
+ * Built files under /assets/ carry a content hash in their name, so a name never gets new content:
+ * browsers may keep them for a year without asking again. Not for HTML (an unknown name falls back
+ * to the app page, which must stay fresh).
+ */
+export function cacheHashedAssets(url, res) {
+  if (
+    url.pathname.startsWith('/assets/') &&
+    res.status === 200 &&
+    !(res.headers.get('content-type') ?? '').includes('text/html')
+  ) {
+    res.headers.set('cache-control', 'public, max-age=31536000, immutable')
+  }
+  return res
+}
+
 export default {
   async fetch(request, env) {
-    const res = secured(await route(request, env))
+    const res = cacheHashedAssets(new URL(request.url), secured(await route(request, env)))
     if (new URL(request.url).hostname === SITE && (res.headers.get('content-type') ?? '').includes('text/html')) {
       res.headers.set('content-security-policy', SITE_CSP)
     }
