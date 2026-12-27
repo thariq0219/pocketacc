@@ -1,0 +1,65 @@
+# PocketAcc Print helper (tools/print-helper, docs/RESTAURANT.md): test and build on every change;
+# a tag print-helper-vX.Y.Z publishes the Windows program as a GitHub release.
+name: Print helper
+
+on:
+  push:
+    branches: [develop, main]
+    paths: ['tools/print-helper/**', '.github/workflows/print-helper.yml']
+    tags: ['print-helper-v*']
+  pull_request:
+    paths: ['tools/print-helper/**', '.github/workflows/print-helper.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/print-helper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Vet and test
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./...
+          go test -race -count=1 ./...
+      - name: Build for Windows
+        run: |
+          v="${GITHUB_REF_NAME#print-helper-v}"
+          case "$GITHUB_REF" in refs/tags/print-helper-v*) ;; *) v="0.0.0-${GITHUB_SHA::7}" ;; esac
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
+            -ldflags "-s -w -H=windowsgui -X main.version=$v" -o dist/pocketacc-print.exe .
+          (cd dist && sha256sum pocketacc-print.exe > pocketacc-print.exe.sha256 && cat pocketacc-print.exe.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pocketacc-print
+          path: tools/print-helper/dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/print-helper-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pocketacc-print
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/pocketacc-print.exe dist/pocketacc-print.exe.sha256 \
+            --repo "$GITHUB_REPOSITORY" --title "PocketAcc Print ${GITHUB_REF_NAME#print-helper-v}" \
+            --notes "Print helper for the PocketAcc Restaurant edition. Download pocketacc-print.exe on the till PC and run it once (docs/RESTAURANT.md)."
