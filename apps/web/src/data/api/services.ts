@@ -149,14 +149,16 @@ export const authService = {
   },
 
   async signUp(input: { email: string; password: string; fullName: string; mobile?: string; language: 'en' | 'ar' }) {
+    const invite = pendingInvite()
     await unwrap(
       supabase.auth.signUp({
         email: input.email.trim(),
         password: input.password,
         options: {
           // The confirmation link goes on to the next step: joining the business that sent an
-          // invitation, or registering a new business.
-          emailRedirectTo: `${redirectBase()}${pendingInvite() ? 'invite' : 'onboarding'}`,
+          // invitation, or registering a new business. The invitation travels in the link, since
+          // the email may open in another browser that does not have it.
+          emailRedirectTo: `${redirectBase()}${invite ? `invite?token=${encodeURIComponent(invite)}` : 'onboarding'}`,
           data: { full_name: input.fullName.trim(), mobile: input.mobile, preferred_language: input.language },
         },
       }),

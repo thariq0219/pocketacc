@@ -461,7 +461,7 @@ export function AcceptInvitePage() {
     <AppLayout>
       <Card className="mx-auto max-w-lg">
         <h1 className="mb-4 text-xl font-bold">{t('invite.title')}</h1>
-        {state === 'working' && <p>{t('invite.accepting')}</p>}
+        {!token ? <Alert>{t('errors.invitation_invalid')}</Alert> : state === 'working' && <p>{t('invite.accepting')}</p>}
         {state === 'done' && (
           <>
             <Alert tone="success">{t('invite.accepted')}</Alert>

@@ -25,6 +25,7 @@ describe('links in account emails', () => {
     expect(target()).toMatch(/\/onboarding$/)
     localStorage.setItem('pocketacc.inviteToken', 'tok')
     await register()
-    expect(target()).toMatch(/\/invite$/)
+    // The token travels in the link: the email may open in a browser that never saw the invitation.
+    expect(target()).toMatch(/\/invite\?token=tok$/)
   })
 })

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Fixed
+- Staff invitations: the email confirmation link now carries the invitation, so an employee who confirms in another browser (for example the email app) still joins the business instead of seeing "invitation is invalid or has expired".
 - Sign-up and other account errors from the server no longer say "Cannot reach the server": a server error now says to try again in a few minutes, and a confirmation email that could not be sent says so.
 
 ### Added
