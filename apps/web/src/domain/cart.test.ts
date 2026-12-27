@@ -337,3 +337,33 @@ describe('percent discounts', () => {
     expect(lineDiscountAmount(line)).toBe('0.100')
   })
 })
+
+describe('restaurant lines', () => {
+  const burger = {
+    product_id: 'burger',
+    variant_id: null,
+    sku: 'BRG',
+    label: 'Burger (Large)',
+    selling_price: '2.000',
+    price_includes_vat: true,
+    tax_code: 'STD',
+    allows_decimal: false,
+  }
+  const large = { id: 'large', name_en: 'Large', name_ar: null, price: '0.500' }
+
+  it('the same item with other options or another note is another line', () => {
+    let c = addItem(emptyCart(), { ...burger, modifiers: [large] })
+    c = addItem(c, { ...burger, modifiers: [large] })
+    c = addItem(c, { ...burger, modifiers: [large], note: 'no onion' })
+    c = addItem(c, { ...burger, label: 'Burger' })
+    expect(c.lines.map((l) => l.quantity)).toEqual(['2', '1', '1'])
+  })
+
+  it('sends option ids and the note, not the price (the server prices options)', () => {
+    const c = addItem(emptyCart(), { ...burger, modifiers: [large], note: 'no onion' })
+    expect(toSaleLines(c)).toEqual([
+      { product_id: 'burger', variant_id: null, quantity: '1', modifiers: ['large'], note: 'no onion' },
+    ])
+    expect(needsDiscountPermission(c)).toBe(false)
+  })
+})

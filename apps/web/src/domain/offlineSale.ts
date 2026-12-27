@@ -1,6 +1,7 @@
 import type { SaleDetail } from '../data/api/sales'
 import type { Cart, PaymentPlan } from './cart'
 import { amountValue, invoiceDiscountAmount } from './cart'
+import type { OrderType } from './menu'
 import { Money } from './money'
 import type { PricedCart } from './pricing'
 
@@ -23,6 +24,8 @@ export function offlineSaleDetail(input: {
   plan: PaymentPlan
   /** Names in both languages, from the device catalog (same order as cart lines). */
   names: ({ sku: string; name_en: string; name_ar: string | null } | null)[]
+  /** Restaurant order details, printed on the receipt. */
+  order?: { type: OrderType; number: string; ref: string | null }
 }): SaleDetail {
   const { cart, priced, plan } = input
   const remaining = Money.of(plan.remaining)
@@ -56,6 +59,9 @@ export function offlineSaleDetail(input: {
       payment_status: remaining.isZero() ? 'paid' : paid.isZero() ? 'unpaid' : 'partial',
       notes: null,
       business_date: input.business_date,
+      order_type: input.order?.type ?? null,
+      order_number: input.order?.number ?? null,
+      order_ref: input.order?.ref ?? null,
       void_reason: null,
       voided_at: null,
       created_at: input.created_at,

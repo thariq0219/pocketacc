@@ -37,9 +37,10 @@ const SKU_RE = /^[A-Za-z0-9._/-]{1,40}$/
 
 export function CatalogNav() {
   const { t } = useTranslation()
-  const { can } = useBusiness()
+  const { can, membership } = useBusiness()
   const items = [{ to: '/products', label: t('nav.products'), end: true }]
   if (can('product.write')) items.push({ to: '/products/catalog', label: t('nav.catalog'), end: false })
+  if (membership.edition === 'restaurant') items.push({ to: '/products/options', label: t('nav.menuOptions'), end: false })
   if (can('product.import')) items.push({ to: '/products/import', label: t('nav.import'), end: false })
   items.push({ to: '/products/labels', label: t('nav.labels'), end: false })
   return <SubNav items={items} />

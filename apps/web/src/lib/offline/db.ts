@@ -27,6 +27,8 @@ export interface CachedItem {
   unit_id: string
   open_price: boolean
   track_stock: boolean
+  /** For the restaurant menu tiles (absent in copies saved before it was added). */
+  category_id?: string | null
   /** Lower-case names and codes, for searching. */
   search: string
   /** Upper-case SKU and barcodes, for scanner lookups. */

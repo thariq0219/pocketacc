@@ -13,6 +13,7 @@ import { OpenPriceModal } from '../components/OpenPriceModal'
 import { ProductPicker, type PickerHandle } from '../components/ProductPicker'
 import { ProformaOneOffs } from '../components/ProformaOneOffs'
 import { QuickAddModal } from '../components/QuickAddModal'
+import { OrderTypeBar, RestaurantMenu, type MenuPick } from '../components/RestaurantMenu'
 import { SalesNav } from '../components/SalesNav'
 import { SalePrint } from '../components/SalePrint'
 import {
@@ -66,6 +67,9 @@ import type { PricedCart } from '../domain/pricing'
 import { cachedNames } from '../lib/offline/catalog'
 import { offlineBlock } from '../lib/offline/device'
 import { useLocalDevice, useOfflinePrep, useOnline } from '../lib/offline/hooks'
+import { useMenu } from '../lib/offline/menu'
+import { takeOrderNumber } from '../lib/orderNumber'
+import { nameWithOptions, type OrderDetails } from '../domain/menu'
 import { queueOfflineSale } from '../lib/offline/sync'
 import type { Language } from '../i18n'
 
@@ -164,8 +168,10 @@ function PosScreen({
 }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const { businessId, can, canWrite } = useBusiness()
+  const { businessId, can, canWrite, membership } = useBusiness()
   const name = useLocalName()
+  const restaurant = membership.edition === 'restaurant' && !proformaNumber
+  const menu = useMenu(businessId, restaurant)
   const taxes = useTaxes(businessId)
   const units = useUnits(businessId)
   const profile = useBusinessProfile(businessId)
@@ -175,7 +181,7 @@ function PosScreen({
   const [picking, setPicking] = useState(false)
   const [paying, setPaying] = useState(false)
   const [opening, setOpening] = useState(false)
-  const [done, setDone] = useState<{ result: SaleResult; detail?: SaleDetail } | null>(null)
+  const [done, setDone] = useState<{ result: SaleResult; detail?: SaleDetail; order?: string } | null>(null)
   const [autoPrint, setAutoPrint] = useState(() => localStorage.getItem(AUTO_PRINT_KEY) === '1')
 
   const rates = Object.fromEntries((taxes.data ?? []).map((x) => [x.code, x.rate]))
@@ -237,10 +243,18 @@ function PosScreen({
     else setCart((c) => addItem(c, item, p.quantity ?? '1'))
   }
 
+  const order: OrderDetails = cart.order ?? { type: 'takeaway', ref: '' }
+  const onMenuPick = (p: MenuPick) => {
+    const allows = units.data?.find((u) => u.id === p.item.unit_id)?.allows_decimal ?? false
+    const item = toCartItem({ ...p.item, label: p.note ? `${p.label} — ${p.note}` : p.label, selling_price: p.price }, allows)
+    const withOptions = { ...item, modifiers: p.modifiers, ...(p.note ? { note: p.note } : {}) }
+    setCart((c) => addItem(c, withOptions, '1', item.open_price ? p.price : undefined))
+  }
+
   const newSale = () => {
     setDone(null)
     if (proformaNumber) navigate('/pos', { replace: true })
-    else setCart(emptyCart())
+    else setCart({ ...emptyCart(), ...(cart.order ? { order: { type: cart.order.type, ref: '' } } : {}) })
   }
 
   return (
@@ -353,6 +367,11 @@ function PosScreen({
               <p className="mt-1 hidden text-xs text-slate-500 lg:block">{t('pos.shortcuts')}</p>
             </Card>
           )}
+          {restaurant && menu.data && (
+            <Card>
+              <RestaurantMenu businessId={businessId} menu={menu.data} onPick={onMenuPick} />
+            </Card>
+          )}
           {!proformaNumber && buttons.length > 0 && (
             <nav aria-label={t('pos.quickButtons')} className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6">
               {buttons.map((b, i) => (
@@ -372,6 +391,11 @@ function PosScreen({
         </section>
 
         <aside className="space-y-3 lg:sticky lg:top-28 lg:self-start">
+          {restaurant && (
+            <Card>
+              <OrderTypeBar value={order} onChange={(v) => setCart((c) => ({ ...c, order: v }))} />
+            </Card>
+          )}
           <Card>
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -452,7 +476,8 @@ function PosScreen({
       {opening && <OpenDrawerModal branchId={pos.branchId} onClose={() => setOpening(false)} />}
       {paying && totals.ok && (
         <PaymentModal
-          cart={cart}
+          cart={restaurant ? { ...cart, order } : cart}
+          deviceCode={device?.code ?? null}
           branchId={pos.branchId}
           due={totals.priced.grand_total}
           priced={totals.priced}
@@ -465,9 +490,9 @@ function PosScreen({
             setPaying(false)
             setPicking(true)
           }}
-          onDone={(result, detail) => {
+          onDone={(result, detail, orderNumber) => {
             setPaying(false)
-            setDone({ result, detail })
+            setDone({ result, detail, order: orderNumber })
           }}
         />
       )}
@@ -475,6 +500,12 @@ function PosScreen({
         {done && (
           <div className="space-y-4">
             <div className="rounded-xl bg-emerald-50 p-4 text-center">
+              {done.order && (
+                <div className="mb-2">
+                  <div className="text-sm text-emerald-800">{t('restaurant.orderNumber')}</div>
+                  <div className="text-5xl font-black text-emerald-900">{done.order}</div>
+                </div>
+              )}
               <div className="text-sm text-emerald-800">{done.result.invoice_number}</div>
               {done.detail && <div className="mt-1 text-xs font-medium text-amber-800">{t('pos.savedOffline')}</div>}
               {!Money.of(done.result.change).isZero() && (
@@ -544,6 +575,7 @@ function quickCash(due: string): string[] {
 
 function PaymentModal({
   cart,
+  deviceCode,
   branchId,
   due,
   priced,
@@ -556,6 +588,7 @@ function PaymentModal({
   onDone,
 }: {
   cart: Cart
+  deviceCode: string | null
   branchId: string
   due: string
   priced: PricedCart
@@ -565,7 +598,7 @@ function PaymentModal({
   onOpenDrawer: () => void
   onChooseCustomer: () => void
   onClose: () => void
-  onDone: (r: SaleResult, offlineDetail?: SaleDetail) => void
+  onDone: (r: SaleResult, offlineDetail?: SaleDetail, orderNumber?: string) => void
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
@@ -576,6 +609,8 @@ function PaymentModal({
   const [tenders, setTenders] = useState<TenderLine[]>([{ method: 'cash', amount: due }])
   // One id + idempotency key per payment attempt, so a retry after a timeout never sells twice.
   const [ids] = useState(() => ({ id: crypto.randomUUID(), key: crypto.randomUUID() }))
+  // Restaurant: the order number is taken once per payment window, so a retry keeps it.
+  const [orderNumber] = useState(() => (cart.order ? takeOrderNumber(businessId, deviceCode) : undefined))
   const [error, setError] = useState('')
 
   const safe = tenders.map((x) => ({ ...x, amount: AMOUNT.test(amountValue(x.amount)) ? amountValue(x.amount) : '0' }))
@@ -601,6 +636,9 @@ function PaymentModal({
         expected_total: due,
         lines: toSaleLines(cart),
         payments: plan.payments,
+        ...(cart.order
+          ? { order_type: cart.order.type, order_number: orderNumber, order_ref: cart.order.ref.trim() || undefined }
+          : {}),
       }
       // Same sale id and idempotency key: if the online attempt did reach the server, the
       // queued copy is recognised there and never sold twice.
@@ -613,7 +651,15 @@ function PaymentModal({
           user_id: session?.user.id ?? '',
           now,
         })
-        const names = await cachedNames(businessId, cart.lines)
+        const names = (await cachedNames(businessId, cart.lines)).map((n, i) => {
+          const mods = cart.lines[i].modifiers ?? []
+          if (!n || mods.length === 0) return n
+          return {
+            ...n,
+            name_en: nameWithOptions(n.name_en, mods),
+            name_ar: n.name_ar ? nameWithOptions(n.name_ar, mods, 'ar') : null,
+          }
+        })
         const detail = offlineSaleDetail({
           id: r.id,
           invoice_number: r.invoice_number,
@@ -626,6 +672,9 @@ function PaymentModal({
           rates,
           plan,
           names,
+          ...(cart.order && orderNumber
+            ? { order: { type: cart.order.type, number: orderNumber, ref: cart.order.ref.trim() || null } }
+            : {}),
         })
         return { r, detail }
       }
@@ -645,7 +694,7 @@ function PaymentModal({
       ])
       // Offline, refetches wait for the connection: do not hold the receipt for them.
       if (!detail) await refresh
-      onDone(r, detail)
+      onDone(r, detail, orderNumber)
     },
     onError: async (e) => {
       if (toAppError(e).key === 'totals_mismatch') await qc.invalidateQueries({ queryKey: ['picker', businessId] })

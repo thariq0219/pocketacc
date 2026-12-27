@@ -142,6 +142,7 @@ export default function App() {
               <Route path="/products" element={full(<Pages.ProductsPage />)} />
               <Route path="/products/new" element={full(<Pages.ProductEditorPage />)} />
               <Route path="/products/catalog" element={full(<Pages.CatalogMastersPage />)} />
+              <Route path="/products/options" element={full(<Pages.MenuOptionsPage />)} />
               <Route path="/products/import" element={full(<Pages.ImportPage />)} />
               <Route path="/products/labels" element={full(<Pages.LabelsPage />)} />
               <Route path="/products/:id" element={full(<Pages.ProductEditorPage />)} />

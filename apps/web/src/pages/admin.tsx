@@ -21,6 +21,7 @@ import { APP_ORIGIN, businessAddress, ROOT_DOMAIN, validSubdomain } from '../lib
 
 type Filter = BusinessStatus | 'all' | 'expiring'
 const FILTERS: Filter[] = ['pending_approval', 'expiring', 'trial', 'active', 'suspended', 'rejected', 'all']
+const EDITIONS: Edition[] = ['full', 'simple', 'restaurant']
 
 /** Needs the admin soon: ends within two weeks, in its grace days, or ended while still open. */
 function expiring(o: AdminOverviewRow | undefined, status: BusinessStatus): boolean {
@@ -149,8 +150,8 @@ export function AdminBusinessesPage() {
     }
   }
 
-  async function changeEdition(b: AdminBusinessRow) {
-    const next = b.edition === 'simple' ? 'full' : 'simple'
+  async function changeEdition(b: AdminBusinessRow, next: Edition) {
+    if (next === (b.edition ?? 'full')) return
     if (!window.confirm(t('admin.editionConfirm', { name: b.name_en, edition: t(`admin.editions.${next}`) }))) return
     setBusyId(b.id)
     setError(null)
@@ -302,7 +303,9 @@ export function AdminBusinessesPage() {
                   <span className="font-semibold">{(lang === 'ar' && b.name_ar) || b.name_en}</span>
                   <Badge tone={statusTone(b.status)}>{t(`business.statuses.${b.status}`)}</Badge>
                   <Badge>{t(`onboarding.types.${b.business_type}`, { defaultValue: b.business_type })}</Badge>
-                  <Badge tone={b.edition === 'simple' ? 'amber' : 'slate'}>{t(`admin.editions.${b.edition ?? 'full'}`)}</Badge>
+                  <Badge tone={b.edition === 'simple' ? 'amber' : b.edition === 'restaurant' ? 'sky' : 'slate'}>
+                    {t(`admin.editions.${b.edition ?? 'full'}`)}
+                  </Badge>
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
                   {b.owner_name} · <span className="ltr-code">{b.mobile}</span> · <span className="ltr-code">{b.email}</span>
@@ -343,9 +346,19 @@ export function AdminBusinessesPage() {
                 <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeAddress(b)}>
                   {b.subdomain ? t('admin.changeAddress') : t('admin.setAddress')}
                 </Button>
-                <Button variant="secondary" disabled={busyId === b.id} onClick={() => void changeEdition(b)}>
-                  {b.edition === 'simple' ? t('admin.useFull') : t('admin.useSimple')}
-                </Button>
+                <select
+                  aria-label={t('admin.create.edition')}
+                  className="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm"
+                  disabled={busyId === b.id}
+                  value={b.edition ?? 'full'}
+                  onChange={(e) => void changeEdition(b, e.target.value as Edition)}
+                >
+                  {EDITIONS.map((ed) => (
+                    <option key={ed} value={ed}>
+                      {t(`admin.editions.${ed}`)}
+                    </option>
+                  ))}
+                </select>
                 {subs[b.id] && subs[b.id].state !== 'none' && (
                   <Button variant="secondary" disabled={busyId === b.id} onClick={() => setEditLimits({ b, o: subs[b.id] })}>
                     {t('admin.limits.open')}
@@ -566,8 +579,11 @@ function CreateBusinessModal({
         onChange={set('subdomain')}
       />
       <SelectField label={t('admin.create.edition')} value={edition} onChange={(e) => setEdition(e.target.value as Edition)}>
-        <option value="full">{t('admin.editions.full')}</option>
-        <option value="simple">{t('admin.editions.simple')}</option>
+        {EDITIONS.map((ed) => (
+          <option key={ed} value={ed}>
+            {t(`admin.editions.${ed}`)}
+          </option>
+        ))}
       </SelectField>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>

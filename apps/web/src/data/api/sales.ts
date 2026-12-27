@@ -1,3 +1,4 @@
+import type { ChosenOption, OrderType } from '../../domain/menu'
 import { Money } from '../../domain/money'
 import { supabase } from './supabaseClient'
 import { unwrap } from './services'
@@ -69,6 +70,9 @@ export type SaleLineInput =
       quantity: string
       unit_price?: string
       discount?: string
+      /** Restaurant: chosen option ids (priced on the server) and a kitchen note. */
+      modifiers?: string[]
+      note?: string
     }
   /** One-off proforma line (save_proforma only). */
   | {
@@ -100,6 +104,9 @@ export interface SaleInput {
   notes?: string
   lines: SaleLineInput[]
   payments: PaymentInput[]
+  order_type?: OrderType
+  order_number?: string
+  order_ref?: string
 }
 
 export interface SaleResult {
@@ -136,6 +143,10 @@ export interface SaleHeader {
   payment_status: PaymentStatus
   notes: string | null
   business_date: string
+  /** Restaurant: order type, number and car / customer details. */
+  order_type?: OrderType | null
+  order_number?: string | null
+  order_ref?: string | null
   void_reason: string | null
   voided_at: string | null
   created_at: string
@@ -161,6 +172,8 @@ export interface SaleItem {
   line_net: string
   line_vat: string
   line_total: string
+  modifiers?: ChosenOption[] | null
+  note?: string | null
 }
 
 export interface SalePayment {
@@ -484,9 +497,9 @@ const sessionMoney = ['opening_float', 'counted_cash', 'expected_cash', 'varianc
 
 const customerCols = 'id, business_id, name, mobile, email, vat_number, notes, is_active'
 const saleCols =
-  'id, business_id, branch_id, cashier_id, doc_type, invoice_number, original_sale_id, proforma_id, customer_id, customer_snapshot, status, invoice_discount, subtotal, discount_total, taxable_total, vat_total, rounding_adjustment, grand_total, amount_paid, balance_due, payment_status, notes, business_date, void_reason, voided_at, created_at, public_token'
+  'id, business_id, branch_id, cashier_id, doc_type, invoice_number, original_sale_id, proforma_id, customer_id, customer_snapshot, status, invoice_discount, subtotal, discount_total, taxable_total, vat_total, rounding_adjustment, grand_total, amount_paid, balance_due, payment_status, notes, business_date, order_type, order_number, order_ref, void_reason, voided_at, created_at, public_token'
 const itemCols =
-  'id, line_no, product_id, variant_id, sku, name_en, name_ar, quantity, unit_price, catalog_price, price_includes_vat, line_discount, invoice_discount, tax_code, tax_rate, line_gross, line_net, line_vat, line_total'
+  'id, line_no, product_id, variant_id, sku, name_en, name_ar, quantity, unit_price, catalog_price, price_includes_vat, line_discount, invoice_discount, tax_code, tax_rate, line_gross, line_net, line_vat, line_total, modifiers, note'
 const paymentCols = 'id, method, amount, tendered, change_given, reference, received_at, receipt_id'
 const sessionCols =
   'id, business_id, branch_id, opened_by, opened_at, opening_float, closed_at, counted_cash, expected_cash, variance, notes'

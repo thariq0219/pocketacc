@@ -43,6 +43,7 @@ export interface SnapshotProduct {
   has_variants: boolean
   track_stock: boolean
   open_price: boolean | null
+  category_id?: string | null
 }
 
 export interface SnapshotVariant {
@@ -117,7 +118,7 @@ export const deviceService = {
         supabase
           .from('products')
           .select(
-            'id, sku, name_en, name_ar, unit_id, selling_price, price_includes_vat, tax_code, has_variants, track_stock, open_price',
+            'id, sku, name_en, name_ar, unit_id, selling_price, price_includes_vat, tax_code, has_variants, track_stock, open_price, category_id',
           )
           .eq('business_id', businessId)
           .eq('is_active', true)

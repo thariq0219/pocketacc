@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- Restaurant edition (quick service, migration 40). The admin page now chooses between Full, Simple accounts and Restaurant. A restaurant's till shows Takeaway / Dine-in / Car (with car details), menu categories as tabs and products as large buttons. Items with menu options (for example Size: Regular / Large +0.500, Extras up to 2) open an options window with a kitchen note; the server adds the option prices and puts the options in the item name, so receipts and returns show them. Each paid order gets an order number (1, 2, 3 … each day; a second till's numbers start with B), shown large after payment and on the receipt. Products › Menu options manages the option groups and which products offer them; Settings › Kitchen stations sets which categories print where and each station's printer address (ticket printing comes with the print helper).
 - Launch (Phase 9): a user guide at pocketacc.app/guide, opened from a new **Help** link in the app and linked from the website footer. Uptime monitoring every 30 minutes (website, guide, app, security headers, database health, certificate expiry); a failure emails the owner (docs/MONITORING.md). Definition of Done checklist with evidence and the owner's remaining launch items (docs/LAUNCH_CHECKLIST.md).
 - Phase 1 architecture documentation (docs/). No application code yet.
 

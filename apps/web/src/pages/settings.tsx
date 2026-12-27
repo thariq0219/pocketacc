@@ -6,6 +6,7 @@ import { arabicDocs } from '../domain/receipt'
 import { AppLayout } from '../app/layouts'
 import { DocumentDesignCard } from '../components/DocumentDesign'
 import { PosButtonsCard } from '../components/PosButtonsCard'
+import { KitchenStationsCard } from './restaurant'
 import { useDebounced, useErrorText } from '../components/hooks'
 import {
   Alert,
@@ -44,6 +45,11 @@ export function SettingsPage() {
           <AddressCard profile={profile.data} />
           <ReceiptCard key={`r-${profile.dataUpdatedAt}`} profile={profile.data} simple={simple} />
           {!simple && <PosButtonsCard key={`b-${profile.dataUpdatedAt}`} profile={profile.data} />}
+          {membership.edition === 'restaurant' && (
+            <div className="lg:col-span-2">
+              <KitchenStationsCard />
+            </div>
+          )}
           <div className="lg:col-span-2">
             <DocumentDesignCard key={`d-${profile.dataUpdatedAt}`} profile={profile.data} />
           </div>

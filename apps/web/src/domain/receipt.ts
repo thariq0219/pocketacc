@@ -1,3 +1,4 @@
+import type { OrderType } from './menu'
 import { Money } from './money'
 import type {
   BusinessProfile,
@@ -23,6 +24,8 @@ export interface ReceiptModel {
   issuedAt: string
   originalNumber: string | null
   voided: boolean
+  /** Restaurant: the order number called out, printed large. */
+  order?: { number: string; type: OrderType | null; ref: string | null } | null
   seller: {
     name_en: string
     name_ar: string | null
@@ -119,6 +122,7 @@ export function buildReceipt(detail: SaleDetail, business: BusinessProfile, bran
     issuedAt: h.created_at,
     originalNumber: detail.original?.invoice_number ?? null,
     voided: h.status === 'voided',
+    order: h.order_number ? { number: h.order_number, type: h.order_type ?? null, ref: h.order_ref ?? null } : null,
     seller: sellerOf(business, branchName),
     customer: h.customer_snapshot
       ? { name: h.customer_snapshot.name, mobile: h.customer_snapshot.mobile, vat_number: h.customer_snapshot.vat_number }

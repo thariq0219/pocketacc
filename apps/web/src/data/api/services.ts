@@ -24,7 +24,7 @@ export interface Membership {
   edition?: Edition
 }
 
-export type Edition = 'full' | 'simple'
+export type Edition = 'full' | 'simple' | 'restaurant'
 
 export interface InvitationPreview {
   business_en: string

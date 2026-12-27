@@ -26,5 +26,5 @@ Limits of version 1: the till must be a Windows PC (the helper does not run on A
 
 ## Build steps
 1. Database (migration 40): editions, options, stations, order details. **Done.**
-2. Screens: menu options, product options, kitchen stations in Settings, restaurant till (tiles, options, notes, order type, order number), receipt with order number.
+2. Screens: menu options, product options, kitchen stations in Settings, restaurant till (tiles, options, notes, order type, order number), receipt with order number. **Done.**
 3. Print helper and ticket printing: ESC/POS raster rendering, kitchen tickets per station, test print, reprint from the sale.

@@ -112,6 +112,14 @@ function ThermalBody({ r, paper }: { r: ReceiptModel; paper: '80mm' | '58mm' }) 
       <div className="text-center text-[1.15em] font-bold">
         <Bi k={r.kind} />
       </div>
+      {r.order && (
+        <div className="my-1 text-center">
+          <Bi k="order" />
+          <div className="text-[2.6em] leading-none font-black">{r.order.number}</div>
+          {r.order.type && <Bi k={r.order.type} className="block font-bold" />}
+          {r.order.ref && <div>{r.order.ref}</div>}
+        </div>
+      )}
       {r.voided && (
         <div className="text-center font-bold">
           *** {en.receipt.voided}

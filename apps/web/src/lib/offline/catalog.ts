@@ -42,6 +42,7 @@ export function toCachedItems(businessId: string, s: CatalogSnapshot): CachedIte
       unit_id: p.unit_id,
       open_price: p.open_price ?? false,
       track_stock: p.track_stock,
+      category_id: p.category_id ?? null,
       search: norm(`${p.name_en} ${p.name_ar ?? ''} ${p.sku} ${own.join(' ')}`),
       codes: [...new Set([p.sku.toUpperCase(), ...own])],
     })
@@ -67,6 +68,7 @@ export function toCachedItems(businessId: string, s: CatalogSnapshot): CachedIte
       unit_id: p.unit_id,
       open_price: p.open_price ?? false,
       track_stock: p.track_stock,
+      category_id: p.category_id ?? null,
       search: norm(`${p.name_en} ${p.name_ar ?? ''} ${v.name_en} ${v.name_ar ?? ''} ${v.sku} ${p.sku} ${own.join(' ')}`),
       codes: [...new Set([v.sku.toUpperCase(), p.sku.toUpperCase(), ...own])],
     })

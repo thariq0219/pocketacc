@@ -1,6 +1,7 @@
 import { Money } from './money'
 import { priceCart, PricingError, type PricedCart } from './pricing'
 import type { ProformaItem, SaleLineInput } from '../data/api/sales'
+import type { ChosenOption, OrderDetails } from './menu'
 
 /**
  * POS cart state (pure functions, no React). The cart previews totals with the same engine
@@ -17,6 +18,9 @@ export interface CartItemSource {
   allows_decimal: boolean
   /** The price is entered at the sale (services, recharge cards); no discount permission needed. */
   open_price?: boolean
+  /** Restaurant: chosen menu options (selling_price already includes them) and a kitchen note. */
+  modifiers?: ChosenOption[]
+  note?: string
 }
 
 export interface CartLine extends CartItemSource {
@@ -47,6 +51,8 @@ export interface Cart {
   invoice_discount_pct?: boolean
   customer: CartCustomer | null
   proforma_id: string | null
+  /** Restaurant: order type and car / customer details. */
+  order?: OrderDetails
 }
 
 /** Map a product picked in the UI (or a proforma line) to a cart item. */
@@ -167,7 +173,11 @@ export function setInvoiceDiscountPct(cart: Cart, pct: boolean): Cart {
 /** Add an item; an open-price item carries the price entered for it (one line per price). */
 export function addItem(cart: Cart, item: CartItemSource, quantity = '1', price?: string): Cart {
   const unit = item.open_price && price !== undefined ? Money.of(price).toString() : item.selling_price
-  const key = item.open_price ? `${lineKey(item.product_id, item.variant_id)}:${unit}` : lineKey(item.product_id, item.variant_id)
+  // The same item with other options or another note is another line (the kitchen sees each).
+  const options =
+    item.modifiers?.length || item.note ? `:${(item.modifiers ?? []).map((m) => m.id).join(',')}:${item.note ?? ''}` : ''
+  const base = lineKey(item.product_id, item.variant_id) + options
+  const key = item.open_price ? `${base}:${unit}` : base
   const existing = cart.lines.find((l) => l.key === key)
   if (existing) {
     return setQuantity(
@@ -354,6 +364,8 @@ export function toSaleLines(cart: Cart) {
       quantity: amountValue(l.quantity),
       ...(overridden ? { unit_price: safeMoney(l.price).toString() } : {}),
       ...(discounted ? { discount: lineDiscountAmount(l) } : {}),
+      ...(l.modifiers?.length ? { modifiers: l.modifiers.map((m) => m.id) } : {}),
+      ...(l.note ? { note: l.note } : {}),
     }
   })
 }
