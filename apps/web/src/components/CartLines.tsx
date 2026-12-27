@@ -1,5 +1,15 @@
 import { useTranslation } from 'react-i18next'
-import { invalidLines, removeLine, setDiscount, setLineDiscountPct, setPrice, setQuantity, type Cart } from '../domain/cart'
+import type { TaxConfig } from '../data/api/catalog'
+import {
+  invalidLines,
+  removeLine,
+  setDiscount,
+  setLineDiscountPct,
+  setLineVat,
+  setPrice,
+  setQuantity,
+  type Cart,
+} from '../domain/cart'
 import type { PricedCart } from '../domain/pricing'
 import { normalizeDigits } from '../domain/money'
 import { DiscountField } from './DiscountField'
@@ -16,11 +26,14 @@ export function CartLines({
   onChange,
   priced,
   canDiscount,
+  vat,
 }: {
   cart: Cart
   onChange: (c: Cart) => void
   priced: PricedCart | null
   canDiscount: boolean
+  /** Proformas of a VAT-registered business: the VAT rates, so one-off lines can choose theirs. */
+  vat?: TaxConfig[]
 }) {
   const { t } = useTranslation()
   const bad = new Set(invalidLines(cart))
@@ -104,6 +117,33 @@ export function CartLines({
               <span className="pb-3 text-sm text-slate-600">
                 × <MoneyText value={l.price} />
               </span>
+            )}
+            {l.custom && vat && vat.length > 0 && (
+              <>
+                <label className="w-40 text-xs text-slate-600">
+                  {t('proformas.tax')}
+                  <select
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-base shadow-sm sm:text-sm"
+                    value={l.tax_code}
+                    onChange={(e) => onChange(setLineVat(cart, l.key, { tax_code: e.target.value }))}
+                  >
+                    {vat.map((x) => (
+                      <option key={x.code} value={x.code}>
+                        {x.name_en} ({Number(x.rate)}%)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex min-h-11 items-center gap-2 text-xs text-slate-600">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={l.price_includes_vat}
+                    onChange={(e) => onChange(setLineVat(cart, l.key, { price_includes_vat: e.target.checked }))}
+                  />
+                  {t('proformas.priceIncludesVat')}
+                </label>
+              </>
             )}
             <button
               type="button"

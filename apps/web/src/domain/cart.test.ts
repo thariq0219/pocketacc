@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   addCustomLine,
+  setLineVat,
   addItem,
   amountValue,
   cartTotals,
@@ -225,6 +226,19 @@ describe('one-off proforma lines', () => {
       },
     ])
     expect(needsDiscountPermission(setDiscount(cart, 'custom:1', '1'))).toBe(true)
+  })
+
+  it('their VAT can be changed after adding; catalog lines keep the product VAT', () => {
+    const cart = addCustomLine(emptyCart(), line, 'custom:1')
+    const exclusive = setLineVat(cart, 'custom:1', { price_includes_vat: false })
+    const t1 = cartTotals(exclusive, { STD: '5', ZERO: '0' }, true)
+    expect(t1.ok && t1.priced.grand_total).toBe('22.050')
+    const zero = setLineVat(exclusive, 'custom:1', { tax_code: 'ZERO' })
+    const t2 = cartTotals(zero, { STD: '5', ZERO: '0' }, true)
+    expect(t2.ok && t2.priced.grand_total).toBe('21.000')
+    expect(toSaleLines(zero)[0]).toMatchObject({ tax_code: 'ZERO', price_includes_vat: false })
+    const catalog = { ...cart, lines: [{ ...cart.lines[0]!, custom: false, key: 'p1' }] }
+    expect(setLineVat(catalog, 'p1', { tax_code: 'ZERO' })).toEqual(catalog)
   })
 
   it('come back from a saved proforma as one-off lines', () => {

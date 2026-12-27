@@ -858,6 +858,7 @@ function ProformaEditor({
             onChange={editable && writable ? setCart : () => undefined}
             priced={totals.ok ? totals.priced : null}
             canDiscount={canDiscount && editable && writable}
+            vat={profile.data?.vat_registered && editable && writable ? (taxes.data ?? []) : undefined}
           />
         </section>
         <aside className="space-y-3">

@@ -94,6 +94,7 @@ export function CustomLineModal({
             />
           </>
         )}
+        {!vatRegistered && <p className="text-xs text-slate-500">{t('proformas.noVatHelp')}</p>}
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>

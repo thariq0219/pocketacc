@@ -272,6 +272,11 @@ export function setPrice(cart: Cart, key: string, price: string): Cart {
   return { ...cart, lines: cart.lines.map((l) => (l.key === key ? { ...l, price } : l)) }
 }
 
+/** VAT of a one-off proforma line (catalog items take their VAT from the product). */
+export function setLineVat(cart: Cart, key: string, vat: { tax_code?: string; price_includes_vat?: boolean }): Cart {
+  return { ...cart, lines: cart.lines.map((l) => (l.key === key && l.custom ? { ...l, ...vat } : l)) }
+}
+
 export function setDiscount(cart: Cart, key: string, discount: string): Cart {
   return { ...cart, lines: cart.lines.map((l) => (l.key === key ? { ...l, discount } : l)) }
 }

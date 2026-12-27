@@ -1076,6 +1076,8 @@ const en = {
     unitPrice: 'Unit price',
     tax: 'VAT',
     priceIncludesVat: 'Price includes VAT',
+    noVatHelp:
+      'No VAT is added: the business is not registered for VAT. Turn on “Registered for VAT” in Settings › Business profile to charge VAT.',
     add: 'Add',
     convertTitle: 'Before invoicing: one-off lines',
     convertHelp:
