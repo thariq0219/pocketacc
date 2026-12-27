@@ -122,7 +122,7 @@ declare
   v_id       uuid := nullif(p ->> 'id', '')::uuid;
   v_opt      jsonb;
   v_opt_id   uuid;
-  v_keep     uuid[] := '{}';
+  v_keep     uuid[] := '{}'::uuid[];
   v_price    numeric;
   v_n        int := 0;
 begin
@@ -209,17 +209,17 @@ begin
   if not exists (select 1 from public.products where id = p_product and business_id = p_business) then
     perform app.raise_app_error('not_found');
   end if;
-  if cardinality(coalesce(p_groups, '{}')) > 10
+  if cardinality(coalesce(p_groups, '{}'::uuid[])) > 10
      or (select count(*) from public.modifier_groups
-          where business_id = p_business and id = any(coalesce(p_groups, '{}'))) <> cardinality(coalesce(p_groups, '{}'))
-     or cardinality(coalesce(p_groups, '{}')) <> (select count(distinct g) from unnest(coalesce(p_groups, '{}')) g) then
+          where business_id = p_business and id = any(coalesce(p_groups, '{}'::uuid[]))) <> cardinality(coalesce(p_groups, '{}'::uuid[]))
+     or cardinality(coalesce(p_groups, '{}'::uuid[])) <> (select count(distinct g) from unnest(coalesce(p_groups, '{}'::uuid[])) g) then
     perform app.raise_app_error('invalid_modifier_groups');
   end if;
   delete from public.product_modifier_groups where product_id = p_product and business_id = p_business;
   insert into public.product_modifier_groups (business_id, product_id, group_id, sort_order)
-  select p_business, p_product, g, o::int from unnest(coalesce(p_groups, '{}')) with ordinality as t(g, o);
+  select p_business, p_product, g, o::int from unnest(coalesce(p_groups, '{}'::uuid[])) with ordinality as t(g, o);
   perform app.audit(p_business, 'product.modifiers', 'product', p_product::text,
-                    jsonb_build_object('groups', cardinality(coalesce(p_groups, '{}'))));
+                    jsonb_build_object('groups', cardinality(coalesce(p_groups, '{}'::uuid[]))));
 end
 $$;
 
@@ -244,7 +244,7 @@ begin
   if length(btrim(coalesce(p ->> 'name', ''))) not between 1 and 40 then
     perform app.raise_app_error('name_required');
   end if;
-  select coalesce(array_agg(distinct x::uuid), '{}') into v_cats
+  select coalesce(array_agg(distinct x::uuid), '{}'::uuid[]) into v_cats
     from jsonb_array_elements_text(coalesce(p -> 'category_ids', '[]'::jsonb)) x;
   if (select count(*) from public.categories where business_id = v_business and id = any(v_cats)) <> cardinality(v_cats) then
     perform app.raise_app_error('invalid_categories');
@@ -376,12 +376,12 @@ begin
     v_catalog := coalesce(v_v.selling_price, v_p.selling_price);
 
     -- Menu options (Restaurant edition): priced here, never by the client; their names go on the line.
-    v_mods := null; v_delta := 0; v_mod_en := null; v_mod_ar := null; v_mod_ids := '{}';
+    v_mods := null; v_delta := 0; v_mod_en := null; v_mod_ar := null; v_mod_ids := '{}'::uuid[];
     if v_line ? 'modifiers' and jsonb_typeof(v_line -> 'modifiers') is distinct from 'null' then
       if jsonb_typeof(v_line -> 'modifiers') <> 'array' or jsonb_array_length(v_line -> 'modifiers') > 30 then
         perform app.raise_app_error('invalid_modifiers', coalesce(v_v.sku, v_p.sku));
       end if;
-      select coalesce(array_agg(distinct x::uuid), '{}') into v_mod_ids
+      select coalesce(array_agg(distinct x::uuid), '{}'::uuid[]) into v_mod_ids
         from jsonb_array_elements_text(v_line -> 'modifiers') x;
     end if;
     if cardinality(v_mod_ids) > 0 and (
