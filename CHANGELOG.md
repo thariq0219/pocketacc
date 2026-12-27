@@ -9,6 +9,7 @@
 - Sign-up and other account errors from the server no longer say "Cannot reach the server": a server error now says to try again in a few minutes, and a confirmation email that could not be sent says so.
 
 ### Added
+- Invoice layout block designer (no migration): Settings › Document design › Use my own layout now shows the invoice as an outline of sections, top to bottom. The top of the page, item table and totals stay in place; the sections after the totals (terms, footer, signature lines, text blocks) are dragged by their dots with the mouse or a finger, or moved with the arrows. Clicking a section in the outline or on the preview opens its settings and outlines it on the preview. No extra library, so the app stays as light.
 - Admin › Limits is clearer: each limit (users, branches, devices) shows how many are in use, the limit now and the highest allowed, and a line lists exactly what will change. Lowering a limit asks once more and names what goes down. Before, three prompts could lower a limit without it being obvious.
 - Sync center › This browser: a revoked device now has **Use this device again** (for those who manage devices). The browser registers again as a new device if the plan has a free place; if not, it stays as it was and says why.
 - Document design: the preview now fits the width of its panel with the 12 mm paper margin (no sideways scrolling or empty space), scrolls to the end of the page and stays beside the settings while you scroll, and **Preview full size** opens the invoice at full size in a window before saving.

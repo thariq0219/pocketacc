@@ -12,6 +12,10 @@ import {
   safeLayout,
   updateBlock,
   type LayoutBlock,
+  asSection,
+  reorderBlock,
+  selectionAfterMove,
+  selectionAfterRemove,
 } from './invoiceLayout'
 
 const base = () => defaultLayout('classic')
@@ -111,5 +115,43 @@ describe('block editing', () => {
     }
     const c = cleanLayout(l)
     expect(c.blocks).toEqual([{ type: 'terms' }, { ...emptyTextBlock(), title_en: 'Bank', body_en: 'IBAN' }])
+  })
+})
+
+describe('designer helpers', () => {
+  const T = (n: string): LayoutBlock => ({ type: 'text', title_en: n, title_ar: '', body_en: '', body_ar: '' })
+  const names = (bs: LayoutBlock[]) => bs.map((b) => (b.type === 'text' ? b.title_en : b.type))
+  const bs = [T('a'), T('b'), T('c'), T('d')]
+
+  it('moves a block to any place', () => {
+    expect(names(reorderBlock(bs, 0, 2))).toEqual(['b', 'c', 'a', 'd'])
+    expect(names(reorderBlock(bs, 3, 0))).toEqual(['d', 'a', 'b', 'c'])
+    expect(reorderBlock(bs, 1, 1)).toBe(bs)
+    expect(reorderBlock(bs, -1, 2)).toBe(bs)
+    expect(reorderBlock(bs, 1, 4)).toBe(bs)
+  })
+
+  it('keeps the selection on the same block when blocks move', () => {
+    expect(selectionAfterMove('block-0', 0, 2)).toBe('block-2')
+    expect(selectionAfterMove('block-2', 0, 2)).toBe('block-1')
+    expect(selectionAfterMove('block-1', 3, 0)).toBe('block-2')
+    expect(selectionAfterMove('block-3', 0, 1)).toBe('block-3')
+    expect(selectionAfterMove('header', 0, 2)).toBe('header')
+    expect(selectionAfterMove(null, 0, 2)).toBeNull()
+  })
+
+  it('updates the selection when a block is removed', () => {
+    expect(selectionAfterRemove('block-1', 1)).toBeNull()
+    expect(selectionAfterRemove('block-2', 1)).toBe('block-1')
+    expect(selectionAfterRemove('block-0', 1)).toBe('block-0')
+    expect(selectionAfterRemove('items', 0)).toBe('items')
+  })
+
+  it('accepts only sections the page has', () => {
+    expect(asSection('header', 0)).toBe('header')
+    expect(asSection('block-1', 2)).toBe('block-1')
+    expect(asSection('block-2', 2)).toBeNull()
+    expect(asSection('nope', 2)).toBeNull()
+    expect(asSection(null, 2)).toBeNull()
   })
 })

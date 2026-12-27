@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useBusiness, useBusinessLogo } from '../app/business'
 import { salesService, type BusinessProfile, type InvoiceTemplate } from '../data/api/sales'
 import { arabicDocs, DEFAULT_ACCENT, safeAccent, safeTemplate, sellerOf, type ReceiptModel } from '../domain/receipt'
-import { cleanLayout, defaultLayout, safeLayout, type InvoiceLayout } from '../domain/invoiceLayout'
+import { asSection, cleanLayout, defaultLayout, safeLayout, type InvoiceLayout, type Section } from '../domain/invoiceLayout'
 import { AppError } from '../data/api/errors'
 import { squareIcon } from '../lib/appIcon'
 import { qrDataUrl } from '../lib/pdf'
@@ -100,6 +100,8 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
   const [showLogo, setShowLogo] = useState(s.receipt_show_logo !== false)
   const [showQr, setShowQr] = useState(s.invoice_qr !== false)
   const [layout, setLayout] = useState<InvoiceLayout | null>(safeLayout(s.invoice_layout))
+  // The section open in the layout designer, outlined on the preview.
+  const [section, setSection] = useState<Section | null>('header')
   const sampleQr = useQuery({
     queryKey: ['qr', 'sample'],
     queryFn: () => qrDataUrl('https://pocketacc.app/i/sample'),
@@ -314,6 +316,8 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
                 <InvoiceLayoutEditor
                   layout={layout}
                   onChange={setLayout}
+                  selected={section}
+                  onSelect={setSection}
                   taxInvoice={profile.vat_registered}
                   arabic={arabicDocs(profile.settings)}
                 />
@@ -361,8 +365,25 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
             </Button>
           </div>
           {/* Scaled to the panel's width; a long invoice scrolls inside the panel. */}
-          <div dir="ltr" className="max-h-[80vh] overflow-y-auto rounded-lg bg-slate-100 p-3" aria-hidden="true">
-            <div className="bg-white shadow-sm">
+          {layout && <p className="mb-2 text-xs text-slate-500">{t('settings.layout.previewHint')}</p>}
+          {/* Mouse shortcut only (the designer is the accessible way): a click selects that section. */}
+          <div
+            dir="ltr"
+            className="max-h-[80vh] overflow-y-auto rounded-lg bg-slate-100 p-3"
+            aria-hidden="true"
+            onClick={(e) => {
+              if (!layout) return
+              const el = (e.target as HTMLElement).closest('[data-section]')
+              const picked = asSection(el?.getAttribute('data-section'), layout.blocks.length)
+              if (picked) setSection(picked)
+            }}
+          >
+            {layout && (
+              <style>{`.design-preview [data-section]{cursor:pointer}.design-preview [data-section]:hover{outline:1px dashed #94a3b8;outline-offset:2px}${
+                section ? `.design-preview [data-section="${section}"]{outline:2px solid #0f766e;outline-offset:2px}` : ''
+              }`}</style>
+            )}
+            <div className="design-preview bg-white shadow-sm">
               <FitToWidth>
                 {/* The printed page: A4 width with the same 12 mm margin as on paper. */}
                 <div className="w-[210mm] p-[12mm]">

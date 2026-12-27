@@ -489,53 +489,62 @@ function A4Body({ r }: { r: ReceiptModel }) {
   return (
     <div dir="ltr" className={root} style={look.exact ? exact : undefined}>
       {look.topBar && <div className="mb-4 h-[3mm] rounded-sm" style={{ backgroundColor: r.accent }} />}
-      {layout.header === 'split' && (
-        <>
-          <div className="flex items-start justify-between gap-6">
-            <div className="flex items-start gap-3">
-              <Logo r={r} className={logo} />
+      {/* data-section: plain wrappers (no style) that let the layout designer find each part. */}
+      <div data-section="header">
+        {layout.header === 'split' && (
+          <>
+            <div className="flex items-start justify-between gap-6">
+              <div className="flex items-start gap-3">
+                <Logo r={r} className={logo} />
+                <SellerBlock r={r} show={layout.seller} />
+              </div>
+              {titleMeta}
+            </div>
+            {buyerRow}
+          </>
+        )}
+        {layout.header === 'stacked' && (
+          <>
+            {r.logo && (
+              <div className="mb-3 flex justify-center">
+                <Logo r={r} className={logo} />
+              </div>
+            )}
+            <div className="flex items-start justify-between gap-6">
               <SellerBlock r={r} show={layout.seller} />
+              {titleMeta}
             </div>
-            {titleMeta}
-          </div>
-          {buyerRow}
-        </>
-      )}
-      {layout.header === 'stacked' && (
-        <>
-          {r.logo && (
-            <div className="mb-3 flex justify-center">
+            {buyerRow}
+          </>
+        )}
+        {layout.header === 'centered' && (
+          <>
+            <div className="flex flex-col items-center gap-1 text-center">
               <Logo r={r} className={logo} />
+              <SellerBlock r={r} show={layout.seller} center />
             </div>
-          )}
-          <div className="flex items-start justify-between gap-6">
-            <SellerBlock r={r} show={layout.seller} />
-            {titleMeta}
-          </div>
-          {buyerRow}
-        </>
-      )}
-      {layout.header === 'centered' && (
-        <>
-          <div className="flex flex-col items-center gap-1 text-center">
-            <Logo r={r} className={logo} />
-            <SellerBlock r={r} show={layout.seller} center />
-          </div>
-          <div className={`mt-5 py-2 ${look.band}`} style={look.bandStyle}>
-            <DocTitle r={r} color={look.titleColor} center />
-          </div>
-          <div className="mt-3 flex items-start justify-between gap-6">
-            <Buyer r={r} className={look.buyer} style={look.buyerStyle} />
-            <div className="ms-auto w-[80mm]">
-              <DocMeta r={r} />
+            <div className={`mt-5 py-2 ${look.band}`} style={look.bandStyle}>
+              <DocTitle r={r} color={look.titleColor} center />
             </div>
-          </div>
-        </>
-      )}
-      <Lines r={r} s={look.table} cols={cols} />
-      <Totals r={r} totalClass={look.total} totalStyle={look.totalStyle} />
+            <div className="mt-3 flex items-start justify-between gap-6">
+              <Buyer r={r} className={look.buyer} style={look.buyerStyle} />
+              <div className="ms-auto w-[80mm]">
+                <DocMeta r={r} />
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+      <div data-section="items">
+        <Lines r={r} s={look.table} cols={cols} />
+      </div>
+      <div data-section="totals">
+        <Totals r={r} totalClass={look.total} totalStyle={look.totalStyle} />
+      </div>
       {layout.blocks.map((b, i) => (
-        <LayoutBlockView key={i} r={r} b={b} rule={look.rule} />
+        <div key={i} data-section={`block-${i}`}>
+          <LayoutBlockView r={r} b={b} rule={look.rule} />
+        </div>
       ))}
       <PoweredBy className="mt-6" />
     </div>

@@ -124,6 +124,47 @@ export function moveBlock(blocks: LayoutBlock[], i: number, by: -1 | 1): LayoutB
 
 export const removeBlock = (blocks: LayoutBlock[], i: number) => blocks.filter((_, k) => k !== i)
 
+/** Moves block `from` so that it ends up at index `to` (drag and drop); out-of-range moves do nothing. */
+export function reorderBlock(blocks: LayoutBlock[], from: number, to: number): LayoutBlock[] {
+  if (from === to || from < 0 || from >= blocks.length || to < 0 || to >= blocks.length) return blocks
+  const out = [...blocks]
+  const [b] = out.splice(from, 1)
+  out.splice(to, 0, b!)
+  return out
+}
+
+/** The page sections the designer can select: the fixed parts, then the blocks by position. */
+export type Section = 'header' | 'items' | 'totals' | `block-${number}`
+export const FIXED_SECTIONS = ['header', 'items', 'totals'] as const
+export const blockSection = (i: number): Section => `block-${i}`
+export const blockIndex = (s: Section | null): number | null => (s?.startsWith('block-') ? Number(s.slice(6)) : null)
+
+/** Where the selection goes when block `from` moves to `to`, so it stays on the same block. */
+export function selectionAfterMove(s: Section | null, from: number, to: number): Section | null {
+  const i = blockIndex(s)
+  if (i === null) return s
+  if (i === from) return blockSection(to)
+  if (from < i && i <= to) return blockSection(i - 1)
+  if (to <= i && i < from) return blockSection(i + 1)
+  return s
+}
+
+/** Where the selection goes when block `removed` is taken out. */
+export function selectionAfterRemove(s: Section | null, removed: number): Section | null {
+  const i = blockIndex(s)
+  if (i === null) return s
+  if (i === removed) return null
+  return i > removed ? blockSection(i - 1) : s
+}
+
+/** Accepts only a section name the page has (for clicks on the preview). */
+export function asSection(v: string | null | undefined, blockCount: number): Section | null {
+  if (!v) return null
+  if ((FIXED_SECTIONS as readonly string[]).includes(v)) return v as Section
+  const m = /^block-(\d+)$/.exec(v)
+  return m && Number(m[1]) < blockCount ? (v as Section) : null
+}
+
 export function updateBlock(blocks: LayoutBlock[], i: number, patch: Partial<Omit<LayoutBlock & { type: 'text' }, 'type'>>) {
   return blocks.map((b, k) => (k === i && b.type === 'text' ? { ...b, ...patch } : b))
 }
