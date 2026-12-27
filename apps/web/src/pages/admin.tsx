@@ -13,6 +13,7 @@ import {
 } from '../data/api/services'
 import { daysLeft, WARN_DAYS } from '../domain/subscription'
 import { emailSchema, mobileSchema } from '../domain/validation'
+import { LIMIT_KEYS, LIMIT_MAX, limitChanges, parseLimit, type LimitKey } from '../domain/limits'
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
 import { statusTone } from '../components/status'
@@ -465,55 +466,102 @@ function LimitsModal({
   onSaved: () => void
 }) {
   const { t } = useTranslation()
-  const [users, setUsers] = useState(String(current.max_users ?? 5))
-  const [branches, setBranches] = useState(String(current.max_branches ?? 1))
-  const [devices, setDevices] = useState(String(current.max_devices ?? 2))
+  const now: Record<LimitKey, number | null> = {
+    users: current.max_users,
+    branches: current.max_branches,
+    devices: current.max_devices,
+  }
+  const used: Record<LimitKey, number> = {
+    users: current.users_used,
+    branches: current.branches_used,
+    devices: current.devices_used,
+  }
+  const [text, setText] = useState<Record<LimitKey, string>>({
+    users: String(now.users ?? 5),
+    branches: String(now.branches ?? 1),
+    devices: String(now.devices ?? 2),
+  })
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // Lowering a limit asks once more, showing exactly what goes down.
+  const [confirming, setConfirming] = useState(false)
+
+  const parsed = Object.fromEntries(LIMIT_KEYS.map((k) => [k, parseLimit(k, text[k])])) as Record<LimitKey, number | null>
+  const valid = LIMIT_KEYS.every((k) => parsed[k] !== null)
+  const changes = valid ? limitChanges(now, parsed as Record<LimitKey, number>, used) : []
+  const lowered = changes.filter((c) => c.lowered)
 
   async function save() {
-    const n = [users, branches, devices].map(Number)
-    const max = [500, 100, 500]
-    if (n.some((v, i) => !Number.isInteger(v) || v < 1 || v > max[i])) return setError(t('errors.invalid_limits'))
+    if (!valid) return setError(t('errors.invalid_limits'))
+    if (lowered.length > 0 && !confirming) return setConfirming(true)
     setSaving(true)
     setError(null)
     try {
-      await adminService.setLimits(row.id, n[0], n[1], n[2])
+      await adminService.setLimits(row.id, parsed.users!, parsed.branches!, parsed.devices!)
       onSaved()
     } catch (err) {
       setError(t(`errors.${toAppError(err).key}`, { defaultValue: t('errors.generic') }))
       setSaving(false)
+      setConfirming(false)
     }
   }
+
+  const changeLine = (c: (typeof changes)[number]) =>
+    `${t(`admin.limits.names.${c.key}`)}: ${c.from ?? '—'} → ${c.to}` +
+    (c.belowUse ? ` ${t('admin.limits.belowUse', { used: c.used })}` : '')
 
   return (
     <Modal open title={t('admin.limits.title', { name: row.name_en })} onClose={onClose}>
       {error && <Alert>{error}</Alert>}
       <p className="text-sm text-slate-600">{t('admin.limits.hint')}</p>
-      <TextField
-        label={t('admin.limits.users', { used: current.users_used })}
-        inputMode="numeric"
-        value={users}
-        onChange={(e) => setUsers(e.target.value)}
-      />
-      <TextField
-        label={t('admin.limits.branches', { used: current.branches_used })}
-        inputMode="numeric"
-        value={branches}
-        onChange={(e) => setBranches(e.target.value)}
-      />
-      <TextField
-        label={t('admin.limits.devices', { used: current.devices_used })}
-        inputMode="numeric"
-        value={devices}
-        onChange={(e) => setDevices(e.target.value)}
-      />
+      <div className="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
+        {LIMIT_KEYS.map((k) => (
+          <div key={k} className="flex flex-wrap items-center gap-3 p-3">
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold">{t(`admin.limits.names.${k}`)}</div>
+              <div className="text-xs text-slate-600">
+                {t('admin.limits.status', { used: used[k], limit: now[k] ?? '—', max: LIMIT_MAX[k] })}
+              </div>
+            </div>
+            <input
+              aria-label={t(`admin.limits.names.${k}`)}
+              inputMode="numeric"
+              disabled={confirming}
+              value={text[k]}
+              onChange={(e) => setText({ ...text, [k]: e.target.value })}
+              className={`min-h-11 w-24 rounded-lg border px-3 text-end tabular-nums ${
+                parsed[k] === null ? 'border-red-500' : 'border-slate-300'
+              }`}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="text-sm" role="status">
+        <span className="font-semibold">{t('admin.limits.changes')}:</span>{' '}
+        {changes.length === 0 ? t('admin.limits.noChanges') : changes.map(changeLine).join(' · ')}
+      </div>
+      {confirming && (
+        <Alert tone="warning">
+          <div className="font-semibold">{t('admin.limits.lowerTitle')}</div>
+          <ul className="list-disc ps-5">
+            {lowered.map((c) => (
+              <li key={c.key}>{changeLine(c)}</li>
+            ))}
+          </ul>
+          <div className="mt-1">{t('admin.limits.lowerHelp')}</div>
+        </Alert>
+      )}
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.cancel')}
+        <Button variant="secondary" onClick={confirming ? () => setConfirming(false) : onClose}>
+          {confirming ? t('common.back') : t('common.cancel')}
         </Button>
-        <Button loading={saving} onClick={() => void save()}>
-          {t('common.save')}
+        <Button
+          variant={confirming ? 'danger' : 'primary'}
+          loading={saving}
+          disabled={valid && changes.length === 0}
+          onClick={() => void save()}
+        >
+          {confirming ? t('admin.limits.confirmLower') : t('common.save')}
         </Button>
       </div>
     </Modal>

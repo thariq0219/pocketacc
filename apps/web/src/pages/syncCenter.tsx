@@ -12,7 +12,7 @@ import { businessService } from '../data/api/services'
 import { receiptDate } from '../domain/receipt'
 import { refreshCatalog } from '../lib/offline/catalog'
 import type { OutboxEntry, SyncState } from '../lib/offline/db'
-import { offlineHoursLeft } from '../lib/offline/device'
+import { offlineHoursLeft, reuseDevice } from '../lib/offline/device'
 import { useCatalogInfo, useLocalDevices, useOnline, useOutbox } from '../lib/offline/hooks'
 import { retryEntry, syncOutbox } from '../lib/offline/sync'
 
@@ -114,7 +114,7 @@ export function SyncCenterPage() {
               {t('sync.refreshCatalog')}
             </Button>
           </div>
-          <ThisBrowserDevices businessId={businessId} />
+          <ThisBrowserDevices businessId={businessId} canManage={can('device.manage')} online={online} />
         </Card>
 
         <Card>
@@ -186,9 +186,15 @@ function OutboxRow({ e, mine }: { e: OutboxEntry; mine: boolean }) {
   )
 }
 
-function ThisBrowserDevices({ businessId }: { businessId: string }) {
+function ThisBrowserDevices({ businessId, canManage, online }: { businessId: string; canManage: boolean; online: boolean }) {
   const { t } = useTranslation()
   const name = useLocalName()
+  const errorText = useErrorText()
+  const qc = useQueryClient()
+  const reuse = useMutation({
+    mutationFn: (branchId: string) => reuseDevice(businessId, branchId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['devices', businessId] }),
+  })
   const branches = useBranches(businessId)
   const devices = useLocalDevices(businessId)
   const [now] = useState(() => new Date())
@@ -211,9 +217,31 @@ function ThisBrowserDevices({ businessId }: { businessId: string }) {
                 time: receiptDate(d.last_online_at),
               })}
             </p>
+            {d.status !== 'active' && canManage && (
+              <Button
+                className="mt-2"
+                variant="secondary"
+                disabled={!online || reuse.isPending}
+                onClick={() => {
+                  if (window.confirm(t('sync.useAgainConfirm'))) reuse.mutate(d.branch_id)
+                }}
+              >
+                {t('sync.useAgain')}
+              </Button>
+            )}
           </li>
         )
       })}
+      {reuse.data && (
+        <li>
+          <Alert tone="success">{t('sync.usedAgain', { code: reuse.data.code })}</Alert>
+        </li>
+      )}
+      {reuse.isError && (
+        <li>
+          <Alert>{errorText(reuse.error)}</Alert>
+        </li>
+      )}
     </ul>
   )
 }

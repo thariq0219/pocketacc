@@ -284,11 +284,14 @@ export function Modal({
   title,
   onClose,
   children,
+  wide = false,
 }: {
   open: boolean
   title: string
   onClose: () => void
   children: ReactNode
+  /** Nearly the whole screen, for a full-size document preview. */
+  wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -301,7 +304,7 @@ export function Modal({
     <dialog
       ref={ref}
       onClose={onClose}
-      className="m-auto w-full max-w-lg rounded-2xl p-0 shadow-xl backdrop:bg-black/50"
+      className={`m-auto w-full ${wide ? 'max-w-[calc(100vw-1rem)] sm:max-w-[230mm]' : 'max-w-lg'} rounded-2xl p-0 shadow-xl backdrop:bg-black/50`}
       aria-labelledby="modal-title"
     >
       {open && (

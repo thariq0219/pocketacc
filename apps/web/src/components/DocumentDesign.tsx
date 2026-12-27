@@ -12,7 +12,7 @@ import { ROOT_DOMAIN } from '../lib/tenantHost'
 import { useErrorText } from './hooks'
 import { InvoiceLayoutEditor } from './InvoiceLayoutEditor'
 import { A4Invoice } from './Receipt'
-import { Alert, Button, Card, Checkbox, TextArea } from './ui'
+import { Alert, Button, Card, Checkbox, Modal, TextArea } from './ui'
 
 const ACCENTS = [DEFAULT_ACCENT, '#1d4ed8', '#7c3aed', '#be123c', '#c2410c', '#1f2937']
 const TEMPLATES: InvoiceTemplate[] = ['classic', 'modern', 'minimal']
@@ -157,6 +157,7 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
     onError: fail,
   })
 
+  const [fullPreview, setFullPreview] = useState(false)
   const preview = sampleModel(profile, {
     logo,
     template,
@@ -305,6 +306,9 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
                 checked={layout !== null}
                 onChange={(e) => setLayout(e.target.checked ? defaultLayout(template, s.receipt_show_sku === true) : null)}
               />
+              <Button variant="secondary" onClick={() => setFullPreview(true)}>
+                {t('settings.previewFull')}
+              </Button>
               {layout && (
                 <InvoiceLayoutEditor
                   layout={layout}
@@ -348,15 +352,32 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
         </div>
 
         {/* Live preview */}
-        <div>
-          <h3 className="mb-2 font-semibold">{t('settings.designPreview')}</h3>
-          <div dir="ltr" className="h-[640px] overflow-hidden rounded-lg bg-slate-100 p-3" aria-hidden="true">
-            <div className="w-[186mm] scale-[0.45]" style={{ transformOrigin: '0 0' }}>
+        <div className="lg:sticky lg:top-4 lg:self-start">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="font-semibold">{t('settings.designPreview')}</h3>
+            <Button variant="ghost" onClick={() => setFullPreview(true)}>
+              {t('settings.previewFull')}
+            </Button>
+          </div>
+          {/* Scaled to fit; scrolls so the end of the page (terms, signatures) can be seen too. */}
+          <div dir="ltr" className="h-[70vh] max-h-[720px] overflow-y-auto rounded-lg bg-slate-100 p-3" aria-hidden="true">
+            <div className="h-0 w-[186mm] scale-[0.45]" style={{ transformOrigin: '0 0' }}>
               <A4Invoice r={preview} />
             </div>
           </div>
         </div>
       </div>
+      <Modal open={fullPreview} title={t('settings.previewTitle')} onClose={() => setFullPreview(false)} wide>
+        <p className="text-sm text-slate-600">{t('settings.previewHelp')}</p>
+        <div dir="ltr" className="max-h-[75vh] overflow-auto rounded-lg bg-slate-100 p-3">
+          <div className="mx-auto w-[186mm] bg-white shadow">
+            <A4Invoice r={preview} />
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <Button onClick={() => setFullPreview(false)}>{t('common.close')}</Button>
+        </div>
+      </Modal>
     </Card>
   )
 }

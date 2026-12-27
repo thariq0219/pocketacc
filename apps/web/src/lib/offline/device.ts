@@ -124,3 +124,22 @@ export async function localDevices(businessId: string): Promise<LocalDevice[]> {
   const rows = await db.meta.where('key').startsWith(`device:${businessId}:`).toArray()
   return rows.map((r) => r.value as LocalDevice)
 }
+
+/**
+ * A revoked browser joins again as a new device (someone who manages devices chose to). The old
+ * registration stays revoked on the server; if the plan has no free place the browser is left as it
+ * was and the error (device_limit_reached) is passed on.
+ */
+export async function reuseDevice(businessId: string, branchId: string): Promise<LocalDevice | undefined> {
+  const key = deviceKey(businessId, branchId)
+  const old = await localDevice(businessId, branchId)
+  if (!old || old.status === 'active') return old
+  await db.meta.delete(key)
+  try {
+    return await prepareDevice(businessId, branchId)
+  } catch (e) {
+    await setMeta(key, old)
+    notifyOffline()
+    throw e
+  }
+}

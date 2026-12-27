@@ -14,7 +14,7 @@ vi.mock('../../data/api/sales', () => ({ salesService: { createSale: api.createS
 import type { SaleInput } from '../../data/api/sales'
 import { cachedNames, lookupCached, refreshCatalog, searchCached, searchCachedCustomers } from './catalog'
 import { db } from './db'
-import { localDevice, offlineBlock, offlineHoursLeft, prepareDevice, type LocalDevice } from './device'
+import { localDevice, offlineBlock, offlineHoursLeft, prepareDevice, reuseDevice, type LocalDevice } from './device'
 import { backoffMs, listOutbox, queueOfflineSale, recoverOutbox, retryEntry, syncOutbox } from './sync'
 
 const BIZ = 'b1'
@@ -158,6 +158,28 @@ describe('device and number pool', () => {
     expect(api.register).not.toHaveBeenCalled()
     expect(api.reserveNumbers).toHaveBeenCalledTimes(1)
     expect(offlineBlock(d)).toBe('device_revoked')
+  })
+
+  it('a revoked device can be registered again on request, as a new device', async () => {
+    await seedDevice({ status: 'revoked' })
+    api.register.mockResolvedValue({ id: 'dev2', device_code: 'D02', offline_max_hours: 168 })
+    api.reserveNumbers.mockResolvedValue({ status: 'active', offline_max_hours: 168, numbers: ['INV-9'] })
+    const d = await reuseDevice(BIZ, BR)
+    expect(d).toMatchObject({ id: 'dev2', code: 'D02', status: 'active', numbers: ['INV-9'] })
+    expect((await localDevice(BIZ, BR))?.id).toBe('dev2')
+  })
+
+  it('a refused re-registration leaves the revoked device as it was', async () => {
+    const old = await seedDevice({ status: 'revoked' })
+    api.register.mockRejectedValue({ message: 'app_error:device_limit_reached' })
+    await expect(reuseDevice(BIZ, BR)).rejects.toBeTruthy()
+    expect(await localDevice(BIZ, BR)).toEqual(old)
+  })
+
+  it('an active device is not registered again', async () => {
+    const old = await seedDevice()
+    expect(await reuseDevice(BIZ, BR)).toEqual(old)
+    expect(api.register).not.toHaveBeenCalled()
   })
 
   it('offline selling ends after the allowed hours', async () => {
