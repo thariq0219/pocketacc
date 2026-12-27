@@ -83,3 +83,20 @@ describe('business address branding', () => {
     expect((await worker.fetch(new Request('https://nobody.pocketacc.app/app-icon.png'), env())).status).toBe(404)
   })
 })
+
+describe('security headers', () => {
+  it('are on pages, assets and redirects alike', async () => {
+    const page = await worker.fetch(new Request('https://app.pocketacc.app/'), env({ '/': '<html><head></head></html>' }))
+    const asset = await worker.fetch(new Request('https://app.pocketacc.app/assets/a.js'), env())
+    const redirect = await worker.fetch(new Request('https://www.pocketacc.app/x'), env())
+    expect(redirect.status).toBe(301)
+    expect(redirect.headers.get('location')).toBe('https://pocketacc.app/x')
+    for (const r of [page, asset, redirect]) {
+      expect(r.headers.get('x-frame-options')).toBe('DENY')
+      expect(r.headers.get('content-security-policy')).toBe("frame-ancestors 'none'")
+      expect(r.headers.get('strict-transport-security')).toMatch(/max-age=31536000/)
+      expect(r.headers.get('x-content-type-options')).toBe('nosniff')
+    }
+    expect(await asset.text()).toBe('asset')
+  })
+})

@@ -26,6 +26,16 @@ export default defineConfig(({ mode }) => {
           })
         },
       },
+      // The CSP in index.html also allows the local Supabase (development); a build for a hosted
+      // project keeps only the hosted addresses.
+      {
+        name: 'csp-hosted-only',
+        apply: 'build',
+        transformIndexHtml(html) {
+          if (!(env.VITE_SUPABASE_URL ?? '').startsWith('https://')) return html
+          return html.replace(' http://127.0.0.1:54321 ws://localhost:*', '')
+        },
+      },
       VitePWA({
         registerType: 'prompt',
         includeAssets: ['favicon.svg'],

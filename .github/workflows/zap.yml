@@ -1,0 +1,31 @@
+# OWASP ZAP baseline scan of the live sites (Phase 8). Passive only: it spiders the pages for a
+# minute and reports missing headers, cookie flags, information leaks and similar; it does not
+# attack anything. The report is kept as a run artifact; nothing is posted as an issue.
+name: ZAP baseline
+
+on:
+  schedule:
+    - cron: '30 2 * * 1' # Mondays 06:30 Oman time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: ZAP baseline – ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ['https://app.pocketacc.app', 'https://pocketacc.app']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: ${{ matrix.target }}
+          rules_file_name: .zap/rules.tsv
+          cmd_options: '-a'
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-${{ strategy.job-index }}

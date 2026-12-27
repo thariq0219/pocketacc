@@ -128,34 +128,59 @@ async function businessHost(request, env, url, label) {
   return new HTMLRewriter().on('head', { element: (head) => head.append(headTags(biz), { html: true }) }).transform(res)
 }
 
+/**
+ * Sent with every response. The page's own Content-Security-Policy is a meta tag in index.html;
+ * framing can only be refused by a header, so it is added here (both policies apply together).
+ */
+export const SECURITY_HEADERS = {
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'content-security-policy': "frame-ancestors 'none'",
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'cross-origin-opener-policy': 'same-origin',
+  'permissions-policy': 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+}
+
+/** The same response with the security headers (asset and redirect responses cannot be changed in place). */
+export function secured(res) {
+  const out = new Response(res.body, res)
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v)
+  return out
+}
+
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url)
-
-    if (url.hostname === `www.${SITE}`) {
-      url.hostname = SITE
-      return Response.redirect(url.toString(), 301)
-    }
-
-    if (url.hostname === SITE) {
-      if (url.pathname === '/' || url.pathname === '/index.html') {
-        return env.ASSETS.fetch(new Request(new URL('/site/', url), request))
-      }
-      if (url.pathname === '/sw.js' || url.pathname === '/registerSW.js') {
-        return new Response(url.pathname === '/sw.js' ? REMOVE_SW : '', {
-          headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' },
-        })
-      }
-      if (url.pathname.startsWith('/site/') || SITE_FILES.has(url.pathname)) return env.ASSETS.fetch(request)
-      // Anything else is an app address (old bookmarks such as /pos or /login): send it to the app.
-      return Response.redirect(`${APP}${url.pathname}${url.search}`, 302)
-    }
-
-    if (url.hostname === `inv.${SITE}` && url.pathname === '/') return Response.redirect(`https://${SITE}/`, 302)
-
-    const label = businessLabel(url.hostname)
-    if (label) return businessHost(request, env, url, label)
-
-    return env.ASSETS.fetch(request)
+    return secured(await route(request, env))
   },
+}
+
+async function route(request, env) {
+  const url = new URL(request.url)
+
+  if (url.hostname === `www.${SITE}`) {
+    url.hostname = SITE
+    return Response.redirect(url.toString(), 301)
+  }
+
+  if (url.hostname === SITE) {
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      return env.ASSETS.fetch(new Request(new URL('/site/', url), request))
+    }
+    if (url.pathname === '/sw.js' || url.pathname === '/registerSW.js') {
+      return new Response(url.pathname === '/sw.js' ? REMOVE_SW : '', {
+        headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' },
+      })
+    }
+    if (url.pathname.startsWith('/site/') || SITE_FILES.has(url.pathname)) return env.ASSETS.fetch(request)
+    // Anything else is an app address (old bookmarks such as /pos or /login): send it to the app.
+    return Response.redirect(`${APP}${url.pathname}${url.search}`, 302)
+  }
+
+  if (url.hostname === `inv.${SITE}` && url.pathname === '/') return Response.redirect(`https://${SITE}/`, 302)
+
+  const label = businessLabel(url.hostname)
+  if (label) return businessHost(request, env, url, label)
+
+  return env.ASSETS.fetch(request)
 }

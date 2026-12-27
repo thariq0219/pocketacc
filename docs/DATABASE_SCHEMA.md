@@ -340,3 +340,7 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 - `admin_extend_trial(p_business, p_days 1–365)` → the new end date, counted from the trial's end (or now, if it already ended). Only for a current trial (`not_on_trial`). Event `extended`.
 - `admin_create_business(p)` → `{id, token}`: the platform admin registers a business for a customer (`name_en`, `owner_name`, `mobile`, `email`, optional `cr_number`, `vat_number`, `subdomain`, `edition`, `business_type`). It starts on a trial with branch B01 and the country defaults; `registration_source = 'admin'`. The admin is not a member. An owner invitation for `email` (30 days) is created; the token is returned once, for the link `/invite?token=…`. Same errors as registration.
 - `my_subscription(p_business)` → `{plan, status, state, ends_at, grace_days, read_only_at}`, for the business's members only (null for anyone else).
+
+## Function privileges (migration 36)
+- Every function in `app` has `execute` revoked from PUBLIC and anon. A per-schema `alter default privileges … revoke` has no effect, so this is done per function. RLS policies and column defaults call helpers that keep an explicit grant to `authenticated`. Trigger functions and helpers called inside security definer RPCs run as the owner and need no grant.
+- Rule for new migrations: every new function revokes execute from public (and anon) and grants only what is needed. `security-invariants.test.ts` fails otherwise.
