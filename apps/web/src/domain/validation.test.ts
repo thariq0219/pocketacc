@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { businessRegistrationSchema, normalizeMobile, passwordSchema } from './validation'
+import { businessRegistrationSchema, normalizeMobile, normalizeVatNumber, passwordSchema, validVatNumber } from './validation'
 
 describe('normalizeMobile', () => {
   it.each([
@@ -51,5 +51,20 @@ describe('businessRegistrationSchema', () => {
   it('requires a valid business address', () => {
     expect(businessRegistrationSchema.safeParse({ ...base, subdomain: '' }).success).toBe(false)
     expect(businessRegistrationSchema.safeParse({ ...base, subdomain: '-shop' }).success).toBe(false)
+  })
+})
+
+describe('VAT numbers', () => {
+  it('normalizes spaces, case and Arabic digits', () => {
+    expect(normalizeVatNumber(' om 1100 123456 ')).toBe('OM1100123456')
+    expect(normalizeVatNumber('om١١٠٠١٢٣٤٥٦')).toBe('OM1100123456')
+  })
+  it('Omani numbers are OM and 10 digits; other GCC numbers 5–20 letters and digits', () => {
+    expect(validVatNumber('OM1100123456')).toBe(true)
+    expect(validVatNumber('OM12345')).toBe(false)
+    expect(validVatNumber('OM11001234567')).toBe(false)
+    expect(validVatNumber('100123456700003')).toBe(true)
+    expect(validVatNumber('1234')).toBe(false)
+    expect(validVatNumber('AB-123')).toBe(false)
   })
 })
