@@ -1,4 +1,5 @@
 import type { ChosenOption, OrderType } from '../../domain/menu'
+import type { InvoiceLayout } from '../../domain/invoiceLayout'
 import { Money } from '../../domain/money'
 import { supabase } from './supabaseClient'
 import { unwrap } from './services'
@@ -351,6 +352,8 @@ export interface BusinessSettings {
   app_icon_path?: string | null
   receipt_show_logo?: boolean
   invoice_template?: InvoiceTemplate
+  /** Own A4 layout (domain/invoiceLayout); null = the design's layout. */
+  invoice_layout?: InvoiceLayout | null
   invoice_accent?: string
   invoice_terms_en?: string
   invoice_terms_ar?: string

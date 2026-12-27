@@ -369,3 +369,8 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 
 ## Stock movement links (migration 41)
 - `item_movements` also returns the invoice or credit note number for sale movements (`ref_table = 'sales'`), `ref_parent_id` (the purchase a supplier return belongs to) and `user_name` (who made the movement). The app links each reference to its sale or purchase page.
+
+## Own invoice layout (migration 42)
+- `businesses.settings.invoice_layout`: null (the design's own layout) or `{header, logo, text, seller, columns, blocks}`. `header` is `split`, `centered` or `stacked`; `logo` and `text` are `s`, `m` or `l`; `seller` has the booleans `legal_name`, `address`, `mobile`, `cr`; `columns` has `no`, `sku`, `unit_price`, `discount`, `net`, `vat`; `blocks` holds at most 8 items in print order: `terms`, `footer` and `signature` at most once each, and up to 4 `text` blocks (`title_en`/`title_ar` ≤ 60, `body_en`/`body_ar` ≤ 600).
+- `app.valid_invoice_layout(jsonb)` checks exactly these keys and values; `update_business_settings` (permission `settings.print` or `business.settings`) refuses anything else with `invalid_setting`. `public_document` passes the layout, so the public copy of an invoice prints the same way.
+- Tax invoices always print the unit price, net and VAT columns, whatever the layout says (enforced when printing).

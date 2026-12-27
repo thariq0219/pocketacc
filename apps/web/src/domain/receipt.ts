@@ -1,3 +1,4 @@
+import { safeLayout, type InvoiceLayout } from './invoiceLayout'
 import type { OrderType } from './menu'
 import { Money } from './money'
 import type {
@@ -67,6 +68,8 @@ export interface ReceiptModel {
   logo: string | null
   showLogoOnReceipt: boolean
   template: InvoiceTemplate
+  /** The business's own A4 layout; null prints the design's layout. */
+  layout: InvoiceLayout | null
   accent: string
   terms_en: string
   terms_ar: string
@@ -167,6 +170,7 @@ export function buildReceipt(detail: SaleDetail, business: BusinessProfile, bran
     showLogoOnReceipt: settings.receipt_show_logo !== false,
     template: safeTemplate(settings.invoice_template),
     accent: safeAccent(settings.invoice_accent),
+    layout: safeLayout(settings.invoice_layout),
     terms_en: String(settings.invoice_terms_en ?? ''),
     terms_ar: String(settings.invoice_terms_ar ?? ''),
     publicToken: h.public_token ?? null,

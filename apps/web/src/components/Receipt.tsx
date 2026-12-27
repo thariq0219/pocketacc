@@ -1,6 +1,14 @@
 import { createContext, useContext, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReceiptPaper } from '../data/api/sales'
+import {
+  defaultLayout,
+  printedColumns,
+  type Column,
+  type InvoiceLayout,
+  type LayoutBlock,
+  type Size,
+} from '../domain/invoiceLayout'
 import type { PaymentReceiptModel, PaymentVoucherModel, ReceiptModel, StatementModel } from '../domain/receipt'
 import { receiptDate } from '../domain/receipt'
 import ar from '../i18n/ar'
@@ -63,7 +71,17 @@ const AMOUNT = /^-?\d+(\.\d+)?$/
 
 const nonZero = (v: string) => !/^-?0(\.0+)?$/.test(v)
 
-function SellerBlock({ r, center }: { r: { seller: ReceiptModel['seller'] }; center?: boolean }) {
+const ALL_SELLER: InvoiceLayout['seller'] = { legal_name: true, address: true, mobile: true, cr: true }
+
+function SellerBlock({
+  r,
+  center,
+  show = ALL_SELLER,
+}: {
+  r: { seller: ReceiptModel['seller'] }
+  center?: boolean
+  show?: InvoiceLayout['seller']
+}) {
   const arabic = useArabic()
   return (
     <div className={center ? 'text-center' : ''}>
@@ -73,15 +91,15 @@ function SellerBlock({ r, center }: { r: { seller: ReceiptModel['seller'] }; cen
           {r.seller.name_ar}
         </div>
       )}
-      {r.seller.legal_name && r.seller.legal_name !== r.seller.name_en && <div>{r.seller.legal_name}</div>}
-      {r.seller.address && <div>{r.seller.address}</div>}
-      <div dir="ltr">{r.seller.mobile}</div>
+      {show.legal_name && r.seller.legal_name && r.seller.legal_name !== r.seller.name_en && <div>{r.seller.legal_name}</div>}
+      {show.address && r.seller.address && <div>{r.seller.address}</div>}
+      {show.mobile && <div dir="ltr">{r.seller.mobile}</div>}
       {r.seller.vat_number && (
         <div>
           <Bi k="vatNo" />: <span dir="ltr">{r.seller.vat_number}</span>
         </div>
       )}
-      {r.seller.cr_number && (
+      {show.cr && r.seller.cr_number && (
         <div>
           <Bi k="crNo" />: <span dir="ltr">{r.seller.cr_number}</span>
         </div>
@@ -289,24 +307,41 @@ function Buyer({ r, className, style }: { r: ReceiptModel; className: string; st
 
 type TableStyle = { head: string; headStyle?: CSSProperties; cell: string }
 
-function Lines({ r, s }: { r: ReceiptModel; s: TableStyle }) {
+function Lines({ r, s, cols }: { r: ReceiptModel; s: TableStyle; cols: Record<Column, boolean> }) {
   const arabic = useArabic()
   const th = `px-1.5 py-1 text-start align-bottom font-semibold ${s.head}`
   const thEnd = `${th} text-end`
   const td = `px-1.5 py-1 align-top ${s.cell}`
   const tdEnd = `${td} text-end tabular-nums`
-  const cols: Key[] = ['qty', 'unitPrice', 'discount', 'net', 'vat', 'total']
+  const amountCols: { col: Column | null; k: Key; cell: (l: ReceiptModel['lines'][number]) => ReactNode }[] = [
+    { col: null, k: 'qty', cell: (l) => l.qty },
+    { col: 'unit_price', k: 'unitPrice', cell: (l) => grp(l.unit_price) },
+    { col: 'discount', k: 'discount', cell: (l) => (nonZero(l.discount) ? grp(l.discount) : '') },
+    { col: 'net', k: 'net', cell: (l) => grp(l.net) },
+    {
+      col: 'vat',
+      k: 'vat',
+      cell: (l) => (
+        <>
+          {grp(l.vat)}
+          <div className="text-[9px]">{l.rate}%</div>
+        </>
+      ),
+    },
+    { col: null, k: 'total', cell: (l) => grp(l.total) },
+  ]
+  const shown = amountCols.filter((c) => c.col === null || cols[c.col])
   return (
     <table className="mt-4 w-full border-collapse">
       <thead>
         <tr style={s.headStyle}>
-          <th className={th}>#</th>
+          {cols.no && <th className={th}>#</th>}
           <th className={th}>
             <HeadLabel k="description" />
           </th>
-          {cols.map((k) => (
-            <th key={k} className={thEnd}>
-              <HeadLabel k={k} />
+          {shown.map((c) => (
+            <th key={c.k} className={thEnd}>
+              <HeadLabel k={c.k} />
             </th>
           ))}
         </tr>
@@ -314,7 +349,7 @@ function Lines({ r, s }: { r: ReceiptModel; s: TableStyle }) {
       <tbody>
         {r.lines.map((l) => (
           <tr key={l.no} className="break-inside-avoid">
-            <td className={td}>{l.no}</td>
+            {cols.no && <td className={td}>{l.no}</td>}
             <td className={td}>
               <div>{l.name_en}</div>
               {arabic && l.name_ar && (
@@ -322,17 +357,13 @@ function Lines({ r, s }: { r: ReceiptModel; s: TableStyle }) {
                   {l.name_ar}
                 </div>
               )}
-              {r.showSku && <div className="font-mono text-[10px]">{l.sku}</div>}
+              {cols.sku && <div className="font-mono text-[10px]">{l.sku}</div>}
             </td>
-            <td className={tdEnd}>{l.qty}</td>
-            <td className={tdEnd}>{grp(l.unit_price)}</td>
-            <td className={tdEnd}>{nonZero(l.discount) ? grp(l.discount) : ''}</td>
-            <td className={tdEnd}>{grp(l.net)}</td>
-            <td className={tdEnd}>
-              {grp(l.vat)}
-              <div className="text-[9px]">{l.rate}%</div>
-            </td>
-            <td className={tdEnd}>{grp(l.total)}</td>
+            {shown.map((c) => (
+              <td key={c.k} className={tdEnd}>
+                {c.cell(l)}
+              </td>
+            ))}
           </tr>
         ))}
       </tbody>
@@ -369,42 +400,10 @@ function Totals({ r, totalClass, totalStyle }: { r: ReceiptModel; totalClass: st
   )
 }
 
-function Closing({ r, rule }: { r: ReceiptModel; rule: string }) {
-  const arabic = useArabic()
-  return (
-    <>
-      {(r.terms_en || (arabic && r.terms_ar)) && (
-        <div className={`mt-6 pt-2 ${rule}`}>
-          <div className="font-semibold">
-            <Bi k="terms" />
-          </div>
-          {r.terms_en && <div className="whitespace-pre-line">{r.terms_en}</div>}
-          {arabic && r.terms_ar && (
-            <div className="whitespace-pre-line" dir="rtl" lang="ar">
-              {r.terms_ar}
-            </div>
-          )}
-        </div>
-      )}
-      {(r.footer_en || (arabic && r.footer_ar)) && (
-        <div className={`mt-6 pt-2 text-center ${rule}`}>
-          {r.footer_en && <div className="whitespace-pre-line">{r.footer_en}</div>}
-          {arabic && r.footer_ar && (
-            <div className="whitespace-pre-line" dir="rtl" lang="ar">
-              {r.footer_ar}
-            </div>
-          )}
-        </div>
-      )}
-      <PoweredBy className="mt-6" />
-    </>
-  )
-}
-
 const exact: CSSProperties = { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }
 const tint = (hex: string, alpha: string) => `${hex}${alpha}`
 
-/** A4 invoice / credit note / proforma in the business's chosen design. */
+/** A4 invoice / credit note / proforma in the business's chosen design and layout. */
 export function A4Invoice({ r }: { r: ReceiptModel }) {
   return (
     <WithArabic on={r.seller.arabic}>
@@ -413,79 +412,188 @@ export function A4Invoice({ r }: { r: ReceiptModel }) {
   )
 }
 
-function A4Body({ r }: { r: ReceiptModel }) {
-  const root = 'receipt mx-auto w-[186mm] bg-white text-[11px] leading-snug text-black'
+/** What each design looks like; the layout decides what goes where. */
+interface Look {
+  exact: boolean
+  topBar: boolean
+  titleColor?: string
+  logoM: string
+  buyer: string
+  buyerStyle?: CSSProperties
+  table: TableStyle
+  total: string
+  totalStyle?: CSSProperties
+  rule: string
+  band: string
+  bandStyle?: CSSProperties
+}
 
-  if (r.template === 'modern') {
-    return (
-      <div dir="ltr" className={root} style={exact}>
-        <div className="h-[3mm] rounded-sm" style={{ backgroundColor: r.accent }} />
-        <div className="mt-4 flex items-start justify-between gap-6">
-          <div className="flex items-start gap-3">
-            <Logo r={r} className="max-h-[24mm] max-w-[45mm]" />
-            <SellerBlock r={r} />
+function lookOf(r: ReceiptModel): Look {
+  if (r.template === 'modern')
+    return {
+      exact: true,
+      topBar: true,
+      titleColor: r.accent,
+      logoM: 'max-h-[24mm] max-w-[45mm]',
+      buyer: 'rounded-md p-2',
+      buyerStyle: { backgroundColor: tint(r.accent, '14'), borderInlineStart: `3px solid ${r.accent}` },
+      table: { head: 'text-white', headStyle: { backgroundColor: r.accent }, cell: 'border-b border-slate-200' },
+      total: 'rounded px-1 py-1 text-white',
+      totalStyle: { backgroundColor: r.accent },
+      rule: 'border-t border-slate-200',
+      band: 'border-y-2',
+      bandStyle: { borderColor: r.accent },
+    }
+  if (r.template === 'minimal')
+    return {
+      exact: true,
+      topBar: false,
+      logoM: 'max-h-[20mm] max-w-[50mm]',
+      buyer: 'min-w-0',
+      table: { head: 'border-b border-slate-400 text-slate-700', cell: 'border-b border-slate-100' },
+      total: 'border-t border-slate-400 pt-1',
+      rule: 'border-t border-slate-200',
+      band: 'border-y border-slate-300',
+    }
+  return {
+    exact: false,
+    topBar: false,
+    logoM: 'max-h-[22mm] max-w-[40mm]',
+    buyer: 'rounded border border-black p-2',
+    table: { head: 'border-b border-black', cell: 'border-b border-slate-300' },
+    total: 'border-t border-black pt-1',
+    rule: 'border-t border-slate-300',
+    band: 'border-y border-black',
+  }
+}
+
+const TEXT_SIZE: Record<Size, string> = { s: 'text-[10px]', m: 'text-[11px]', l: 'text-[12.5px]' }
+const LOGO_SIZE: Record<Exclude<Size, 'm'>, string> = { s: 'max-h-[14mm] max-w-[30mm]', l: 'max-h-[34mm] max-w-[64mm]' }
+
+function A4Body({ r }: { r: ReceiptModel }) {
+  const look = lookOf(r)
+  const layout = r.layout ?? defaultLayout(r.template, r.showSku)
+  const cols = printedColumns(layout, r.kind === 'tax_invoice')
+  const logo = layout.logo === 'm' ? look.logoM : LOGO_SIZE[layout.logo]
+  const root = `receipt mx-auto w-[186mm] bg-white leading-snug text-black ${TEXT_SIZE[layout.text]}`
+  const titleMeta = (
+    <div>
+      <DocTitle r={r} color={look.titleColor} />
+      <div className="mt-2">
+        <DocMeta r={r} />
+      </div>
+    </div>
+  )
+  const buyerRow = <Buyer r={r} className={`mt-4 ${look.buyer}`} style={look.buyerStyle} />
+
+  return (
+    <div dir="ltr" className={root} style={look.exact ? exact : undefined}>
+      {look.topBar && <div className="mb-4 h-[3mm] rounded-sm" style={{ backgroundColor: r.accent }} />}
+      {layout.header === 'split' && (
+        <>
+          <div className="flex items-start justify-between gap-6">
+            <div className="flex items-start gap-3">
+              <Logo r={r} className={logo} />
+              <SellerBlock r={r} show={layout.seller} />
+            </div>
+            {titleMeta}
           </div>
-          <div>
-            <DocTitle r={r} color={r.accent} />
-            <div className="mt-2">
+          {buyerRow}
+        </>
+      )}
+      {layout.header === 'stacked' && (
+        <>
+          {r.logo && (
+            <div className="mb-3 flex justify-center">
+              <Logo r={r} className={logo} />
+            </div>
+          )}
+          <div className="flex items-start justify-between gap-6">
+            <SellerBlock r={r} show={layout.seller} />
+            {titleMeta}
+          </div>
+          {buyerRow}
+        </>
+      )}
+      {layout.header === 'centered' && (
+        <>
+          <div className="flex flex-col items-center gap-1 text-center">
+            <Logo r={r} className={logo} />
+            <SellerBlock r={r} show={layout.seller} center />
+          </div>
+          <div className={`mt-5 py-2 ${look.band}`} style={look.bandStyle}>
+            <DocTitle r={r} color={look.titleColor} center />
+          </div>
+          <div className="mt-3 flex items-start justify-between gap-6">
+            <Buyer r={r} className={look.buyer} style={look.buyerStyle} />
+            <div className="ms-auto w-[80mm]">
               <DocMeta r={r} />
             </div>
           </div>
-        </div>
-        <Buyer
-          r={r}
-          className="mt-4 rounded-md p-2"
-          style={{ backgroundColor: tint(r.accent, '14'), borderInlineStart: `3px solid ${r.accent}` }}
-        />
-        <Lines r={r} s={{ head: 'text-white', headStyle: { backgroundColor: r.accent }, cell: 'border-b border-slate-200' }} />
-        <Totals r={r} totalClass="rounded px-1 py-1 text-white" totalStyle={{ backgroundColor: r.accent }} />
-        <Closing r={r} rule="border-t border-slate-200" />
-      </div>
-    )
-  }
+        </>
+      )}
+      <Lines r={r} s={look.table} cols={cols} />
+      <Totals r={r} totalClass={look.total} totalStyle={look.totalStyle} />
+      {layout.blocks.map((b, i) => (
+        <LayoutBlockView key={i} r={r} b={b} rule={look.rule} />
+      ))}
+      <PoweredBy className="mt-6" />
+    </div>
+  )
+}
 
-  if (r.template === 'minimal') {
-    return (
-      <div dir="ltr" className={root} style={exact}>
-        <div className="flex flex-col items-center gap-1 text-center">
-          <Logo r={r} className="max-h-[20mm] max-w-[50mm]" />
-          <SellerBlock r={r} center />
-        </div>
-        <div className="mt-5 border-y border-slate-300 py-2">
-          <DocTitle r={r} center />
-        </div>
-        <div className="mt-3 flex items-start justify-between gap-6">
-          <Buyer r={r} className="min-w-0" />
-          <div className="ms-auto w-[80mm]">
-            <DocMeta r={r} />
-          </div>
-        </div>
-        <Lines r={r} s={{ head: 'border-b border-slate-400 text-slate-700', cell: 'border-b border-slate-100' }} />
-        <Totals r={r} totalClass="border-t border-slate-400 pt-1" />
-        <Closing r={r} rule="border-t border-slate-200" />
-      </div>
-    )
-  }
-
-  // classic
+function Bilingual({ en: e, ar: a, className }: { en: string; ar: string; className?: string }) {
+  const arabic = useArabic()
   return (
-    <div dir="ltr" className={root}>
-      <div className="flex items-start justify-between gap-6">
-        <div className="flex items-start gap-3">
-          <Logo r={r} className="max-h-[22mm] max-w-[40mm]" />
-          <SellerBlock r={r} />
+    <>
+      {e && <div className={`whitespace-pre-line ${className ?? ''}`}>{e}</div>}
+      {arabic && a && (
+        <div className={`whitespace-pre-line ${className ?? ''}`} dir="rtl" lang="ar">
+          {a}
         </div>
-        <div>
-          <DocTitle r={r} />
-          <div className="mt-2">
-            <DocMeta r={r} />
-          </div>
+      )}
+    </>
+  )
+}
+
+function LayoutBlockView({ r, b, rule }: { r: ReceiptModel; b: LayoutBlock; rule: string }) {
+  const arabic = useArabic()
+  const has = (e: string, a: string) => Boolean(e || (arabic && a))
+  if (b.type === 'terms') {
+    if (!has(r.terms_en, r.terms_ar)) return null
+    return (
+      <div className={`mt-6 break-inside-avoid pt-2 ${rule}`}>
+        <div className="font-semibold">
+          <Bi k="terms" />
         </div>
+        <Bilingual en={r.terms_en} ar={r.terms_ar} />
       </div>
-      <Buyer r={r} className="mt-4 rounded border border-black p-2" />
-      <Lines r={r} s={{ head: 'border-b border-black', cell: 'border-b border-slate-300' }} />
-      <Totals r={r} totalClass="border-t border-black pt-1" />
-      <Closing r={r} rule="border-t border-slate-300" />
+    )
+  }
+  if (b.type === 'footer') {
+    if (!has(r.footer_en, r.footer_ar)) return null
+    return (
+      <div className={`mt-6 pt-2 text-center ${rule}`}>
+        <Bilingual en={r.footer_en} ar={r.footer_ar} />
+      </div>
+    )
+  }
+  if (b.type === 'signature') {
+    return (
+      <div className="mt-14 flex justify-between gap-10 break-inside-avoid">
+        {(['receivedBy', 'authorisedSignature'] as const).map((k) => (
+          <div key={k} className="w-[70mm] border-t border-black pt-1 text-center">
+            <Bi k={k} />
+          </div>
+        ))}
+      </div>
+    )
+  }
+  if (!has(b.title_en, b.title_ar) && !has(b.body_en, b.body_ar)) return null
+  return (
+    <div className={`mt-6 break-inside-avoid pt-2 ${rule}`}>
+      <Bilingual en={b.title_en} ar={b.title_ar} className="font-semibold" />
+      <Bilingual en={b.body_en} ar={b.body_ar} />
     </div>
   )
 }

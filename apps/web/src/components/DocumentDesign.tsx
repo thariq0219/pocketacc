@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { useBusiness, useBusinessLogo } from '../app/business'
 import { salesService, type BusinessProfile, type InvoiceTemplate } from '../data/api/sales'
 import { arabicDocs, DEFAULT_ACCENT, safeAccent, safeTemplate, sellerOf, type ReceiptModel } from '../domain/receipt'
+import { cleanLayout, defaultLayout, safeLayout, type InvoiceLayout } from '../domain/invoiceLayout'
 import { AppError } from '../data/api/errors'
 import { squareIcon } from '../lib/appIcon'
 import { qrDataUrl } from '../lib/pdf'
 import { ROOT_DOMAIN } from '../lib/tenantHost'
 import { useErrorText } from './hooks'
+import { InvoiceLayoutEditor } from './InvoiceLayoutEditor'
 import { A4Invoice } from './Receipt'
 import { Alert, Button, Card, Checkbox, TextArea } from './ui'
 
@@ -18,7 +20,7 @@ const TEMPLATES: InvoiceTemplate[] = ['classic', 'modern', 'minimal']
 /** Sample document for the live preview, built from the business's own details. */
 function sampleModel(
   p: BusinessProfile,
-  d: Pick<ReceiptModel, 'logo' | 'template' | 'accent' | 'terms_en' | 'terms_ar' | 'qr'>,
+  d: Pick<ReceiptModel, 'logo' | 'template' | 'accent' | 'terms_en' | 'terms_ar' | 'qr' | 'layout'>,
 ): ReceiptModel {
   return {
     kind: p.vat_registered ? 'tax_invoice' : 'invoice',
@@ -96,6 +98,7 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
   const [termsAr, setTermsAr] = useState(String(s.invoice_terms_ar ?? ''))
   const [showLogo, setShowLogo] = useState(s.receipt_show_logo !== false)
   const [showQr, setShowQr] = useState(s.invoice_qr !== false)
+  const [layout, setLayout] = useState<InvoiceLayout | null>(safeLayout(s.invoice_layout))
   const sampleQr = useQuery({
     queryKey: ['qr', 'sample'],
     queryFn: () => qrDataUrl('https://pocketacc.app/i/sample'),
@@ -147,6 +150,8 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
         invoice_terms_ar: termsAr.trim(),
         receipt_show_logo: showLogo,
         invoice_qr: showQr,
+        // Sent only when used, so saving works on a server without migration 42.
+        ...(layout || s.invoice_layout != null ? { invoice_layout: layout ? cleanLayout(layout) : null } : {}),
       }),
     onSuccess: done,
     onError: fail,
@@ -159,6 +164,7 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
     terms_en: termsEn.trim(),
     terms_ar: termsAr.trim(),
     qr: showQr ? (sampleQr.data ?? null) : null,
+    layout,
   })
 
   return (
@@ -290,6 +296,25 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
               </div>
             </section>
 
+            {/* Layout */}
+            <section className="space-y-2">
+              <h3 className="font-semibold">{t('settings.layout.title')}</h3>
+              <Checkbox
+                label={t('settings.layout.own')}
+                hint={t('settings.layout.ownHelp')}
+                checked={layout !== null}
+                onChange={(e) => setLayout(e.target.checked ? defaultLayout(template, s.receipt_show_sku === true) : null)}
+              />
+              {layout && (
+                <InvoiceLayoutEditor
+                  layout={layout}
+                  onChange={setLayout}
+                  taxInvoice={profile.vat_registered}
+                  arabic={arabicDocs(profile.settings)}
+                />
+              )}
+            </section>
+
             <TextArea
               label={t('settings.termsEn')}
               optional
@@ -325,7 +350,7 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
         {/* Live preview */}
         <div>
           <h3 className="mb-2 font-semibold">{t('settings.designPreview')}</h3>
-          <div dir="ltr" className="h-[520px] overflow-hidden rounded-lg bg-slate-100 p-3" aria-hidden="true">
+          <div dir="ltr" className="h-[640px] overflow-hidden rounded-lg bg-slate-100 p-3" aria-hidden="true">
             <div className="w-[186mm] scale-[0.45]" style={{ transformOrigin: '0 0' }}>
               <A4Invoice r={preview} />
             </div>
