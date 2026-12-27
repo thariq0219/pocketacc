@@ -31,7 +31,13 @@ vi.mock('../app/AuthProvider', () => {
     }),
   }
 })
-vi.mock('../data/api/services', () => ({ unwrap: vi.fn(), businessService: { myPermissions: async () => perms.list } }))
+vi.mock('../data/api/services', () => ({
+  unwrap: vi.fn(),
+  businessService: {
+    myPermissions: async () => perms.list,
+    currentSubscription: async () => ({ status: 'trial', ends_at: '2027-01-10T00:00:00Z', grace_days: 0, max_devices: 1 }),
+  },
+}))
 vi.mock('../data/api/catalog', () => ({
   catalogService: { branches: async () => [{ id: 'br1', code: 'B01', name_en: 'Main', name_ar: null, is_active: true }] },
 }))
@@ -134,6 +140,9 @@ describe('Sync center', () => {
     renderPage()
     expect(await screen.findByText('Chrome on Android')).toBeInTheDocument()
     expect(screen.getByText('No offline sales on this device.')).toBeInTheDocument()
+    // One device of one allowed: the owner is told how to add another.
+    expect(await screen.findByText(/Devices in use: 1 of 1/)).toBeInTheDocument()
+    expect(screen.getByText(/revoke one you no longer use to add another/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Revoke' }))
     await waitFor(() => expect(api.revoke).toHaveBeenCalledWith('dev1'))
   })

@@ -61,6 +61,7 @@ export interface Subscription {
   status: string
   ends_at: string
   grace_days: number
+  max_devices?: number
 }
 
 /** One business in the admin console: its current subscription, limits and usage. */
@@ -201,7 +202,7 @@ export const businessService = {
     return unwrap(
       supabase
         .from('subscriptions')
-        .select('status, ends_at, grace_days')
+        .select('status, ends_at, grace_days, max_devices')
         .eq('business_id', businessId)
         .eq('is_current', true)
         .maybeSingle(),

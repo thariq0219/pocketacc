@@ -353,3 +353,8 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 - `save_bill`: with no `supplier_id` and no `supplier_name`, the bill must be paid now (`supplier_needed_unpaid`) and carry no VAT (`supplier_needed_vat`). It goes to the built-in supplier.
 - `save_bill`: VAT above zero needs the supplier's VAT number. `supplier_vat_number` (spaces removed, upper case) is saved on a supplier that has none and never overwrites one. Errors: `supplier_vat_number_required`, `invalid_vat_number`.
 - `app.is_valid_vat_number(text)`: 5–20 letters and digits, and Omani numbers (`OM…`) must be `OM` plus 10 digits. `suppliers.vat_number` is checked with it for new and changed rows (constraint `supplier_vat_number_format`, `not valid` so older rows stay as they are).
+
+## Device limit (migration 39)
+- `app.device_limit(business)`: the current subscription's `max_devices`.
+- `register_device` locks the business row, counts active devices and refuses with `device_limit_reached` (detail `used/limit`) once the limit is reached. A revoked device frees its place. Lowering the limit never revokes a device.
+- `my_subscription` also returns `max_devices` and `devices_used`.

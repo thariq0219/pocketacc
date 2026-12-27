@@ -12,7 +12,8 @@ import { OpenPriceModal } from '../components/OpenPriceModal'
 import { ProductPicker } from '../components/ProductPicker'
 import { SalesNav } from '../components/SalesNav'
 import { DiscountField } from '../components/DiscountField'
-import { Alert, Button, Card, MoneyText, PageHeader, Spinner, TextArea, TextField } from '../components/ui'
+import { Alert, Button, Card, MoneyText, PageHeader, Spinner, SupportText, TextArea, TextField } from '../components/ui'
+import { useDeviceRegistration } from '../lib/offline/hooks'
 import { toAppError } from '../data/api/errors'
 import { salesService } from '../data/api/sales'
 import {
@@ -68,6 +69,8 @@ export function SalesInvoicePage() {
     (b) => b.is_active && (!membership.branch_ids || membership.branch_ids.includes(b.id)),
   )
   const branch = branchId || usable[0]?.id || ''
+  // Each device that sells is one of the plan's devices (the same limit as the till).
+  const deviceError = useDeviceRegistration(businessId, branch || undefined, canWrite('sale.create'))
   const userId = session?.user.id ?? ''
   const drawer = useQuery({
     queryKey: ['cash-session', businessId, branch, userId],
@@ -127,16 +130,24 @@ export function SalesInvoicePage() {
   }
 
   if (taxes.isPending || profile.isPending || units.isPending) return <Spinner />
-  const writable = canWrite('sale.create')
+  const writable = canWrite('sale.create') && deviceError !== 'device_limit_reached'
 
   return (
     <AppLayout>
       <PageHeader title={t('invoice.title')} />
       <SalesNav />
-      {!writable && (
+      {deviceError === 'device_limit_reached' ? (
         <div className="mb-3">
-          <Alert tone="warning">{t('invoice.readOnly')}</Alert>
+          <Alert>
+            <SupportText text={t('errors.device_limit_reached')} />
+          </Alert>
         </div>
+      ) : (
+        !writable && (
+          <div className="mb-3">
+            <Alert tone="warning">{t('invoice.readOnly')}</Alert>
+          </div>
+        )
       )}
 
       <Card className="mb-4">

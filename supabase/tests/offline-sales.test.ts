@@ -71,6 +71,9 @@ beforeAll(async () => {
   ownerB = await createUser(db)
   biz = await registerApprovedBusiness(db, owner, admin)
   bizB = await registerApprovedBusiness(db, ownerB, admin)
+  // These tests register many tills; the device limit itself is tested in device-limit.test.ts.
+  for (const b of [biz, bizB])
+    await as(admin, 'admin_set_limits', { p_business: b, p_max_users: 20, p_max_branches: 5, p_max_devices: 50 })
   await db.query('update public.subscriptions set max_users = 20, max_branches = 5 where business_id = $1', [biz])
   const token = await as<string>(owner, 'create_invitation', {
     p_business: biz,

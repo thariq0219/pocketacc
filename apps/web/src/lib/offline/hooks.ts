@@ -77,6 +77,26 @@ export function useOfflinePrep(businessId: string, branchId: string | undefined,
   return error
 }
 
+/**
+ * Registers this browser as one of the business's devices (once) and reports why it could not,
+ * e.g. device_limit_reached. Screens that sell use it so every selling device counts.
+ */
+export function useDeviceRegistration(businessId: string, branchId: string | undefined, enabled: boolean) {
+  const online = useOnline()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!enabled || !online || !branchId) return
+    let alive = true
+    prepareDevice(businessId, branchId)
+      .then(() => alive && setError(''))
+      .catch((e: unknown) => alive && setError(toAppError(e).key))
+    return () => {
+      alive = false
+    }
+  }, [businessId, branchId, enabled, online])
+  return error
+}
+
 const noDevices: LocalDevice[] = []
 
 export function useLocalDevices(businessId: string): LocalDevice[] {

@@ -26,6 +26,7 @@ import {
   MoneyText,
   PageHeader,
   Spinner,
+  SupportText,
   Table,
   Td,
   TextField,
@@ -198,7 +199,10 @@ function PosScreen({
   const canQuickAdd = canWrite('product.quick_add') || canWrite('product.write')
   const picker = useRef<PickerHandle>(null)
   const buttons = profile.data?.settings?.pos_favourites ?? NO_BUTTONS
-  const chargeDisabled = !ready || !canSell || cart.lines.length === 0 || !totals.ok || discountBlocked || finished
+  // Past the plan's device limit this till cannot register, so it does not sell at all.
+  const deviceRefused = prepError === 'device_limit_reached'
+  const chargeDisabled =
+    !ready || !canSell || deviceRefused || cart.lines.length === 0 || !totals.ok || discountBlocked || finished
   const canClear = cart.lines.length > 0 && !proformaNumber
 
   // Keyboard shortcuts for the cashier. Not while a window (payment, customer, ...) is open.
@@ -291,7 +295,14 @@ function PosScreen({
           )}
         </div>
       )}
-      {online && prepError && prepError !== 'network' && canSell && (
+      {online && deviceRefused && canSell && (
+        <div className="mb-3">
+          <Alert>
+            <SupportText text={t('errors.device_limit_reached')} />
+          </Alert>
+        </div>
+      )}
+      {online && prepError && prepError !== 'network' && !deviceRefused && canSell && (
         <div className="mb-3">
           <Alert tone="warning">{t('pos.offlinePrepFailed', { reason: t(`errors.${prepError}`) })}</Alert>
         </div>

@@ -938,6 +938,8 @@ const en = {
     revoked: 'Revoked',
     devices: 'Registered devices',
     devicesHelp: 'Each browser or phone used as a till. Revoke a lost or replaced device: it can no longer send offline sales.',
+    devicesUsed: 'Devices in use: {{used}} of {{limit}}.',
+    devicesFull: 'All are in use: revoke one you no longer use to add another, or email hello@pocketacc.app to add more devices.',
     noDevices: 'No devices yet.',
     device: 'Device',
     branch: 'Branch',
@@ -1348,6 +1350,8 @@ const en = {
     invalid_invoice_number: 'The offline invoice number was not reserved for this device.',
     invalid_device_label: 'Enter a device name (up to 60 characters).',
     too_many_devices: 'Too many devices are registered for this business.',
+    device_limit_reached:
+      'This business already uses all the devices its plan allows, so this device cannot sell. Remove a device you no longer use in the Sync Center, or email PocketAcc at hello@pocketacc.app to add more devices.',
     invalid_count: 'Invalid number count.',
     supplier_not_found: 'Supplier not found.',
     invalid_allocation: 'An invoice amount is wrong or more than is still owed on it.',

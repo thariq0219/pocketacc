@@ -10,7 +10,7 @@ import i18n from '../i18n'
  * POS flow with mocked services: scan → cart → cash payment with change → receipt.
  * The database tests cover the server side of the same flow (supabase/tests/sales.test.ts).
  */
-const perms = vi.hoisted(() => ({ list: ['product.read', 'sale.create', 'sale.view_own', 'customer.write'] }))
+const perms = vi.hoisted(() => ({ list: ['product.read', 'sale.create', 'sale.view_own', 'customer.write'], deviceFull: false }))
 const api = vi.hoisted(() => ({
   createSale: vi.fn(),
   openSession: vi.fn(),
@@ -84,7 +84,10 @@ vi.mock('../data/api/catalog', () => ({
 vi.mock('../data/api/purchasing', () => ({ purchasingService: { suppliers: async () => [] } }))
 vi.mock('../data/api/devices', () => ({
   deviceService: {
-    register: async () => ({ id: 'dev1', device_code: 'D01', offline_max_hours: 168 }),
+    register: async () => {
+      if (perms.deviceFull) throw { message: 'app_error:device_limit_reached', code: 'P0001' }
+      return { id: 'dev1', device_code: 'D01', offline_max_hours: 168 }
+    },
     reserveNumbers: async () => ({ status: 'active', offline_max_hours: 168, numbers: ['INV-2026-000050', 'INV-2026-000051'] }),
     snapshot: async () => ({
       products: [
@@ -235,6 +238,7 @@ afterEach(() => {
 beforeEach(async () => {
   api.createSale.mockReset()
   api.openSession.mockReset()
+  perms.deviceFull = false
   localStorage.clear()
   await Promise.all([db.items.clear(), db.customers.clear(), db.meta.clear(), db.outbox.clear()])
 })
@@ -533,5 +537,19 @@ describe('POS', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /^Pay(?!ment)/ })).toHaveTextContent('1.000'))
     localStorage.removeItem('pocketacc.discountMode')
     perms.list = perms.list.filter((p) => p !== 'sale.discount')
+  })
+})
+
+describe('device limit', () => {
+  it('a till that cannot register because every device place is taken does not sell, and says what to do', async () => {
+    perms.deviceFull = true
+    api.openSession.mockResolvedValue(session)
+    const user = userEvent.setup()
+    renderPos()
+    expect(await screen.findByText(/already uses all the devices its plan allows/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'hello@pocketacc.app' })).toBeInTheDocument()
+    await scanCharger(user)
+    expect(screen.getByRole('button', { name: /^Pay(?!ment)/ })).toBeDisabled()
+    expect(api.createSale).not.toHaveBeenCalled()
   })
 })

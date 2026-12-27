@@ -6,8 +6,9 @@ import { refreshStock, useBranches, useBusiness, useLocalName } from '../app/bus
 import { AppLayout } from '../app/layouts'
 import { useErrorText } from '../components/hooks'
 import { SalesNav } from '../components/SalesNav'
-import { Alert, Badge, Button, Card, Code, EmptyState, MoneyText, PageHeader, Table, Td, Th } from '../components/ui'
+import { Alert, Badge, Button, Card, Code, EmptyState, MoneyText, PageHeader, SupportText, Table, Td, Th } from '../components/ui'
 import { deviceService } from '../data/api/devices'
+import { businessService } from '../data/api/services'
 import { receiptDate } from '../domain/receipt'
 import { refreshCatalog } from '../lib/offline/catalog'
 import type { OutboxEntry, SyncState } from '../lib/offline/db'
@@ -224,6 +225,13 @@ function DeviceList({ businessId }: { businessId: string }) {
   const qc = useQueryClient()
   const branches = useBranches(businessId)
   const list = useQuery({ queryKey: ['devices', businessId], queryFn: () => deviceService.list(businessId) })
+  const sub = useQuery({
+    queryKey: ['subscription', businessId],
+    queryFn: () => businessService.currentSubscription(businessId),
+    retry: false,
+  })
+  const active = (list.data ?? []).filter((d) => d.status === 'active').length
+  const limit = sub.data?.max_devices
   const revoke = useMutation({
     mutationFn: (id: string) => deviceService.revoke(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['devices', businessId] }),
@@ -232,6 +240,17 @@ function DeviceList({ businessId }: { businessId: string }) {
     <Card>
       <h2 className="font-semibold">{t('sync.devices')}</h2>
       <p className="mb-2 text-sm text-slate-600">{t('sync.devicesHelp')}</p>
+      {list.data && limit !== undefined && (
+        <p className={`mb-2 text-sm font-semibold ${active >= limit ? 'text-amber-700' : 'text-slate-700'}`}>
+          {t('sync.devicesUsed', { used: active, limit })}
+          {active >= limit && (
+            <>
+              {' '}
+              <SupportText text={t('sync.devicesFull')} />
+            </>
+          )}
+        </p>
+      )}
       {list.isError && <Alert>{errorText(list.error)}</Alert>}
       {revoke.isError && <Alert>{errorText(revoke.error)}</Alert>}
       {list.data && list.data.length === 0 && <EmptyState>{t('sync.noDevices')}</EmptyState>}

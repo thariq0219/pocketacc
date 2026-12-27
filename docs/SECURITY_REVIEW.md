@@ -20,7 +20,7 @@ Status: **in progress**, started 2026-12-27. This file becomes the production re
 | F2 | No security response headers. The page could be framed by another site (clickjacking), and there was no HSTS or `nosniff`. The CSP is a meta tag (from the GitHub Pages days), and a meta tag cannot set `frame-ancestors`. | Medium | Fixed: the Worker adds `Strict-Transport-Security`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy` and `Permissions-Policy` to every response, including assets and redirects (worker test). |
 | F3 | The production CSP still allowed the local development database (`http://127.0.0.1:54321`, `ws://localhost:*`). | Low | Fixed: a build for a hosted project removes them. |
 | F4 | The marketing site (`pocketacc.app`) has an inline script and no CSP of its own. It has no sign-in, forms or user data. | Low | Fixed: the script is in `/site/site.js`, and the Worker sends the site a complete CSP (`default-src 'self'`, no inline scripts, `frame-ancestors 'none'`; worker test). |
-| F5 | The device limit is shown in the admin console but not enforced; the user and branch limits are enforced. | Low (business rule) | Open: decide with the owner. |
+| F5 | The device limit is shown in the admin console but not enforced; the user and branch limits are enforced. | Low (business rule) | Fixed (owner decision 2026-12-27, migration 39): `register_device` refuses past `max_devices` (active devices; the business row is locked so two tills cannot take the last place together). The POS and invoice screen do not sell on a device that could not register. Online sales from a browser that skips the app are not tied to a device by the database; the limit is enforced where devices are counted. Tests: `device-limit.test.ts`, POS test. |
 | F7 | `daily_sales` and `expense_categories` had read policies but no SELECT grant, so the Simple accounts screens could not read them ("permission denied"). It was a missing grant, not a leak. The mock-based web tests could not catch it. | High (feature broken) | Fixed in migration 37. `security-invariants.test.ts` now fails for any table with a read policy that signed-in users cannot read, and a DB test reads both tables the way the screens do. |
 | F6 | Supabase Free has no point-in-time recovery. The encrypted `pg_dump` backup workflow exists, but no restore has been rehearsed. | Medium (availability) | Open: restore drill (section 4). |
 
@@ -58,9 +58,6 @@ There were **no failures** on either site: app.pocketacc.app passed 63 rules wit
 
 1. **ZAP baseline:** runs weekly (`.github/workflows/zap.yml`). First report reviewed above. Check new warnings after each run.
 2. **Backup restore drill:** restore the latest encrypted backup into a scratch Supabase project or a local database. Then run the reconciliation tests' row counts against it and record how long it took (RPO / RTO in BACKUP_RECOVERY.md).
-3. **Performance and offline stress:**
-   - 10k products are already measured.
-   - Add a long offline session with several hundred queued sales on two devices.
-   - Add sync conflict and negative-stock reconciliation at that volume.
+3. **Performance and offline stress:** done for the database side. 10k products are measured. `offline-stress.test.ts` syncs 300 offline sales from two tills, interleaved with 60 resends, in under 3 seconds on the test database, with exact stock, numbers and payments. Still to do: the same on two real phones, as part of the owner's offline test.
 4. **Threat review walk-through:** go through STRIDE (SECURITY.md) item by item against what was built, and note anything that changed.
 5. **F4–F6** above.
