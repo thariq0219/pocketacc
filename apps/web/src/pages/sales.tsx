@@ -62,7 +62,14 @@ import { Money } from '../domain/money'
 import { arabicDocs, branchLabel, buildProformaReceipt, receiptDate } from '../domain/receipt'
 import { normalizeMobile } from '../domain/validation'
 import { formatDate } from '../i18n/format'
-import { cachedSale, cachedSales, orOfflineCopy, recentSalesInfo } from '../lib/offline/recentSales'
+import {
+  cachedHeaders,
+  cachedProforma,
+  cachedSale,
+  cachedSales,
+  orOfflineCopy,
+  recentSalesInfo,
+} from '../lib/offline/recentSales'
 import type { Language } from '../i18n'
 
 /** Today in Muscat as YYYY-MM-DD (business dates are local). */
@@ -548,7 +555,17 @@ export function ProformasPage() {
   const { t, i18n } = useTranslation()
   const errorText = useErrorText()
   const { businessId, canWrite } = useBusiness()
-  const list = useQuery({ queryKey: ['proformas', businessId], queryFn: () => salesService.proformas(businessId) })
+  const userId = useAuth().session?.user.id ?? ''
+  const query = useQuery({
+    queryKey: ['proformas', businessId],
+    queryFn: () =>
+      orOfflineCopy(
+        () => salesService.proformas(businessId),
+        () => cachedHeaders('proforma', businessId, userId),
+      ),
+    networkMode: 'always',
+  })
+  const list = { ...query, data: query.data?.data }
   return (
     <AppLayout>
       <PageHeader
@@ -566,6 +583,11 @@ export function ProformasPage() {
       />
       <SalesNav />
       {list.isError && <Alert>{errorText(list.error)}</Alert>}
+      {query.data?.offline && (
+        <div className="mb-3">
+          <Alert tone="info">{t('offlineDocs.list')}</Alert>
+        </div>
+      )}
       {list.isPending ? (
         <Spinner />
       ) : (list.data ?? []).length === 0 ? (
@@ -610,14 +632,26 @@ export function ProformasPage() {
 
 export function ProformaEditorPage() {
   const { id } = useParams()
+  const { t } = useTranslation()
   const errorText = useErrorText()
   const name = useLocalName()
-  const pf = useQuery({ queryKey: ['proforma', id], queryFn: () => salesService.proforma(id!), enabled: Boolean(id) })
+  const userId = useAuth().session?.user.id ?? ''
+  const pfQuery = useQuery({
+    queryKey: ['proforma', id],
+    queryFn: () =>
+      orOfflineCopy(
+        () => salesService.proforma(id!),
+        () => cachedProforma(userId, id!),
+      ),
+    enabled: Boolean(id),
+    networkMode: 'always',
+  })
+  const pf = { ...pfQuery, data: pfQuery.data?.data }
   if (!id) return <ProformaEditor key="new" initial={emptyCart()} />
   if (pf.isError)
     return (
       <AppLayout>
-        <Alert>{errorText(pf.error)}</Alert>
+        <Alert>{navigator.onLine ? errorText(pf.error) : t('offlineDocs.missing')}</Alert>
       </AppLayout>
     )
   if (!pf.data) return <Spinner />
@@ -627,6 +661,7 @@ export function ProformaEditorPage() {
       initial={proformaCart(pf.data.header, pf.data.items, name)}
       header={pf.data.header}
       items={pf.data.items}
+      offline={pfQuery.data?.offline === true}
     />
   )
 }
@@ -652,7 +687,18 @@ function proformaCart(
   }
 }
 
-function ProformaEditor({ initial, header, items }: { initial: Cart; header?: ProformaHeader; items?: ProformaItem[] }) {
+function ProformaEditor({
+  initial,
+  header,
+  items,
+  offline = false,
+}: {
+  initial: Cart
+  header?: ProformaHeader
+  items?: ProformaItem[]
+  /** Shown from this device's offline copy: view and print only. */
+  offline?: boolean
+}) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -675,8 +721,8 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
   )
   const [branchId, setBranchId] = useState(header?.branch_id ?? '')
   const branch = branchId || usable[0]?.id || ''
-  const editable = !header || header.status === 'draft' || header.status === 'sent'
-  const writable = canWrite('proforma.write')
+  const editable = !offline && (!header || header.status === 'draft' || header.status === 'sent')
+  const writable = !offline && canWrite('proforma.write')
   const canDiscount = can('sale.discount')
   const rates = Object.fromEntries((taxes.data ?? []).map((x) => [x.code, x.rate]))
   const totals = cartTotals(cart, rates, profile.data?.vat_registered ?? false)
@@ -771,7 +817,7 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
       )}
       {!editable && (
         <div className="mb-3">
-          <Alert tone="info">{t('proformas.readOnly')}</Alert>
+          <Alert tone="info">{offline ? t('offlineDocs.detail') : t('proformas.readOnly')}</Alert>
         </div>
       )}
 
@@ -909,7 +955,7 @@ function ProformaEditor({ initial, header, items }: { initial: Cart; header?: Pr
                   {t('proformas.save')}
                 </Button>
               )}
-              {header && !['converted', 'cancelled'].includes(header.status) && can('sale.create') && (
+              {header && !offline && !['converted', 'cancelled'].includes(header.status) && can('sale.create') && (
                 <Button variant="secondary" onClick={() => navigate(`/pos?proforma=${header.id}`)}>
                   {t('proformas.convert')}
                 </Button>

@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { refreshStock, useBranches, useBusiness, useLocalName, useSuppliers, useTaxes } from '../app/business'
+import { useAuth } from '../app/AuthProvider'
 import { AppLayout } from '../app/layouts'
 import { useErrorText } from '../components/hooks'
 import { PaymentVoucherModal } from '../components/PaymentVoucherModal'
@@ -44,6 +45,8 @@ import { lineAmounts, parseDecimal, sumLines } from '../domain/lines'
 import { Money } from '../domain/money'
 import { normalizeMobile, normalizeVatNumber, validVatNumber } from '../domain/validation'
 import { formatDate } from '../i18n/format'
+import { cachedNames } from '../lib/offline/catalog'
+import { cachedHeaders, cachedPurchase, orOfflineCopy } from '../lib/offline/recentSales'
 import type { Language } from '../i18n'
 
 const statusTone: Record<PurchaseStatus | PoStatus, Tone> = {
@@ -401,10 +404,17 @@ export function PurchasesPage() {
   const { businessId, canWrite } = useBusiness()
   const suppliers = useSuppliers(businessId)
   const [status, setStatus] = useState<PurchaseStatus | ''>('')
-  const list = useQuery({
+  const userId = useAuth().session?.user.id ?? ''
+  const query = useQuery({
     queryKey: ['purchases', businessId, status],
-    queryFn: () => purchasingService.purchases(businessId, status || undefined),
+    queryFn: () =>
+      orOfflineCopy(
+        () => purchasingService.purchases(businessId, status || undefined),
+        () => cachedHeaders('purchase', businessId, userId, status || undefined),
+      ),
+    networkMode: 'always',
   })
+  const list = { ...query, data: query.data?.data }
   const supplierName = (id: string) => suppliers.data?.find((s) => s.id === id)?.name ?? ''
 
   return (
@@ -428,6 +438,11 @@ export function PurchasesPage() {
           ))}
         </SelectField>
       </div>
+      {query.data?.offline && (
+        <div className="mb-3">
+          <Alert tone="info">{t('offlineDocs.list')}</Alert>
+        </div>
+      )}
       {list.isPending ? (
         <Spinner />
       ) : list.data?.length === 0 ? (
@@ -551,14 +566,30 @@ interface EditLine {
 
 function useLineLabels(lines: (PurchaseLine | PoLine)[] | undefined) {
   const name = useLocalName()
+  const { businessId } = useBusiness()
   const names = useQuery({
     queryKey: ['item-names', lines?.map((l) => `${l.product_id}:${l.variant_id ?? ''}`).join(',')],
-    queryFn: () =>
-      catalogService.itemNames(
-        [...new Set(lines!.map((l) => l.product_id))],
-        lines!.flatMap((l) => (l.variant_id ? [l.variant_id] : [])),
-      ),
+    queryFn: async () =>
+      (
+        await orOfflineCopy(
+          () =>
+            catalogService.itemNames(
+              [...new Set(lines!.map((l) => l.product_id))],
+              lines!.flatMap((l) => (l.variant_id ? [l.variant_id] : [])),
+            ),
+          async () => {
+            const names = await cachedNames(businessId, lines!)
+            return new Map(
+              lines!.flatMap((l, i) => {
+                const n = names[i]
+                return n ? [[`${l.product_id}:${l.variant_id ?? ''}`, n] as const] : []
+              }),
+            )
+          },
+        )
+      ).data,
     enabled: Boolean(lines && lines.length),
+    networkMode: 'always',
   })
   return {
     ready: !lines || lines.length === 0 || names.isSuccess,
@@ -787,7 +818,20 @@ function HeaderFields({
 // ---------------------------------------------------------------------------
 export function PurchaseEditorPage() {
   const { id } = useParams()
-  const doc = useQuery({ queryKey: ['purchase', id], queryFn: () => purchasingService.purchase(id!), enabled: Boolean(id) })
+  const { t } = useTranslation()
+  const userId = useAuth().session?.user.id ?? ''
+  const docQuery = useQuery({
+    queryKey: ['purchase', id],
+    queryFn: () =>
+      orOfflineCopy(
+        () => purchasingService.purchase(id!),
+        () => cachedPurchase(userId, id!),
+      ),
+    enabled: Boolean(id),
+    networkMode: 'always',
+  })
+  const doc = { ...docQuery, data: docQuery.data?.data }
+  const offline = docQuery.data?.offline === true
   const labels = useLineLabels(doc.data?.lines)
   const { businessId } = useBusiness()
   const branches = useBranches(businessId)
@@ -796,7 +840,7 @@ export function PurchaseEditorPage() {
   if (doc.isError)
     return (
       <AppLayout>
-        <Alert>{errorText(doc.error)}</Alert>
+        <Alert>{navigator.onLine ? errorText(doc.error) : t('offlineDocs.missing')}</Alert>
       </AppLayout>
     )
   const initialLines: EditLine[] = (doc.data?.lines ?? []).map((l) => ({
@@ -816,6 +860,7 @@ export function PurchaseEditorPage() {
       rawLines={doc.data?.lines ?? []}
       initialLines={initialLines}
       defaultBranch={branches.data?.[0]?.id ?? ''}
+      offline={offline}
     />
   )
 }
@@ -825,17 +870,22 @@ function PurchaseEditor({
   rawLines,
   initialLines,
   defaultBranch,
+  offline = false,
 }: {
   header: Awaited<ReturnType<typeof purchasingService.purchase>>['header'] | null
   rawLines: PurchaseLine[]
   initialLines: EditLine[]
   defaultBranch: string
+  /** Shown from this device's offline copy: view only. */
+  offline?: boolean
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const errorText = useErrorText()
-  const { businessId, canWrite } = useBusiness()
+  const { businessId, canWrite: canWriteLive } = useBusiness()
+  // The offline copy is view only: nothing can be saved, posted or returned.
+  const canWrite = (p: string) => !offline && canWriteLive(p)
   const [supplierId, setSupplierId] = useState(header?.supplier_id ?? '')
   const [branchId, setBranchId] = useState(header?.branch_id ?? defaultBranch)
   const [invoiceNo, setInvoiceNo] = useState(header?.supplier_invoice_no ?? '')
@@ -953,6 +1003,7 @@ function PurchaseEditor({
         <LinesEditor lines={lines} setLines={setLines} editable={editable} />
         {error && <Alert>{error}</Alert>}
         {info && <Alert tone="success">{info}</Alert>}
+        {offline && <Alert tone="info">{t('offlineDocs.detail')}</Alert>}
         {status === 'posted' && <Alert tone="success">{t('purchasing.postedInfo', { number: header?.number })}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => navigate('/purchases')}>
@@ -989,9 +1040,11 @@ function PurchaseEditor({
           )}
         </div>
       </form>
-      <div className="mt-4">
-        <PurchaseAttachments purchaseId={header?.id ?? null} status={status} />
-      </div>
+      {!offline && (
+        <div className="mt-4">
+          <PurchaseAttachments purchaseId={header?.id ?? null} status={status} />
+        </div>
+      )}
       {returnOpen && header && (
         <ReturnModal header={header} rawLines={rawLines} labels={initialLines} onClose={() => setReturnOpen(false)} />
       )}

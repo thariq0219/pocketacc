@@ -1,12 +1,13 @@
 import Dexie, { type Table } from 'dexie'
-import type { SaleDetail, SaleInput, SaleResult } from '../../data/api/sales'
+import type { PurchaseHeader, PurchaseLine } from '../../data/api/purchasing'
+import type { ProformaHeader, ProformaItem, SaleDetail, SaleInput, SaleResult } from '../../data/api/sales'
 
 /**
  * The device's own database (IndexedDB via Dexie), see docs/OFFLINE_SYNC.md.
  * - items / customers: a read-only copy of the catalog for selling without a connection.
  * - meta: device registration and its invoice numbers, catalog sync time, cached app data.
  * - outbox: sales made offline, kept until the server has applied them. Never purged while unsynced.
- * - docs: read-only copies of the newest documents the signed-in user may see (recentSales.ts),
+ * - docs: read-only copies of the newest documents (sales, proformas, purchases) the signed-in user may see (recentSales.ts),
  *   wiped on sign-out.
  */
 
@@ -81,13 +82,15 @@ export interface CachedDoc {
   key: string
   business_id: string
   user_id: string
-  kind: 'sale'
+  kind: DocKind
   id: string
   created_at: string
   /** Changes when the server copy changes (status, payments). */
   sig: string
-  detail: SaleDetail
+  detail: SaleDetail | { header: ProformaHeader; items: ProformaItem[] } | { header: PurchaseHeader; lines: PurchaseLine[] }
 }
+
+export type DocKind = 'sale' | 'proforma' | 'purchase'
 
 export interface MetaRow {
   key: string

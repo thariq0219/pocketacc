@@ -490,6 +490,11 @@ const en = {
     save: 'Save invoice',
     clear: 'Clear',
   },
+  offlineDocs: {
+    list: 'No connection. Showing this device’s copy of the latest 100.',
+    detail: 'Offline copy. You can view and print; changes need a connection.',
+    missing: 'No connection, and this document is not in this device’s offline copy.',
+  },
   team: {
     title: 'Staff',
     usage: 'Users in this business',

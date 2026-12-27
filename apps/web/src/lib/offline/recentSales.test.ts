@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ recentSales: vi.fn(), saleDetails: vi.fn() }))
+const api = vi.hoisted(() => ({
+  recentSales: vi.fn(),
+  saleDetails: vi.fn(),
+  recentProformas: vi.fn(),
+  proformaDetails: vi.fn(),
+  recentPurchases: vi.fn(),
+  purchaseDetails: vi.fn(),
+}))
 vi.mock('../../data/api/sales', () => ({ salesService: api }))
+vi.mock('../../data/api/purchasing', () => ({ purchasingService: api }))
 
 import type { SaleDetail, SaleHeader } from '../../data/api/sales'
 import { db } from './db'
@@ -9,8 +17,14 @@ import { clearSavedData } from './persist'
 import {
   cachedSale,
   cachedSales,
+  cachedHeaders,
+  cachedProforma,
+  cachedPurchase,
+  maybeRefreshAllDocs,
   maybeRefreshRecentSales,
   orOfflineCopy,
+  RECENT_OTHER,
+  recentDocsInfo,
   RECENT_SALES,
   recentSalesInfo,
   refreshRecentSales,
@@ -140,5 +154,54 @@ describe('orOfflineCopy', () => {
         async () => 2,
       ),
     ).rejects.toBe(denied)
+  })
+})
+
+describe('proforma and purchase copies', () => {
+  const doc = (n: number, status: string, version = 1) => ({
+    id: `d${n}`,
+    created_at: new Date(Date.UTC(2026, 11, 1) + n * 60_000).toISOString(),
+    status,
+    version,
+  })
+
+  it('keeps the newest 100 of each, refetching edited ones, and skips a kind that fails', async () => {
+    let proformas = Array.from({ length: RECENT_OTHER + 5 }, (_, i) => doc(i + 1, 'draft'))
+    api.recentProformas
+      .mockReset()
+      .mockImplementation(async () =>
+        [...proformas].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, RECENT_OTHER),
+      )
+    api.proformaDetails
+      .mockReset()
+      .mockImplementation(async (ids: string[]) =>
+        proformas.filter((p) => ids.includes(p.id)).map((header) => ({ header, items: [] })),
+      )
+    api.recentPurchases.mockReset().mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await maybeRefreshAllDocs(BIZ, ME, true)
+    expect((await recentDocsInfo('proforma', BIZ, ME))?.count).toBe(RECENT_OTHER)
+    expect(await recentDocsInfo('purchase', BIZ, ME)).toBeUndefined()
+    expect(await cachedHeaders('purchase', BIZ, ME)).toBeUndefined()
+    expect(await cachedProforma(ME, 'd105')).toBeDefined()
+    expect(await cachedProforma(ME, 'd1')).toBeUndefined()
+
+    proformas = proformas.map((p) => (p.id === 'd105' ? doc(105, 'sent', 2) : p))
+    api.proformaDetails.mockClear()
+    await maybeRefreshAllDocs(BIZ, ME, true)
+    expect(api.proformaDetails).toHaveBeenCalledWith(['d105'])
+    expect((await cachedHeaders('proforma', BIZ, ME, 'sent'))?.map((h) => h.id)).toEqual(['d105'])
+  })
+
+  it('keeps kinds apart', async () => {
+    api.recentProformas.mockReset().mockResolvedValue([])
+    api.recentPurchases.mockReset().mockResolvedValue([doc(7, 'posted')])
+    api.purchaseDetails.mockReset().mockResolvedValue([{ header: doc(7, 'posted'), lines: [] }])
+    server = [header(1)]
+    await maybeRefreshAllDocs(BIZ, ME, true)
+    expect(await cachedPurchase(ME, 'd7')).toBeDefined()
+    expect(await cachedProforma(ME, 'd7')).toBeUndefined()
+    expect(await cachedSale(ME, 'd7')).toBeUndefined()
+    expect((await cachedSales(BIZ, ME)).map((h) => h.id)).toEqual(['s1'])
   })
 })

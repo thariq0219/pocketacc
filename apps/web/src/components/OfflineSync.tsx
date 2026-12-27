@@ -10,7 +10,7 @@ import { useCatalogInfo, useOnline, useOutbox } from '../lib/offline/hooks'
 import { Button } from './ui'
 import { catalogInfo, refreshCatalog } from '../lib/offline/catalog'
 import { notifyOffline } from '../lib/offline/events'
-import { maybeRefreshRecentSales } from '../lib/offline/recentSales'
+import { maybeRefreshAllDocs } from '../lib/offline/recentSales'
 import { recoverOutbox, syncOutbox } from '../lib/offline/sync'
 
 let recovered: Promise<void> | null = null
@@ -70,7 +70,7 @@ export function OfflineRunner() {
 async function refreshCopies(businessId: string, userId: string, force: boolean) {
   await Promise.all([
     catalogInfo(businessId).then((info) => (info ? refreshCatalog(businessId, force) : undefined)),
-    maybeRefreshRecentSales(businessId, userId, force),
+    maybeRefreshAllDocs(businessId, userId, force),
   ]).catch(() => undefined)
   notifyOffline()
 }
@@ -115,7 +115,7 @@ export function ProductSyncBar({ businessId }: { businessId: string }) {
     mutationFn: async () => {
       const r = await refreshCatalog(businessId, true)
       await qc.invalidateQueries({ queryKey: ['menu', businessId] })
-      if (userId) await maybeRefreshRecentSales(businessId, userId, true).catch(() => undefined)
+      if (userId) await maybeRefreshAllDocs(businessId, userId, true).catch(() => undefined)
       notifyOffline()
       return r
     },

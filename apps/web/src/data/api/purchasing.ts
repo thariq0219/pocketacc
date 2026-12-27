@@ -251,6 +251,32 @@ export const purchasingService = {
     return (((await unwrap(q)) ?? []) as PurchaseHeader[]).map((r) => stringify(r, moneyKeys))
   },
 
+  /** Newest stock purchases (headers only), for the offline copy; `after` = only newer ones. */
+  async recentPurchases(businessId: string, limit: number, after?: string): Promise<PurchaseHeader[]> {
+    let q = supabase
+      .from('purchases')
+      .select(purchaseCols)
+      .eq('business_id', businessId)
+      .eq('kind', 'stock')
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    if (after) q = q.gt('created_at', after)
+    return (((await unwrap(q)) ?? []) as PurchaseHeader[]).map((r) => stringify(r, moneyKeys))
+  },
+
+  /** Several purchases with their lines in one request (offline copy, read-only). */
+  async purchaseDetails(ids: string[]): Promise<{ header: PurchaseHeader; lines: PurchaseLine[] }[]> {
+    if (ids.length === 0) return []
+    type Row = PurchaseHeader & { purchase_items: PurchaseLine[] }
+    const rows = ((await unwrap(
+      supabase.from('purchases').select(`${purchaseCols}, purchase_items(${lineCols})`).in('id', ids),
+    )) ?? []) as Row[]
+    return rows.map(({ purchase_items, ...h }) => ({
+      header: stringify(h as PurchaseHeader, moneyKeys),
+      lines: (purchase_items ?? []).map((l) => stringify(l, moneyKeys)).sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0)),
+    }))
+  },
+
   async purchase(id: string): Promise<{ header: PurchaseHeader; lines: PurchaseLine[] }> {
     const header = (await unwrap(supabase.from('purchases').select(purchaseCols).eq('id', id).single())) as PurchaseHeader
     const lines = ((await unwrap(supabase.from('purchase_items').select(lineCols).eq('purchase_id', id).order('line_no'))) ??

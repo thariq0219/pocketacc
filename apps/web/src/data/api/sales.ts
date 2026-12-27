@@ -754,6 +754,31 @@ export const salesService = {
     return (((await unwrap(q)) ?? []) as ProformaHeader[]).map((r) => str(r, proformaMoney))
   },
 
+  /** Newest proformas (headers only), for the offline copy; `after` = only newer ones. */
+  async recentProformas(businessId: string, limit: number, after?: string): Promise<ProformaHeader[]> {
+    let q = supabase
+      .from('proformas')
+      .select(proformaCols)
+      .eq('business_id', businessId)
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    if (after) q = q.gt('created_at', after)
+    return (((await unwrap(q)) ?? []) as ProformaHeader[]).map((r) => str(r, proformaMoney))
+  },
+
+  /** Several proformas with their lines in one request (offline copy, read-only). */
+  async proformaDetails(ids: string[]): Promise<{ header: ProformaHeader; items: ProformaItem[] }[]> {
+    if (ids.length === 0) return []
+    type Row = ProformaHeader & { proforma_items: ProformaItem[] }
+    const rows = ((await unwrap(
+      supabase.from('proformas').select(`${proformaCols}, proforma_items(${proformaItemCols})`).in('id', ids),
+    )) ?? []) as Row[]
+    return rows.map(({ proforma_items, ...h }) => ({
+      header: str(h as ProformaHeader, proformaMoney),
+      items: (proforma_items ?? []).map((i) => str(i, itemMoney)).sort((a, b) => a.line_no - b.line_no),
+    }))
+  },
+
   async proforma(id: string): Promise<{ header: ProformaHeader; items: ProformaItem[] }> {
     const header = str(
       (await unwrap(supabase.from('proformas').select(proformaCols).eq('id', id).single())) as ProformaHeader,
