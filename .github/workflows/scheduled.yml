@@ -63,7 +63,7 @@ jobs:
           echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tgz" | sha256sum -c -
           tar xzf age.tgz && export PATH="$PWD/age:$PATH" && rm age.tgz
           age -r "$(printf '%s' "$BACKUP_AGE_PUBLIC_KEY" | tr -d '[:space:]')" -o "pocketacc-$(date -u +%Y%m%dT%H%MZ).dump.age" pocketacc.dump
-          shred -u pocketacc.dump
+          sudo shred -u pocketacc.dump # written by the root user inside the pg_dump container
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: db-backup-${{ github.run_id }}
