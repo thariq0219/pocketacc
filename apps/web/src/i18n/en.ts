@@ -495,6 +495,10 @@ const en = {
     detail: 'Offline copy. You can view and print; changes need a connection.',
     missing: 'No connection, and this document is not in this device’s offline copy.',
   },
+  update: {
+    ready: 'A new version of PocketAcc is ready. Finish the current sale, then update.',
+    now: 'Update now',
+  },
   team: {
     title: 'Staff',
     usage: 'Users in this business',

@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from './AuthProvider'
 import * as Pages from './lazyPages'
 import { ScreenLockGate } from '../components/ScreenLock'
 import { OfflineRunner } from '../components/OfflineSync'
+import { UpdateBanner } from '../components/UpdateBanner'
 import { AddressGuard } from '../components/AddressGuard'
 import { pendingInvite } from '../lib/invite'
 import { queryClient } from './queryClient'
@@ -179,6 +180,7 @@ export default function App() {
           </AddressGuard>
           <ScreenLockGate />
           <OfflineRunner />
+          <UpdateBanner />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
