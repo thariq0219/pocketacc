@@ -6,7 +6,7 @@ import { db, getMeta, setMeta } from './db'
  * What the app needs to open without a connection: the signed-in user's profile and
  * memberships, and a few small queries (permissions, branches, taxes, units, business profile
  * and logo). Saved after each successful load, read back before the first render, and wiped
- * on sign-out. Sales data is never kept here.
+ * on sign-out. Sales are not kept here; the recent-sales copy (recentSales.ts) is wiped with it.
  */
 const KEEP = new Set(['permissions', 'branches', 'taxes', 'units', 'business-profile', 'business-logo'])
 const PREFIX = 'q:'
@@ -51,5 +51,6 @@ export const savedUser = (userId: string) => getMeta<SavedUser>(userKey(userId))
  * so unsynced sales are never lost; they sync when their cashier signs in again.
  */
 export async function clearSavedData() {
-  await db.meta.filter((r) => r.key.startsWith(PREFIX) || r.key.startsWith('user:')).delete()
+  await db.meta.filter((r) => r.key.startsWith(PREFIX) || r.key.startsWith('user:') || r.key.startsWith('recent-sales:')).delete()
+  await db.docs.clear()
 }

@@ -89,8 +89,8 @@ describe('invoice layout setting', () => {
 
   it('reaches the public copy of an invoice', async () => {
     await save(owner, layout())
-    const pcs = (await db.query<{ id: string }>(`select id from public.units where code = 'pcs' and business_id is null`))
-      .rows[0].id
+    const pcs = (await db.query<{ id: string }>(`select id from public.units where code = 'pcs' and business_id is null`)).rows[0]
+      .id
     const product = await as<{ id: string }>(owner, 'save_product', {
       p: { business_id: biz, sku: 'LAY-1', name_en: 'Cable', unit_id: pcs, selling_price: '2.000', track_stock: false },
     })

@@ -74,6 +74,7 @@ import { useMenu } from '../lib/offline/menu'
 import { takeOrderNumber } from '../lib/orderNumber'
 import { nameWithOptions, type OrderDetails } from '../domain/menu'
 import { queueOfflineSale } from '../lib/offline/sync'
+import { ProductSyncBar } from '../components/OfflineSync'
 import type { Language } from '../i18n'
 
 const BRANCH_KEY = 'pocketacc.posBranch'
@@ -308,6 +309,7 @@ function PosScreen({
         }
       />
       <SalesNav />
+      {canSell && !proformaNumber && <ProductSyncBar businessId={businessId} />}
       {!online && canSell && (
         <div className="mb-3">
           {offlineIssue ? (

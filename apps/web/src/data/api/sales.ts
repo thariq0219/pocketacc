@@ -657,6 +657,42 @@ export const salesService = {
     return (((await unwrap(q)) ?? []) as SaleHeader[]).map((r) => str(r, headerMoney))
   },
 
+  /** Newest sales and credit notes (headers only), for the offline copy; `after` = only newer ones. */
+  async recentSales(businessId: string, limit: number, after?: string): Promise<SaleHeader[]> {
+    let q = supabase
+      .from('sales')
+      .select(saleCols)
+      .eq('business_id', businessId)
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    if (after) q = q.gt('created_at', after)
+    return (((await unwrap(q)) ?? []) as SaleHeader[]).map((r) => str(r, headerMoney))
+  },
+
+  /** Several sales with their lines and payments in one request (offline copy, read-only). */
+  async saleDetails(ids: string[]): Promise<SaleDetail[]> {
+    if (ids.length === 0) return []
+    type Row = SaleHeader & { sale_items: SaleItem[]; sale_payments: (SalePayment & { receipt_id?: string | null })[] }
+    const rows = ((await unwrap(
+      supabase.from('sales').select(`${saleCols}, sale_items(${itemCols}), sale_payments(${paymentCols})`).in('id', ids),
+    )) ?? []) as Row[]
+    return rows.map(({ sale_items, sale_payments, ...h }) => {
+      const pays = (sale_payments ?? []).map((p) => str(p, paymentMoney))
+      return {
+        header: str(h as SaleHeader, headerMoney),
+        items: (sale_items ?? []).map((i) => str(i, itemMoney)).sort((a, b) => a.line_no - b.line_no),
+        payments: pays.filter((p) => !p.receipt_id).sort((a, b) => a.received_at.localeCompare(b.received_at)),
+        collected: pays
+          .filter((p) => p.receipt_id)
+          .reduce((s, p) => s.plus(p.amount), Money.zero())
+          .toString(),
+        creditNote: null,
+        original: null,
+        returns: [],
+      }
+    })
+  },
+
   async sale(id: string): Promise<SaleDetail> {
     const header = str((await unwrap(supabase.from('sales').select(saleCols).eq('id', id).single())) as SaleHeader, headerMoney)
     const [items, payments, credit, original, returns] = await Promise.all([

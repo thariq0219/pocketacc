@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { refreshStock, useBranches, useBusiness, useBusinessProfile, useLocalName, useTaxes, useUnits } from '../app/business'
+import { useAuth } from '../app/AuthProvider'
 import { AppLayout } from '../app/layouts'
 import { CartLines } from '../components/CartLines'
 import { DiscountField } from '../components/DiscountField'
@@ -61,6 +62,7 @@ import { Money } from '../domain/money'
 import { arabicDocs, branchLabel, buildProformaReceipt, receiptDate } from '../domain/receipt'
 import { normalizeMobile } from '../domain/validation'
 import { formatDate } from '../i18n/format'
+import { cachedSale, cachedSales, orOfflineCopy, recentSalesInfo } from '../lib/offline/recentSales'
 import type { Language } from '../i18n'
 
 /** Today in Muscat as YYYY-MM-DD (business dates are local). */
@@ -82,14 +84,29 @@ export function SalesPage() {
   const { t } = useTranslation()
   const errorText = useErrorText()
   const { businessId, can } = useBusiness()
+  const userId = useAuth().session?.user.id ?? ''
   const [from, setFrom] = useState(todayLocal)
   const [to, setTo] = useState(todayLocal)
   const [text, setText] = useState('')
   const query = useDebounced(text.trim())
   const sales = useQuery({
     queryKey: ['sales', businessId, from, to, query],
-    queryFn: () => salesService.sales(businessId, { from, to, query }),
+    // No connection: this device's copy of recent sales (lib/offline/recentSales.ts).
+    queryFn: () =>
+      orOfflineCopy(
+        () => salesService.sales(businessId, { from, to, query }),
+        async () =>
+          (await recentSalesInfo(businessId, userId)) ? cachedSales(businessId, userId, { from, to, query }) : undefined,
+      ),
+    networkMode: 'always',
   })
+  const copyInfo = useQuery({
+    queryKey: ['recent-sales-info', businessId, userId],
+    queryFn: async () => (await recentSalesInfo(businessId, userId)) ?? null,
+    enabled: sales.data?.offline === true,
+    networkMode: 'always',
+  })
+  const rows = sales.data?.data ?? []
   const showSummary = can('report.sales') || can('sale.view_all')
   const summary = useQuery({
     queryKey: ['sales', businessId, 'summary', from, to],
@@ -126,9 +143,16 @@ export function SalesPage() {
       {summary.isError && <Alert>{errorText(summary.error)}</Alert>}
 
       {sales.isError && <Alert>{errorText(sales.error)}</Alert>}
+      {sales.data?.offline && (
+        <div className="mb-3">
+          <Alert tone="info">
+            {t('sales.offlineCopy', { time: copyInfo.data ? receiptDate(copyInfo.data.synced_at) : '—' })}
+          </Alert>
+        </div>
+      )}
       {sales.isPending ? (
         <Spinner />
-      ) : (sales.data ?? []).length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState>{t('sales.empty')}</EmptyState>
       ) : (
         <Table>
@@ -143,7 +167,7 @@ export function SalesPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {sales.data!.map((s) => (
+            {rows.map((s) => (
               <tr key={s.id} className="hover:bg-slate-50">
                 <Td>
                   <Link to={`/sales/${s.id}`} className="text-brand-700 hover:underline">
@@ -196,7 +220,19 @@ export function SaleDetailPage() {
   const errorText = useErrorText()
   const name = useLocalName()
   const { businessId, canWrite } = useBusiness()
-  const sale = useQuery({ queryKey: ['sale', id], queryFn: () => salesService.sale(id) })
+  const userId = useAuth().session?.user.id ?? ''
+  const saleQuery = useQuery({
+    queryKey: ['sale', id],
+    queryFn: () =>
+      orOfflineCopy(
+        () => salesService.sale(id),
+        () => cachedSale(userId, id),
+      ),
+    networkMode: 'always',
+  })
+  const sale = { isError: saleQuery.isError, error: saleQuery.error, data: saleQuery.data?.data }
+  // The offline copy is read-only: returns and voids need the server.
+  const offlineCopy = saleQuery.data?.offline === true
   const [voiding, setVoiding] = useState(false)
   const [reason, setReason] = useState('')
   const [key] = useState(() => crypto.randomUUID())
@@ -230,19 +266,20 @@ export function SaleDetailPage() {
   if (sale.isError)
     return (
       <AppLayout>
-        <Alert>{errorText(sale.error)}</Alert>
+        <Alert>{navigator.onLine ? errorText(sale.error) : t('sales.notOffline')}</Alert>
       </AppLayout>
     )
   if (!sale.data) return <Spinner />
   const { header: h, items, payments, creditNote, original } = sale.data
   const returns = sale.data.returns ?? []
   const canVoid =
+    !offlineCopy &&
     canWrite('sale.void') &&
     h.doc_type === 'invoice' &&
     h.status === 'finalized' &&
     h.business_date === todayLocal() &&
     returns.length === 0
-  const canReturn = canWrite('sale.return') && h.doc_type === 'invoice' && h.status === 'finalized'
+  const canReturn = !offlineCopy && canWrite('sale.return') && h.doc_type === 'invoice' && h.status === 'finalized'
   // Credit from returns is applied to this invoice (balance_due of a return is negative).
   const credited = returns.reduce((s, r) => s.minus(r.balance_due), Money.zero())
   const settled = Money.of(sale.data.collected ?? '0').plus(credited)
@@ -292,6 +329,11 @@ export function SaleDetailPage() {
         </div>
       </PageHeader>
       <SalesNav />
+      {offlineCopy && (
+        <div className="mb-4">
+          <Alert tone="info">{t('sales.offlineDetail')}</Alert>
+        </div>
+      )}
       {voided && (
         <div className="mb-4">
           <Alert tone="success">{t('sales.voided', { number: voided })}</Alert>

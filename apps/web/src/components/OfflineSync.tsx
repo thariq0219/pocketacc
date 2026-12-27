@@ -1,18 +1,27 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../app/AuthProvider'
 import { refreshStock } from '../app/business'
 import { requestPersistence } from '../lib/offline/db'
-import { useOnline, useOutbox } from '../lib/offline/hooks'
+import { receiptDate } from '../domain/receipt'
+import { useCatalogInfo, useOnline, useOutbox } from '../lib/offline/hooks'
+import { Button } from './ui'
+import { catalogInfo, refreshCatalog } from '../lib/offline/catalog'
+import { notifyOffline } from '../lib/offline/events'
+import { maybeRefreshRecentSales } from '../lib/offline/recentSales'
 import { recoverOutbox, syncOutbox } from '../lib/offline/sync'
 
 let recovered: Promise<void> | null = null
+/** Set while the browser is offline, so the first run after it reconnects refreshes everything. */
+let wentOffline = false
 
 /**
- * Runs the sync engine for the signed-in user and active business: at start, when the
- * connection returns, when the app regains focus and every 30 seconds. Renders nothing.
+ * Keeps this device in step with the server for the signed-in user and active business: at start,
+ * when the connection returns, when the app regains focus and every 30 seconds it sends waiting
+ * sales, then refreshes the catalog copy (on devices that keep one) and the recent-sales copy.
+ * When the connection returns both copies are refreshed at once. Renders nothing.
  */
 export function OfflineRunner() {
   const { active, session } = useAuth()
@@ -26,6 +35,7 @@ export function OfflineRunner() {
   }, [])
 
   useEffect(() => {
+    if (!online) wentOffline = true
     if (!businessId || !userId || !online) return
     const onSynced = () => {
       void Promise.all([
@@ -34,21 +44,35 @@ export function OfflineRunner() {
         refreshStock(qc, businessId),
       ])
     }
-    const run = () => {
+    const run = (force = false) => {
       if (!navigator.onLine) return
       recovered ??= recoverOutbox().catch(() => undefined)
-      void recovered.then(() => syncOutbox(businessId, userId, { onSynced })).catch(() => undefined)
+      void recovered
+        .then(() => syncOutbox(businessId, userId, { onSynced }))
+        .then((r) => refreshCopies(businessId, userId, force || r.synced > 0))
+        .catch(() => undefined)
     }
-    run()
-    const timer = window.setInterval(run, 30_000)
-    window.addEventListener('focus', run)
+    run(wentOffline)
+    wentOffline = false
+    const tick = () => run()
+    const timer = window.setInterval(tick, 30_000)
+    window.addEventListener('focus', tick)
     return () => {
       window.clearInterval(timer)
-      window.removeEventListener('focus', run)
+      window.removeEventListener('focus', tick)
     }
   }, [businessId, userId, online, qc])
 
   return null
+}
+
+/** Catalog (only where this device sells) and recent sales; each failure is left for the next run. */
+async function refreshCopies(businessId: string, userId: string, force: boolean) {
+  await Promise.all([
+    catalogInfo(businessId).then((info) => (info ? refreshCatalog(businessId, force) : undefined)),
+    maybeRefreshRecentSales(businessId, userId, force),
+  ]).catch(() => undefined)
+  notifyOffline()
 }
 
 /** Header status: shown only when offline or when sales are waiting / need attention. */
@@ -73,5 +97,49 @@ export function SyncBadge({ businessId }: { businessId: string }) {
     >
       {parts.join(' · ')}
     </Link>
+  )
+}
+
+/**
+ * POS: when this till's product copy was last updated, with a button to update it now (products,
+ * prices, customers, menu and recent sales). It also updates by itself; this is for "right now".
+ */
+export function ProductSyncBar({ businessId }: { businessId: string }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const online = useOnline()
+  const { session } = useAuth()
+  const userId = session?.user.id
+  const info = useCatalogInfo(businessId)
+  const sync = useMutation({
+    mutationFn: async () => {
+      const r = await refreshCatalog(businessId, true)
+      await qc.invalidateQueries({ queryKey: ['menu', businessId] })
+      if (userId) await maybeRefreshRecentSales(businessId, userId, true).catch(() => undefined)
+      notifyOffline()
+      return r
+    },
+  })
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-end gap-2 text-xs text-slate-600">
+      <span role="status">
+        {sync.isError
+          ? t('sync.productsFailed')
+          : sync.isSuccess
+            ? t('sync.catalogDone', { count: sync.data.items })
+            : info
+              ? t('sync.productsUpdated', { time: receiptDate(info.synced_at) })
+              : t('sync.catalogNone')}
+      </span>
+      <Button
+        variant="secondary"
+        className="min-h-9 px-3 text-xs"
+        disabled={!online || sync.isPending}
+        loading={sync.isPending}
+        onClick={() => sync.mutate()}
+      >
+        {t('sync.syncProducts')}
+      </Button>
+    </div>
   )
 }

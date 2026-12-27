@@ -1,11 +1,13 @@
 import Dexie, { type Table } from 'dexie'
-import type { SaleInput, SaleResult } from '../../data/api/sales'
+import type { SaleDetail, SaleInput, SaleResult } from '../../data/api/sales'
 
 /**
  * The device's own database (IndexedDB via Dexie), see docs/OFFLINE_SYNC.md.
  * - items / customers: a read-only copy of the catalog for selling without a connection.
  * - meta: device registration and its invoice numbers, catalog sync time, cached app data.
  * - outbox: sales made offline, kept until the server has applied them. Never purged while unsynced.
+ * - docs: read-only copies of the newest documents the signed-in user may see (recentSales.ts),
+ *   wiped on sign-out.
  */
 
 /** One sellable line of the catalog: a product without variants, or one variant. */
@@ -73,6 +75,20 @@ export interface OutboxEntry {
   result: (SaleResult & { flags?: string[] }) | null
 }
 
+/** A read-only copy of one document for viewing and reprinting offline. */
+export interface CachedDoc {
+  /** `${user_id}:${id}` */
+  key: string
+  business_id: string
+  user_id: string
+  kind: 'sale'
+  id: string
+  created_at: string
+  /** Changes when the server copy changes (status, payments). */
+  sig: string
+  detail: SaleDetail
+}
+
 export interface MetaRow {
   key: string
   value: unknown
@@ -83,6 +99,7 @@ export class OfflineDb extends Dexie {
   customers!: Table<CachedCustomer, string>
   meta!: Table<MetaRow, string>
   outbox!: Table<OutboxEntry, string>
+  docs!: Table<CachedDoc, string>
 
   constructor(name = 'pocketacc') {
     super(name)
@@ -92,6 +109,7 @@ export class OfflineDb extends Dexie {
       meta: 'key',
       outbox: 'id, business_id, state, created_at',
     })
+    this.version(2).stores({ docs: 'key, [business_id+user_id], created_at' })
   }
 }
 
