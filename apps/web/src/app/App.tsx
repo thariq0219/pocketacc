@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Alert, Spinner } from '../components/ui'
 import { isBackendConfigured } from '../data/api/supabaseClient'
-import { AdminBusinessesPage } from '../pages/admin'
 import { CheckEmailPage, ForgotPasswordPage, LoginPage, ResetPasswordPage, SignUpPage } from '../pages/auth'
 import { AcceptInvitePage, DashboardPage, OnboardingPage, PendingView, SelectBusinessPage } from '../pages/business'
 import { AuthProvider, useAuth } from './AuthProvider'
@@ -135,7 +134,7 @@ export default function App() {
                 element={
                   <RequireAuth>
                     <RequireAdmin>
-                      <AdminBusinessesPage />
+                      <Pages.AdminBusinessesPage />
                     </RequireAdmin>
                   </RequireAuth>
                 }

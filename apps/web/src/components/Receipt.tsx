@@ -11,7 +11,7 @@ import {
 } from '../domain/invoiceLayout'
 import type { PaymentReceiptModel, PaymentVoucherModel, ReceiptModel, StatementModel } from '../domain/receipt'
 import { receiptDate } from '../domain/receipt'
-import ar from '../i18n/ar'
+import arReceipt from '../i18n/arReceipt'
 import en from '../i18n/en'
 
 /**
@@ -36,7 +36,7 @@ function Bi({ k, vars, className }: { k: Key; vars?: Record<string, string>; cla
       {fill(en.receipt[k])}
       {' · '}
       <span dir="rtl" lang="ar">
-        {fill(ar.receipt[k])}
+        {fill(arReceipt[k])}
       </span>
     </span>
   )
@@ -49,7 +49,7 @@ function BiMethod({ m }: { m: keyof typeof en.receipt.method }) {
     <span>
       {en.receipt.method[m]} ·{' '}
       <span dir="rtl" lang="ar">
-        {ar.receipt.method[m]}
+        {arReceipt.method[m]}
       </span>
     </span>
   )
@@ -141,7 +141,7 @@ function ThermalBody({ r, paper }: { r: ReceiptModel; paper: '80mm' | '58mm' }) 
       {r.voided && (
         <div className="text-center font-bold">
           *** {en.receipt.voided}
-          {arabic && ` · ${ar.receipt.voided}`} ***
+          {arabic && ` · ${arReceipt.voided}`} ***
         </div>
       )}
       <Row label={<Bi k="number" />} value={r.number} />
@@ -225,7 +225,7 @@ function HeadLabel({ k }: { k: Key }) {
       <div>{en.receipt[k]}</div>
       {arabic && (
         <div dir="rtl" lang="ar">
-          {ar.receipt[k]}
+          {arReceipt[k]}
         </div>
       )}
     </>
@@ -262,13 +262,13 @@ function DocTitle({ r, color, center }: { r: ReceiptModel; color?: string; cente
       <div className="text-[22px] font-bold">{en.receipt[r.kind]}</div>
       {arabic && (
         <div className="text-[20px] font-bold" dir="rtl" lang="ar">
-          {ar.receipt[r.kind]}
+          {arReceipt[r.kind]}
         </div>
       )}
       {r.voided && (
         <div className="mt-1 text-[14px] font-bold">
           {en.receipt.voided}
-          {arabic && ` · ${ar.receipt.voided}`}
+          {arabic && ` · ${arReceipt.voided}`}
         </div>
       )}
     </div>
@@ -802,7 +802,7 @@ function StatementBody({ s }: { s: StatementModel }) {
           <div className="text-[22px] font-bold">{en.receipt.statement}</div>
           {arabic && (
             <div className="text-[20px] font-bold" dir="rtl" lang="ar">
-              {ar.receipt.statement}
+              {arReceipt.statement}
             </div>
           )}
           <div className="mt-2">
@@ -867,7 +867,7 @@ function StatementBody({ s }: { s: StatementModel }) {
                   <>
                     {' · '}
                     <span dir="rtl" lang="ar">
-                      {ar.receipt.entryKind[e.kind]}
+                      {arReceipt.entryKind[e.kind]}
                     </span>
                   </>
                 )}{' '}

@@ -1,6 +1,5 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import ar from './ar'
 import en from './en'
 
 export type Language = 'en' | 'ar'
@@ -27,7 +26,8 @@ export function applyDocumentLanguage(lang: Language) {
 }
 
 void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, ar: { translation: ar } },
+  // Only English is bundled; Arabic loads when chosen (it would add ~70 KB to every page load).
+  resources: { en: { translation: en } },
   lng: initialLanguage(),
   fallbackLng: 'en',
   interpolation: { escapeValue: false }, // React already escapes output
@@ -36,10 +36,19 @@ void i18n.use(initReactI18next).init({
 
 applyDocumentLanguage(i18n.language as Language)
 
+/** Loads the Arabic screen translation the first time it is needed. */
+async function loadLanguage(lang: Language) {
+  if (lang === 'ar' && !i18n.hasResourceBundle('ar', 'translation')) {
+    const { default: ar } = await import('./ar')
+    i18n.addResourceBundle('ar', 'translation', ar)
+  }
+}
+if (i18n.language === 'ar') void loadLanguage('ar').then(() => i18n.changeLanguage('ar'))
+
 export function setLanguage(lang: Language) {
   localStorage.setItem(STORAGE_KEY, lang)
-  void i18n.changeLanguage(lang)
   applyDocumentLanguage(lang)
+  void loadLanguage(lang).then(() => i18n.changeLanguage(lang))
 }
 
 export default i18n
