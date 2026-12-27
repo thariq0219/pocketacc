@@ -358,3 +358,11 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 - `app.device_limit(business)`: the current subscription's `max_devices`.
 - `register_device` locks the business row, counts active devices and refuses with `device_limit_reached` (detail `used/limit`) once the limit is reached. A revoked device frees its place. Lowering the limit never revokes a device.
 - `my_subscription` also returns `max_devices` and `devices_used`.
+
+## Restaurant edition (migration 40)
+- `businesses.edition` also accepts `restaurant` (`admin_set_edition`, `admin_create_business`).
+- Menu options: `modifier_groups` (name, `min_select`..`max_select`), `modifier_options` (name, `price_delta` ≥ 0), `product_modifier_groups` (which groups a product offers, in order). Written only through `save_modifier_group(p)` (the full option list: options left out are deactivated, never deleted) and `set_product_modifier_groups(business, product, groups[])`; both need `product.write`.
+- Kitchen: `kitchen_stations` (unique active name), `categories.kitchen_station_id` (a category's items print there; none = no kitchen ticket), `kitchen_printers` (host, port, paper width, copies per station and branch). Written through `save_kitchen_station(p)` with `settings.print` or `business.settings`.
+- `sales.order_type` (`takeaway`, `dine_in`, `car`), `order_number` (≤ 12, set by the till), `order_ref` (≤ 60: car or customer details). `sale_items.modifiers` (snapshot: id, names, price) and `note` (≤ 140, for the kitchen).
+- `resolve_sale_lines`: a line's `modifiers` (option ids) must be active options of the product's groups, and each group's count must be within its range (`invalid_modifiers`, `modifiers_out_of_range`). Offline sales accept options changed since. The option prices are added to the catalog price on the server, so a client price below it needs `sale.discount`. The option names are appended to the line name, so receipts, invoices and returns show them without changes.
+- All five tables: RLS, members read, no direct writes.
