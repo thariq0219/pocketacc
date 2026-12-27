@@ -60,7 +60,7 @@ There is deliberately no UI or API path to grant platform admin: it can only be 
 | Secret | `SUPABASE_ACCESS_TOKEN` | Supabase → Account → Access Tokens |
 | Secret | `SUPABASE_DB_PASSWORD` | the database password |
 | Secret | `SUPABASE_DB_URL` | Supabase → Connect → **Session pooler** URI (IPv4) for backups |
-| Variable | `BACKUP_AGE_PUBLIC_KEY` | `age1…` public key (§4) |
+| Secret | `BACKUP_AGE_PUBLIC_KEY` | `age1…` public key (§4) |
 
 Pages: **Settings → Pages → Source: GitHub Actions**.
 
@@ -72,7 +72,7 @@ Pages: **Settings → Pages → Source: GitHub Actions**.
 
 ## 4. Backups (required before the first real customer)
 1. Install `age` (`winget install FiloSottile.age`) and run `age-keygen -o pocketacc-backup.key`.
-2. Put the printed **public** key (`age1…`) in the `BACKUP_AGE_PUBLIC_KEY` variable. Store `pocketacc-backup.key` **offline** (USB drive + password manager). Without it, backups cannot be restored. Never commit it.
+2. Put the printed **public** key (`age1…`) in the `BACKUP_AGE_PUBLIC_KEY` secret (a secret, so it is masked in logs). Only the `age1…` line: never the `AGE-SECRET-KEY-…` line. Store `pocketacc-backup.key` **offline** (USB drive + password manager). Without it, backups cannot be restored. Never commit it.
 3. Add the `SUPABASE_DB_URL` secret. Then run **Actions → Scheduled → Run workflow** once and confirm an artifact appears.
 4. Artifacts stay for 30 days. In a public repo, signed-in GitHub users can download them, which is why encryption is mandatory. Off-vendor storage (Cloudflare R2) is the next step ([BACKUP_RECOVERY.md](BACKUP_RECOVERY.md)).
 

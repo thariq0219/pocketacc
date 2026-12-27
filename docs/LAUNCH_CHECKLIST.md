@@ -20,7 +20,7 @@ Status on 2026-12-27. ✅ means done, with automated evidence. 🟨 means built 
 | 14 | CI/CD works | ✅ | `ci.yml` (format, lint, types, tests, DB tests, gitleaks, build) gates `develop`; `deploy.yml` publishes `main` to Cloudflare. Database migrations are pushed by hand (docs/DEPLOYMENT.md) |
 | 15 | Automated tests pass | ✅ | Last run: web 247 tests, database 227 tests (1 skipped: the opt-in 10k import benchmark). Domain branch coverage 90.4% |
 | 16 | Security checks pass | ✅ | docs/SECURITY_REVIEW.md: no open critical or high findings. Weekly ZAP scan (`zap.yml`), CodeQL (`codeql.yml`), gitleaks in CI |
-| 17 | Backup restoration is tested | ⬜ | **Blocker.** The nightly backup job fails because it is not configured. **Owner:** set secret `SUPABASE_DB_URL` and variable `BACKUP_AGE_PUBLIC_KEY`, then do one restore drill (docs/BACKUP_RECOVERY.md §4) and record it in `docs/restore-log.md`. On Supabase Pro, daily backups are also included |
+| 17 | Backup restoration is tested | ⬜ | **Blocker.** The nightly backup job fails because it is not configured. **Owner:** set secrets `SUPABASE_DB_URL` and `BACKUP_AGE_PUBLIC_KEY`, then do one restore drill (docs/BACKUP_RECOVERY.md §4) and record it in `docs/restore-log.md`. On Supabase Pro, daily backups are also included |
 | 18 | Monitoring works | ✅ | `monitor.yml` every 30 minutes checks the website, guide, app, security headers, database health and certificate expiry. A failure emails the owner. docs/MONITORING.md |
 | 19 | Documentation is complete | 🟨 | Architecture, security, database, offline, tax, deployment and testing docs in `docs/`. User guide published at pocketacc.app/guide (English). Arabic guide to follow when the Arabic screens are switched on |
 

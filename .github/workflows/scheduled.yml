@@ -33,14 +33,20 @@ jobs:
     env:
       # Session pooler URI from Supabase → Connect (IPv4; the direct host is IPv6-only on Free).
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      # age public key (age1...). The private key stays offline with the owner.
-      BACKUP_AGE_PUBLIC_KEY: ${{ vars.BACKUP_AGE_PUBLIC_KEY }}
+      # age public key (age1...). The private key stays offline with the owner. Held as a secret, not a
+      # variable, so it is masked in logs: a private key pasted by mistake is never printed.
+      BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
     steps:
       - name: Check configuration
         run: |
           if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_AGE_PUBLIC_KEY" ]; then
-            echo "::error::Backup not configured: set secret SUPABASE_DB_URL and variable BACKUP_AGE_PUBLIC_KEY"; exit 1
+            echo "::error::Backup not configured: set secrets SUPABASE_DB_URL and BACKUP_AGE_PUBLIC_KEY"; exit 1
           fi
+          case "$BACKUP_AGE_PUBLIC_KEY" in
+            *SECRET*) echo "::error::BACKUP_AGE_PUBLIC_KEY holds a PRIVATE key. Delete the secret, make a new key and store only the age1... public key"; exit 1 ;;
+            age1*) ;;
+            *) echo "::error::BACKUP_AGE_PUBLIC_KEY must be only the age1... public key"; exit 1 ;;
+          esac
       - name: Dump (pg_dump 17, custom format)
         run: |
           docker run --rm -e PGURL="$SUPABASE_DB_URL" -v "$PWD:/out" postgres:17 \
