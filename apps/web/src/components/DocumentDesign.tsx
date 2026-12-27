@@ -10,6 +10,7 @@ import { squareIcon } from '../lib/appIcon'
 import { qrDataUrl } from '../lib/pdf'
 import { ROOT_DOMAIN } from '../lib/tenantHost'
 import { useErrorText } from './hooks'
+import { FitToWidth } from './FitToWidth'
 import { InvoiceLayoutEditor } from './InvoiceLayoutEditor'
 import { A4Invoice } from './Receipt'
 import { Alert, Button, Card, Checkbox, Modal, TextArea } from './ui'
@@ -359,10 +360,15 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
               {t('settings.previewFull')}
             </Button>
           </div>
-          {/* Scaled to fit; scrolls so the end of the page (terms, signatures) can be seen too. */}
-          <div dir="ltr" className="h-[70vh] max-h-[720px] overflow-y-auto rounded-lg bg-slate-100 p-3" aria-hidden="true">
-            <div className="h-0 w-[186mm] scale-[0.45]" style={{ transformOrigin: '0 0' }}>
-              <A4Invoice r={preview} />
+          {/* Scaled to the panel's width; a long invoice scrolls inside the panel. */}
+          <div dir="ltr" className="max-h-[80vh] overflow-y-auto rounded-lg bg-slate-100 p-3" aria-hidden="true">
+            <div className="bg-white shadow-sm">
+              <FitToWidth>
+                {/* The printed page: A4 width with the same 12 mm margin as on paper. */}
+                <div className="w-[210mm] p-[12mm]">
+                  <A4Invoice r={preview} />
+                </div>
+              </FitToWidth>
             </div>
           </div>
         </div>
@@ -370,7 +376,7 @@ export function DocumentDesignCard({ profile }: { profile: BusinessProfile }) {
       <Modal open={fullPreview} title={t('settings.previewTitle')} onClose={() => setFullPreview(false)} wide>
         <p className="text-sm text-slate-600">{t('settings.previewHelp')}</p>
         <div dir="ltr" className="max-h-[75vh] overflow-auto rounded-lg bg-slate-100 p-3">
-          <div className="mx-auto w-[186mm] bg-white shadow">
+          <div className="mx-auto w-[210mm] bg-white p-[12mm] shadow">
             <A4Invoice r={preview} />
           </div>
         </div>
