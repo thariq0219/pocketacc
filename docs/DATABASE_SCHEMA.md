@@ -344,3 +344,6 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 ## Function privileges (migration 36)
 - Every function in `app` has `execute` revoked from PUBLIC and anon. A per-schema `alter default privileges … revoke` has no effect, so this is done per function. RLS policies and column defaults call helpers that keep an explicit grant to `authenticated`. Trigger functions and helpers called inside security definer RPCs run as the owner and need no grant.
 - Rule for new migrations: every new function revokes execute from public (and anon) and grants only what is needed. `security-invariants.test.ts` fails otherwise.
+
+## Simple accounts reads (migration 37)
+- `grant select on daily_sales, expense_categories to authenticated`. The screens read them directly; their RLS policies (from migration 27) decide which rows are returned.

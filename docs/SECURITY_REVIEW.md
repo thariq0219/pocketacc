@@ -21,6 +21,7 @@ Status: **in progress**, started 2026-12-27. This file becomes the production re
 | F3 | The production CSP still allowed the local development database (`http://127.0.0.1:54321`, `ws://localhost:*`). | Low | Fixed: a build for a hosted project removes them. |
 | F4 | The marketing site (`pocketacc.app`) has an inline script and no CSP of its own. It has no sign-in, forms or user data. | Low | Open: move the script to a file, then add a CSP. |
 | F5 | The device limit is shown in the admin console but not enforced; the user and branch limits are enforced. | Low (business rule) | Open: decide with the owner. |
+| F7 | `daily_sales` and `expense_categories` had read policies but no SELECT grant, so the Simple accounts screens could not read them ("permission denied"). It was a missing grant, not a leak. The mock-based web tests could not catch it. | High (feature broken) | Fixed in migration 37. `security-invariants.test.ts` now fails for any table with a read policy that signed-in users cannot read, and a DB test reads both tables the way the screens do. |
 | F6 | Supabase Free has no point-in-time recovery. The encrypted `pg_dump` backup workflow exists, but no restore has been rehearsed. | Medium (availability) | Open: restore drill (section 4). |
 
 ## 3. Controls verified

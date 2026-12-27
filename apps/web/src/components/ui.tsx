@@ -108,10 +108,17 @@ export function TextField({
   )
 }
 
-export function SelectField({ label, error, optional, children, ...rest }: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
+export function SelectField({
+  label,
+  error,
+  hint,
+  optional,
+  children,
+  ...rest
+}: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
   const id = useId()
   return (
-    <FieldWrapper id={id} label={label} error={error} optional={optional}>
+    <FieldWrapper id={id} label={label} error={error} hint={hint} optional={optional}>
       <select id={id} className={inputClass(error)} aria-invalid={Boolean(error) || undefined} {...rest}>
         {children}
       </select>

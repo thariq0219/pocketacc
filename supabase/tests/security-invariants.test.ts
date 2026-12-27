@@ -95,6 +95,17 @@ describe('security invariants', () => {
     expect(missing).toEqual([])
   })
 
+  it('every table with a read policy for signed-in users can actually be read by them (table or column grant)', async () => {
+    expect(
+      await list(`select distinct c.relname x from pg_policies p
+                    join pg_class c on c.relname = p.tablename
+                    join pg_namespace n on n.oid = c.relnamespace and n.nspname = p.schemaname
+                   where p.schemaname = 'public' and p.cmd in ('SELECT', 'ALL')
+                     and ('authenticated' = any(p.roles) or 'public' = any(p.roles))
+                     and not has_any_column_privilege('authenticated', c.oid, 'select')`),
+    ).toEqual([])
+  })
+
   it('internal write helpers cannot be called by a signed-in user directly', async () => {
     for (const f of [
       'start_trial',

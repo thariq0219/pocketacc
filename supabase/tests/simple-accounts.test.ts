@@ -194,6 +194,22 @@ describe('simple accounts', () => {
     expect(await daily({ business_date: yesterday, version: 2 })).toEqual({ id: null, version: null })
   })
 
+  it('the screens read daily totals and categories directly, only for their own business', async () => {
+    const read = (user: string, sql: string, params: unknown[]) =>
+      asUser(db, user, async (tx) => (await tx.query<Record<string, unknown>>(sql, params)).rows)
+    const day = (await db.query<{ d: string }>('select (app.business_today($1) - 3)::text d', [biz])).rows[0].d
+    await daily({ business_date: day, cash: '15.000' })
+    const days = await read(owner, 'select business_date, total from public.daily_sales where business_id = $1', [biz])
+    expect(days.length).toBeGreaterThan(0)
+    const cats = await read(owner, 'select code from public.expense_categories where business_id is null or business_id = $1', [
+      biz,
+    ])
+    expect(cats.map((c) => c.code)).toContain('rent')
+
+    const outsider = await createUser(db)
+    expect(await read(outsider, 'select 1 from public.daily_sales where business_id = $1', [biz])).toEqual([])
+  })
+
   it('profit and loss: sales less cost of sales less expenses by category', async () => {
     const pl = await as<{ summary: Record<string, unknown> }>(owner, 'business_report', {
       p_business: biz,

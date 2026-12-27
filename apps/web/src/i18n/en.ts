@@ -1276,6 +1276,8 @@ const en = {
     invoiceNo: 'Their invoice number',
     category: 'Category',
     chooseCategory: 'Choose…',
+    categoryHint:
+      'What the money was for. Goods you resell count as cost of sales; rent, salaries, utilities and the like are expenses. Profit and loss is grouped by these.',
     description: 'Description',
     net: 'Amount excl. VAT',
     amount: 'Amount',

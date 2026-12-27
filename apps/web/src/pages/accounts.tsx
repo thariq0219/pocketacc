@@ -771,7 +771,12 @@ function BillModal({
           <span>{t('bills.total')}</span>
           <MoneyText value={sum(net, vatRegistered ? vat : '')} />
         </div>
-        <SelectField label={t('bills.category')} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+        <SelectField
+          label={t('bills.category')}
+          hint={t('bills.categoryHint')}
+          value={categoryId}
+          onChange={(e) => setCategoryId(e.target.value)}
+        >
           <option value="">{t('bills.chooseCategory')}</option>
           <CategoryOptions categories={categories} />
         </SelectField>
