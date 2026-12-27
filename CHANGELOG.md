@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+### Fixed
+- Sign-up and other account errors from the server no longer say "Cannot reach the server": a server error now says to try again in a few minutes, and a confirmation email that could not be sent says so.
+
 ### Added
 - Offline (no migration): the device refreshes its product copy and recent sales by itself as soon as the internet returns (and keeps them fresh while online). The POS shows when products were last updated with a **Sync products** button. The newest 200 sales and credit notes are kept on the device for the signed-in user (and the newest 100 proformas and 100 purchases), so the Sales, Proformas and Purchases lists and their pages open without internet for viewing and reprinting (returns and voids still need a connection). The copy is wiped on sign-out.
 - Own invoice layout (migration 42): Settings › Document design › **Use my own layout** lets a shop arrange its A4 invoices, credit notes and proformas: the top of the page (logo beside the name, everything centred, or logo on top), logo and text size, which of its details print (legal name, address, mobile, CR number), the item table columns (line number, item code, unit price, discount, net, VAT) and the sections after the totals in any order: terms, footer, signature lines and up to four text blocks (for example bank details), in English and Arabic. The chosen design still gives the colours and lines, and the live preview shows the result. Tax invoices always keep the VAT columns. Shops that do not turn it on print as before.

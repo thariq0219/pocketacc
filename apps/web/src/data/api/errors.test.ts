@@ -21,3 +21,14 @@ describe('toAppError', () => {
     expect(toAppError({ message: 'relation "x" does not exist' }).key).toBe('generic')
   })
 })
+
+describe('auth server errors', () => {
+  it('tells a server error and a failed email apart from no connection', () => {
+    const retry = (status: number, message = 'x') =>
+      Object.assign(new Error(message), { name: 'AuthRetryableFetchError', status })
+    expect(toAppError(retry(0, 'Failed to fetch')).key).toBe('network')
+    expect(toAppError(retry(500, '{}')).key).toBe('server_error')
+    expect(toAppError(retry(500, 'Error sending confirmation email')).key).toBe('email_send_failed')
+    expect(toAppError({ message: 'Error sending recovery email' }).key).toBe('email_send_failed')
+  })
+})

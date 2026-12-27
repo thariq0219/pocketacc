@@ -1516,6 +1516,10 @@ const en = {
     price_required: 'Enter a price for this item.',
     generic: 'Something went wrong. Please try again.',
     network: 'Cannot reach the server. Check your internet connection.',
+    server_error:
+      'The server could not finish this right now. Please try again in a few minutes. If it keeps happening, contact PocketAcc.',
+    email_send_failed:
+      'Your account could not be created because the confirmation email could not be sent. Please try again later, or ask the business owner to contact PocketAcc.',
     invalid_credentials: 'Email or password is incorrect.',
     email_not_confirmed: 'Please confirm your email address first.',
     weak_password: 'Password is too weak. Use at least 10 characters with letters and numbers.',
