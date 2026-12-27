@@ -42,7 +42,7 @@ jobs:
           if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_AGE_PUBLIC_KEY" ]; then
             echo "::error::Backup not configured: set secrets SUPABASE_DB_URL and BACKUP_AGE_PUBLIC_KEY"; exit 1
           fi
-          case "$BACKUP_AGE_PUBLIC_KEY" in
+          case "$(printf '%s' "$BACKUP_AGE_PUBLIC_KEY" | tr -d '[:space:]')" in
             *SECRET*) echo "::error::BACKUP_AGE_PUBLIC_KEY holds a PRIVATE key. Delete the secret, make a new key and store only the age1... public key"; exit 1 ;;
             age1*) ;;
             *) echo "::error::BACKUP_AGE_PUBLIC_KEY must be only the age1... public key"; exit 1 ;;
@@ -62,7 +62,7 @@ jobs:
           curl -fsSL -o age.tgz https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
           echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tgz" | sha256sum -c -
           tar xzf age.tgz && export PATH="$PWD/age:$PATH" && rm age.tgz
-          age -r "$BACKUP_AGE_PUBLIC_KEY" -o "pocketacc-$(date -u +%Y%m%dT%H%MZ).dump.age" pocketacc.dump
+          age -r "$(printf '%s' "$BACKUP_AGE_PUBLIC_KEY" | tr -d '[:space:]')" -o "pocketacc-$(date -u +%Y%m%dT%H%MZ).dump.age" pocketacc.dump
           shred -u pocketacc.dump
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
