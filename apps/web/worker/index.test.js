@@ -113,7 +113,7 @@ describe('marketing site policy', () => {
 
 describe('user guide', () => {
   it('pocketacc.app/guide serves the guide page with the site policy', async () => {
-    const files = { '/site/guide.html': '<html><head></head><body>guide</body></html>' }
+    const files = { '/site/guide': '<html><head></head><body>guide</body></html>' }
     for (const path of ['/guide', '/guide/']) {
       const res = await worker.fetch(new Request(`https://pocketacc.app${path}`), env(files))
       expect(res.status).toBe(200)

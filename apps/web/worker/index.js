@@ -177,7 +177,8 @@ async function route(request, env) {
       return env.ASSETS.fetch(new Request(new URL('/site/', url), request))
     }
     if (url.pathname === '/guide' || url.pathname === '/guide/') {
-      return env.ASSETS.fetch(new Request(new URL('/site/guide.html', url), request))
+      // Cloudflare serves guide.html at /site/guide (asking for the .html name answers with a redirect).
+      return env.ASSETS.fetch(new Request(new URL('/site/guide', url), request))
     }
     if (url.pathname === '/sw.js' || url.pathname === '/registerSW.js') {
       return new Response(url.pathname === '/sw.js' ? REMOVE_SW : '', {
