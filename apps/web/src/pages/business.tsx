@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AuthProvider'
 import { usePermissions } from '../app/business'
 import { AppLayout, AuthLayout } from '../app/layouts'
+import { SimpleHome } from './simpleHome'
 import { statusTone } from '../components/status'
 import { Alert, Badge, Button, Card, Checkbox, SelectField, Spinner, TextField } from '../components/ui'
 import { toAppError } from '../data/api/errors'
@@ -336,6 +337,8 @@ export function DashboardPage({ membership }: { membership: Membership }) {
   const [sub, setSub] = useState<Subscription | null>(null)
   const perms = usePermissions(membership.access === 'none' ? undefined : membership.business_id)
   const simple = membership.edition === 'simple'
+  const simpleHome =
+    simple && membership.access !== 'none' && !['pending_approval', 'rejected'].includes(membership.business_status)
   const canOverview = !simple && (perms.data ?? []).some((p) => p === 'report.sales' || p === 'sale.view_all')
   const shortcuts: (readonly [string, string])[] = simple
     ? [
@@ -388,23 +391,27 @@ export function DashboardPage({ membership }: { membership: Membership }) {
             })}
           </p>
         )}
-        <Card>
-          <h2 className="font-semibold">{name}</h2>
-          <p className="mt-2 text-sm text-slate-600">{t(simple ? 'dashboard.simpleHelp' : 'dashboard.comingSoon')}</p>
-          {membership.access !== 'none' && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {shortcuts.map(([to, key]) => (
-                <Link
-                  key={to}
-                  to={to}
-                  className="min-h-11 content-center rounded-lg bg-brand-50 px-4 text-sm font-semibold text-brand-800 hover:bg-brand-100"
-                >
-                  {t(key)}
-                </Link>
-              ))}
-            </div>
-          )}
-        </Card>
+        {simpleHome ? (
+          <SimpleHome />
+        ) : (
+          <Card>
+            <h2 className="font-semibold">{name}</h2>
+            <p className="mt-2 text-sm text-slate-600">{t(simple ? 'dashboard.simpleHelp' : 'dashboard.comingSoon')}</p>
+            {membership.access !== 'none' && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {shortcuts.map(([to, key]) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    className="min-h-11 content-center rounded-lg bg-brand-50 px-4 text-sm font-semibold text-brand-800 hover:bg-brand-100"
+                  >
+                    {t(key)}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
       </div>
     </AppLayout>
   )

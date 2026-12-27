@@ -226,3 +226,37 @@ describe('bills', () => {
     )
   })
 })
+
+describe('opened from the home screen', () => {
+  const at = (url: string, page: React.ReactNode) =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[url]}>{page}</MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+  it('a day link opens that day; the arrows move a day, never past today', async () => {
+    const user = userEvent.setup()
+    at('/daily-sales?date=2026-12-20', <DailySalesPage />)
+    const date = await screen.findByLabelText('Day')
+    expect(date).toHaveValue('2026-12-20')
+    await waitFor(() => expect(state.api.dailySales).toHaveBeenCalledWith('biz', '2026-12-20', '2026-12-20', 'br1'))
+    await user.click(screen.getByRole('button', { name: 'Previous day' }))
+    expect(screen.getByLabelText('Day')).toHaveValue('2026-12-19')
+    await user.click(screen.getByRole('button', { name: 'Next day' }))
+    await user.click(screen.getByRole('button', { name: 'Next day' }))
+    expect(screen.getByLabelText('Day')).toHaveValue('2026-12-21')
+  })
+
+  it('a future or broken date falls back to today', async () => {
+    at('/daily-sales?date=2999-01-01', <DailySalesPage />)
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Muscat' }).format(new Date())
+    expect(await screen.findByLabelText('Day')).toHaveValue(today)
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled()
+  })
+
+  it('"Add a bill" opens the bill form straight away', async () => {
+    at('/bills?add=1', <BillsPage />)
+    expect(await screen.findByRole('heading', { name: 'Record a bill' })).toBeInTheDocument()
+  })
+})

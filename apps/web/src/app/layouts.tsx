@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ARABIC_UI, setLanguage, type Language } from '../i18n'
 import { useState } from 'react'
 import { Modal } from '../components/ui'
@@ -13,6 +13,7 @@ import { SyncBadge } from '../components/OfflineSync'
 import { useQuery } from '@tanstack/react-query'
 import { salesService } from '../data/api/sales'
 import type { HostBusiness } from '../data/api/public'
+import { splitForPhone, type NavItem } from '../lib/phoneNav'
 
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
@@ -149,7 +150,7 @@ function HostMark({ business, name }: { business: HostBusiness; name: string }) 
 }
 
 /** Main sections, shown only for an approved business and only what the role may use (UI only; RLS enforces). */
-function BusinessNav() {
+function useNavItems(): { items: NavItem[]; simple: boolean } | null {
   const { t } = useTranslation()
   const { active } = useAuth()
   const usable = active && active.access !== 'none' && !['pending_approval', 'rejected'].includes(active.business_status)
@@ -179,7 +180,29 @@ function BusinessNav() {
       show: has('business.settings', 'settings.print', 'settings.numbering'),
       end: false,
     },
-  ].filter((i) => i.show)
+  ]
+    .filter((i) => i.show)
+    .map(({ to, label, end }) => ({ to, label, end }))
+  return { items, simple: !full }
+}
+
+const PHONE_QUERY = '(max-width: 767px)'
+/** True on a phone-sized screen (follows rotation and resizing). */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof matchMedia === 'undefined') return () => undefined
+      const q = matchMedia(PHONE_QUERY)
+      q.addEventListener('change', onChange)
+      return () => q.removeEventListener('change', onChange)
+    },
+    () => typeof matchMedia !== 'undefined' && matchMedia(PHONE_QUERY).matches,
+    () => false,
+  )
+}
+
+function BusinessNav({ items }: { items: NavItem[] }) {
+  const { t } = useTranslation()
   return (
     <nav className="border-t border-slate-100" aria-label={t('nav.main')}>
       <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4">
@@ -202,6 +225,70 @@ function BusinessNav() {
   )
 }
 
+/** Phones: the few screens used every day along the bottom; the rest, and account options, under More. */
+function PhoneTabs({ tabs, more, extra }: { tabs: NavItem[]; more: NavItem[]; extra: ReactNode }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const inMore = more.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
+  const tab = (active: boolean) =>
+    `flex min-h-14 flex-1 flex-col items-center justify-center px-1 text-xs font-semibold ${
+      active ? 'text-brand-800' : 'text-slate-500'
+    }`
+  return (
+    <>
+      <nav
+        className="no-print fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]"
+        aria-label={t('nav.main')}
+      >
+        <div className="flex">
+          {tabs.map((i) => (
+            <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => tab(isActive)}>
+              {({ isActive }) => (
+                <>
+                  <span aria-hidden className={`mb-1 h-1 w-8 rounded-full ${isActive ? 'bg-brand-700' : 'bg-transparent'}`} />
+                  {i.label}
+                </>
+              )}
+            </NavLink>
+          ))}
+          <button type="button" className={tab(inMore)} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+            <span aria-hidden className={`mb-1 h-1 w-8 rounded-full ${inMore ? 'bg-brand-700' : 'bg-transparent'}`} />
+            {t('nav.more')}
+          </button>
+        </div>
+      </nav>
+      <Modal open={open} title={t('nav.more')} onClose={() => setOpen(false)}>
+        {more.length > 0 && (
+          <div className="grid grid-cols-2 gap-2">
+            {more.map((i) => (
+              <NavLink
+                key={i.to}
+                to={i.to}
+                end={i.end}
+                onClick={() => setOpen(false)}
+                className="flex min-h-12 items-center rounded-lg bg-slate-50 px-3 text-sm font-semibold text-slate-800 ring-1 ring-slate-200"
+              >
+                {i.label}
+              </NavLink>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-1 border-t border-slate-100 pt-3">{extra}</div>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="min-h-11 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-on-brand hover:bg-brand-800"
+          >
+            {t('common.close')}
+          </button>
+        </div>
+      </Modal>
+    </>
+  )
+}
+
 /** The business's own logo next to its name (nothing while loading or when none is set). */
 function BusinessMark({ businessId }: { businessId: string }) {
   const { logo } = useBusinessLogo(businessId)
@@ -213,6 +300,44 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation()
   const { active, memberships, profile, signOut } = useAuth()
   const name = active ? (i18n.language === 'ar' && active.name_ar) || active.name_en : null
+  const nav = useNavItems()
+  const phone = usePhone() && nav !== null
+  const split = nav ? splitForPhone(nav.items, nav.simple) : null
+
+  // Account options: in the header on larger screens, under More on a phone.
+  const accountLinks = (
+    <>
+      {profile?.is_platform_admin && (
+        <Link
+          to="/admin"
+          className="min-h-11 content-center rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
+        >
+          {t('admin.title')}
+        </Link>
+      )}
+      {memberships.length > 1 && (
+        <Link
+          to="/select-business"
+          className="min-h-11 content-center rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
+        >
+          {t('business.switch')}
+        </Link>
+      )}
+    </>
+  )
+  const accountButtons = (
+    <>
+      <AppearanceButton />
+      <LanguageToggle />
+      <button
+        type="button"
+        onClick={() => void signOut()}
+        className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
+      >
+        {t('common.signOut')}
+      </button>
+    </>
+  )
 
   return (
     <div className="min-h-dvh">
@@ -226,38 +351,27 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Link>
           </div>
           <nav className="flex flex-wrap items-center justify-end gap-1">
-            {profile?.is_platform_admin && (
-              <Link
-                to="/admin"
-                className="min-h-11 content-center rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
-              >
-                {t('admin.title')}
-              </Link>
-            )}
-            {memberships.length > 1 && (
-              <Link
-                to="/select-business"
-                className="min-h-11 content-center rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
-              >
-                {t('business.switch')}
-              </Link>
-            )}
+            {!phone && accountLinks}
             {active && <SyncBadge businessId={active.business_id} />}
             <ScreenLockButton />
-            <AppearanceButton />
-            <LanguageToggle />
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"
-            >
-              {t('common.signOut')}
-            </button>
+            {!phone && accountButtons}
           </nav>
         </div>
-        <BusinessNav />
+        {nav && !phone && <BusinessNav items={nav.items} />}
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      {phone && split && (
+        <PhoneTabs
+          tabs={split.tabs}
+          more={split.more}
+          extra={
+            <>
+              {accountLinks}
+              {accountButtons}
+            </>
+          }
+        />
+      )}
+      <main className={`mx-auto max-w-6xl px-4 py-6 ${phone ? 'pb-24' : ''}`}>
         <SubscriptionBanner />
         {children}
       </main>

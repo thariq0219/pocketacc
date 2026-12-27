@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { useBranches, useBusiness, useBusinessProfile, useLocalName, useSuppliers } from '../app/business'
 import { AppLayout } from '../app/layouts'
 import { useErrorText } from '../components/hooks'
@@ -31,13 +32,12 @@ import {
   type ExpenseCategory,
 } from '../data/api/accounts'
 import { Money, normalizeDigits } from '../domain/money'
+import { addDays, isDate, monthStart, todayLocal } from '../lib/localDate'
 
 const AMOUNT = /^\d+(\.\d{1,3})?$/
 const clean = (v: string) => normalizeDigits(v).replace(/[^\d.]/g, '')
 const amount = (v: string) => (v === '' ? '0' : v.replace(/\.$/, ''))
 const validAmount = (v: string) => AMOUNT.test(amount(v))
-const todayLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Muscat' }).format(new Date())
-const monthStart = (d: string) => `${d.slice(0, 8)}01`
 const sum = (...v: string[]) => v.reduce((s, x) => s.plus(validAmount(x) ? amount(x) : '0'), Money.zero()).toString()
 const METHODS: BillMethod[] = ['cash', 'card', 'bank_transfer', 'cheque']
 
@@ -61,7 +61,11 @@ export function DailySalesPage() {
   const branches = useMyBranches()
   const [branch, setBranch] = useState('')
   const branchId = branch || branches[0]?.id || ''
-  const [date, setDate] = useState(todayLocal)
+  const [params, setParams] = useSearchParams()
+  const today = todayLocal()
+  const asked = params.get('date')
+  const date = isDate(asked) && asked <= today ? asked : today
+  const setDate = (d: string) => setParams(d && d !== today ? { date: d } : {}, { replace: true })
   const [to, setTo] = useState(todayLocal)
   const [from, setFrom] = useState(() => monthStart(todayLocal()))
 
@@ -101,13 +105,32 @@ export function DailySalesPage() {
                 ))}
               </SelectField>
             )}
-            <TextField
-              label={t('dailySales.date')}
-              type="date"
-              value={date}
-              max={todayLocal()}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <div className="flex items-end gap-2">
+              <Button variant="secondary" aria-label={t('dailySales.previousDay')} onClick={() => setDate(addDays(date, -1))}>
+                <span aria-hidden className="inline-block rtl:rotate-180">
+                  ‹
+                </span>
+              </Button>
+              <div className="min-w-0 flex-1">
+                <TextField
+                  label={t('dailySales.date')}
+                  type="date"
+                  value={date}
+                  max={today}
+                  onChange={(e) => isDate(e.target.value) && setDate(e.target.value)}
+                />
+              </div>
+              <Button
+                variant="secondary"
+                aria-label={t('dailySales.nextDay')}
+                disabled={date >= today}
+                onClick={() => setDate(addDays(date, 1))}
+              >
+                <span aria-hidden className="inline-block rtl:rotate-180">
+                  ›
+                </span>
+              </Button>
+            </div>
           </div>
           {!branchId ? (
             <Alert>{t('dailySales.noBranch')}</Alert>
@@ -142,58 +165,103 @@ export function DailySalesPage() {
           ) : rows.length === 0 ? (
             <EmptyState>{t('dailySales.empty')}</EmptyState>
           ) : (
-            <Table>
-              <thead>
-                <tr>
-                  <Th>{t('dailySales.date')}</Th>
-                  <Th end>{t('sales.method.cash')}</Th>
-                  <Th end>{t('sales.method.card')}</Th>
-                  <Th end>{t('sales.method.bank_transfer')}</Th>
-                  <Th end>{t('dailySales.credit')}</Th>
-                  <Th end>{t('dailySales.total')}</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <>
+              <ul className="space-y-2 sm:hidden" aria-label={t('dailySales.title')}>
                 {rows.map((r) => (
-                  <tr key={r.id}>
-                    <Td>
-                      <button
-                        type="button"
-                        className="min-h-11 font-medium text-brand-700 underline-offset-2 hover:underline"
-                        onClick={() => setDate(r.business_date)}
-                      >
-                        <span dir="ltr">{r.business_date}</span>
-                      </button>
-                    </Td>
-                    <Td end>
-                      <MoneyText value={r.cash} />
-                    </Td>
-                    <Td end>
-                      <MoneyText value={r.card} />
-                    </Td>
-                    <Td end>
-                      <MoneyText value={r.bank_transfer} />
-                    </Td>
-                    <Td end>
-                      <MoneyText value={r.credit} />
-                    </Td>
-                    <Td end className="font-semibold">
-                      <MoneyText value={r.total} />
-                    </Td>
-                  </tr>
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      onClick={() => setDate(r.business_date)}
+                      className={`w-full rounded-xl bg-white p-3 text-start ring-1 ${
+                        r.business_date === date ? 'ring-2 ring-brand-600' : 'ring-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-semibold" dir="ltr">
+                          {r.business_date}
+                        </span>
+                        <span className="font-bold">
+                          <MoneyText value={r.total} />
+                        </span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-600">
+                        {(['cash', 'card', 'bank_transfer'] as const).map(
+                          (k) =>
+                            !Money.of(r[k]).isZero() && (
+                              <span key={k}>
+                                {t(`sales.method.${k}`)} <MoneyText value={r[k]} />
+                              </span>
+                            ),
+                        )}
+                        {!Money.of(r.credit).isZero() && (
+                          <span>
+                            {t('dailySales.credit')} <MoneyText value={r.credit} />
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  </li>
                 ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-slate-300 font-semibold">
-                  <Td>{t('reports.total')}</Td>
-                  {(['cash', 'card', 'bank_transfer', 'credit', 'total'] as const).map((k) => (
-                    <Td key={k} end>
-                      <MoneyText value={total(k)} />
-                    </Td>
-                  ))}
-                </tr>
-              </tfoot>
-            </Table>
+                <li className="flex justify-between rounded-xl bg-slate-100 p-3 font-semibold">
+                  <span>{t('reports.total')}</span>
+                  <MoneyText value={total('total')} />
+                </li>
+              </ul>
+              <div className="hidden sm:block">
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>{t('dailySales.date')}</Th>
+                      <Th end>{t('sales.method.cash')}</Th>
+                      <Th end>{t('sales.method.card')}</Th>
+                      <Th end>{t('sales.method.bank_transfer')}</Th>
+                      <Th end>{t('dailySales.credit')}</Th>
+                      <Th end>{t('dailySales.total')}</Th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {rows.map((r) => (
+                      <tr key={r.id}>
+                        <Td>
+                          <button
+                            type="button"
+                            className="min-h-11 font-medium text-brand-700 underline-offset-2 hover:underline"
+                            onClick={() => setDate(r.business_date)}
+                          >
+                            <span dir="ltr">{r.business_date}</span>
+                          </button>
+                        </Td>
+                        <Td end>
+                          <MoneyText value={r.cash} />
+                        </Td>
+                        <Td end>
+                          <MoneyText value={r.card} />
+                        </Td>
+                        <Td end>
+                          <MoneyText value={r.bank_transfer} />
+                        </Td>
+                        <Td end>
+                          <MoneyText value={r.credit} />
+                        </Td>
+                        <Td end className="font-semibold">
+                          <MoneyText value={r.total} />
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-slate-300 font-semibold">
+                      <Td>{t('reports.total')}</Td>
+                      {(['cash', 'card', 'bank_transfer', 'credit', 'total'] as const).map((k) => (
+                        <Td key={k} end>
+                          <MoneyText value={total(k)} />
+                        </Td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                </Table>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -340,7 +408,13 @@ export function BillsPage() {
   const categories = useExpenseCategories(businessId)
   const [to, setTo] = useState(todayLocal)
   const [from, setFrom] = useState(() => monthStart(todayLocal()))
-  const [adding, setAdding] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const [addingState, setAdding] = useState(false)
+  const adding = addingState || params.get('add') === '1'
+  const closeAdd = () => {
+    setAdding(false)
+    if (params.has('add')) setParams({}, { replace: true })
+  }
   const [showCategories, setShowCategories] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -424,49 +498,29 @@ export function BillsPage() {
       ) : rows.length === 0 ? (
         <EmptyState>{t('bills.empty')}</EmptyState>
       ) : (
-        <Table>
-          <thead>
-            <tr>
-              <Th>{t('bills.date')}</Th>
-              <Th>{t('bills.supplier')}</Th>
-              <Th>{t('bills.category')}</Th>
-              <Th end>{t('bills.net')}</Th>
-              <Th end>{t('bills.vat')}</Th>
-              <Th end>{t('bills.total')}</Th>
-              <Th>{t('bills.paid')}</Th>
-              <Th />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
+        <>
+          <ul className="space-y-2 sm:hidden" aria-label={t('bills.title')}>
             {rows.map((b) => {
               const c = category(b.category_id)
               const cancelled = b.status === 'cancelled'
               return (
-                <tr key={b.id} className={cancelled ? 'text-slate-400 line-through' : undefined}>
-                  <Td>
-                    <div dir="ltr" className="text-start">
-                      {b.invoice_date}
+                <li key={b.id} className={`rounded-xl bg-white p-3 ring-1 ring-slate-200 ${cancelled ? 'text-slate-400' : ''}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className={`truncate font-semibold ${cancelled ? 'line-through' : ''}`}>
+                        {supplierName(b.supplier_id)}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        <span dir="ltr">{b.invoice_date}</span>
+                        {c && <> · {name(c.name_en, c.name_ar)}</>}
+                        {b.supplier_invoice_no && <> · #{b.supplier_invoice_no}</>}
+                      </div>
                     </div>
-                    {b.number && <Code>{b.number}</Code>}
-                  </Td>
-                  <Td>
-                    <div>{supplierName(b.supplier_id)}</div>
-                    {b.supplier_invoice_no && <div className="text-xs text-slate-500">#{b.supplier_invoice_no}</div>}
-                  </Td>
-                  <Td>
-                    <div>{c ? name(c.name_en, c.name_ar) : '—'}</div>
-                    {b.description && <div className="text-xs text-slate-500">{b.description}</div>}
-                  </Td>
-                  <Td end>
-                    <MoneyText value={b.subtotal} />
-                  </Td>
-                  <Td end>
-                    <MoneyText value={b.vat_total} />
-                  </Td>
-                  <Td end className="font-semibold">
-                    <MoneyText value={b.grand_total} />
-                  </Td>
-                  <Td>
+                    <span className={`shrink-0 font-bold ${cancelled ? 'line-through' : ''}`}>
+                      <MoneyText value={b.grand_total} />
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
                     {cancelled ? (
                       <Badge tone="red">{t('bills.cancelled')}</Badge>
                     ) : b.paid_method ? (
@@ -474,44 +528,111 @@ export function BillsPage() {
                     ) : (
                       <Badge tone="amber">{t('bills.unpaid')}</Badge>
                     )}
-                  </Td>
-                  <Td end>
                     {!cancelled && writable && (
                       <Button variant="secondary" disabled={voidBill.isPending} onClick={() => askVoid(b)}>
                         {t('bills.void')}
                       </Button>
                     )}
-                  </Td>
-                </tr>
+                  </div>
+                </li>
               )
             })}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 border-slate-300 font-semibold">
-              <Td>{t('reports.total')}</Td>
-              <Td />
-              <Td />
-              <Td end>
-                <MoneyText value={sum(...posted.map((b) => b.subtotal))} />
-              </Td>
-              <Td end>
-                <MoneyText value={sum(...posted.map((b) => b.vat_total))} />
-              </Td>
-              <Td end>
-                <MoneyText value={sum(...posted.map((b) => b.grand_total))} />
-              </Td>
-              <Td />
-              <Td />
-            </tr>
-          </tfoot>
-        </Table>
+            <li className="flex justify-between rounded-xl bg-slate-100 p-3 font-semibold">
+              <span>{t('reports.total')}</span>
+              <MoneyText value={sum(...posted.map((b) => b.grand_total))} />
+            </li>
+          </ul>
+          <div className="hidden sm:block">
+            <Table>
+              <thead>
+                <tr>
+                  <Th>{t('bills.date')}</Th>
+                  <Th>{t('bills.supplier')}</Th>
+                  <Th>{t('bills.category')}</Th>
+                  <Th end>{t('bills.net')}</Th>
+                  <Th end>{t('bills.vat')}</Th>
+                  <Th end>{t('bills.total')}</Th>
+                  <Th>{t('bills.paid')}</Th>
+                  <Th />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((b) => {
+                  const c = category(b.category_id)
+                  const cancelled = b.status === 'cancelled'
+                  return (
+                    <tr key={b.id} className={cancelled ? 'text-slate-400 line-through' : undefined}>
+                      <Td>
+                        <div dir="ltr" className="text-start">
+                          {b.invoice_date}
+                        </div>
+                        {b.number && <Code>{b.number}</Code>}
+                      </Td>
+                      <Td>
+                        <div>{supplierName(b.supplier_id)}</div>
+                        {b.supplier_invoice_no && <div className="text-xs text-slate-500">#{b.supplier_invoice_no}</div>}
+                      </Td>
+                      <Td>
+                        <div>{c ? name(c.name_en, c.name_ar) : '—'}</div>
+                        {b.description && <div className="text-xs text-slate-500">{b.description}</div>}
+                      </Td>
+                      <Td end>
+                        <MoneyText value={b.subtotal} />
+                      </Td>
+                      <Td end>
+                        <MoneyText value={b.vat_total} />
+                      </Td>
+                      <Td end className="font-semibold">
+                        <MoneyText value={b.grand_total} />
+                      </Td>
+                      <Td>
+                        {cancelled ? (
+                          <Badge tone="red">{t('bills.cancelled')}</Badge>
+                        ) : b.paid_method ? (
+                          <Badge tone="green">{t(`sales.method.${b.paid_method}`)}</Badge>
+                        ) : (
+                          <Badge tone="amber">{t('bills.unpaid')}</Badge>
+                        )}
+                      </Td>
+                      <Td end>
+                        {!cancelled && writable && (
+                          <Button variant="secondary" disabled={voidBill.isPending} onClick={() => askVoid(b)}>
+                            {t('bills.void')}
+                          </Button>
+                        )}
+                      </Td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-slate-300 font-semibold">
+                  <Td>{t('reports.total')}</Td>
+                  <Td />
+                  <Td />
+                  <Td end>
+                    <MoneyText value={sum(...posted.map((b) => b.subtotal))} />
+                  </Td>
+                  <Td end>
+                    <MoneyText value={sum(...posted.map((b) => b.vat_total))} />
+                  </Td>
+                  <Td end>
+                    <MoneyText value={sum(...posted.map((b) => b.grand_total))} />
+                  </Td>
+                  <Td />
+                  <Td />
+                </tr>
+              </tfoot>
+            </Table>
+          </div>
+        </>
       )}
       {adding && (
         <BillModal
           categories={(categories.data ?? []).filter((c) => c.is_active)}
-          onClose={() => setAdding(false)}
+          onClose={closeAdd}
           onSaved={(number) => {
-            setAdding(false)
+            closeAdd()
             setError('')
             setNotice(t('bills.saved', { number }))
           }}
@@ -628,34 +749,6 @@ function BillModal({
         </datalist>
         <div className="grid grid-cols-2 gap-3">
           <TextField
-            label={t('bills.date')}
-            type="date"
-            value={date}
-            max={todayLocal()}
-            onChange={(e) => setDate(e.target.value)}
-          />
-          <TextField
-            label={t('bills.invoiceNo')}
-            optional
-            ltr
-            value={invoiceNo}
-            maxLength={60}
-            onChange={(e) => setInvoiceNo(e.target.value)}
-          />
-        </div>
-        <SelectField label={t('bills.category')} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-          <option value="">{t('bills.chooseCategory')}</option>
-          <CategoryOptions categories={categories} />
-        </SelectField>
-        <TextField
-          label={t('bills.description')}
-          optional
-          value={description}
-          maxLength={300}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
             label={vatRegistered ? t('bills.net') : t('bills.amount')}
             inputMode="decimal"
             ltr
@@ -678,6 +771,10 @@ function BillModal({
           <span>{t('bills.total')}</span>
           <MoneyText value={sum(net, vatRegistered ? vat : '')} />
         </div>
+        <SelectField label={t('bills.category')} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+          <option value="">{t('bills.chooseCategory')}</option>
+          <CategoryOptions categories={categories} />
+        </SelectField>
         {branches.length > 1 && (
           <SelectField label={t('common.branch')} value={branchId} onChange={(e) => setBranch(e.target.value)}>
             {branches.map((b) => (
@@ -705,6 +802,30 @@ function BillModal({
             onChange={(e) => setReference(e.target.value)}
           />
         )}
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            label={t('bills.date')}
+            type="date"
+            value={date}
+            max={todayLocal()}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          <TextField
+            label={t('bills.invoiceNo')}
+            optional
+            ltr
+            value={invoiceNo}
+            maxLength={60}
+            onChange={(e) => setInvoiceNo(e.target.value)}
+          />
+        </div>
+        <TextField
+          label={t('bills.description')}
+          optional
+          value={description}
+          maxLength={300}
+          onChange={(e) => setDescription(e.target.value)}
+        />
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
