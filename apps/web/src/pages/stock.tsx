@@ -25,9 +25,10 @@ import {
   TextField,
   Th,
 } from '../components/ui'
-import { inventoryService, catalogService, type StockFilter } from '../data/api/catalog'
+import { inventoryService, catalogService, type Movement, type StockFilter } from '../data/api/catalog'
 import { parseDecimal } from '../domain/lines'
 import { Money } from '../domain/money'
+import { movementLink } from '../lib/movementLink'
 import { formatDate } from '../i18n/format'
 import type { Language } from '../i18n'
 
@@ -499,6 +500,7 @@ export function MovementsPage() {
                 <Th>{t('common.date')}</Th>
                 <Th>{t('stock.type')}</Th>
                 <Th>{t('stock.reference')}</Th>
+                <Th>{t('stock.by')}</Th>
                 {!branchId && <Th>{t('common.branch')}</Th>}
                 <Th end>{t('common.quantity')}</Th>
                 {singleBranch && <Th end>{t('stock.balanceAfter')}</Th>}
@@ -509,8 +511,14 @@ export function MovementsPage() {
               {moves.data?.items.map((m) => (
                 <tr key={m.id}>
                   <Td>{formatDate(m.at, i18n.language as Language)}</Td>
-                  <Td>{t(`stock.types.${m.type}`, { defaultValue: m.type })}</Td>
-                  <Td>{m.ref_number ? <Code>{m.ref_number}</Code> : <span className="text-slate-400">—</span>}</Td>
+                  <Td>
+                    {t(`stock.types.${m.type}`, { defaultValue: m.type })}
+                    {m.reason && <div className="text-xs text-slate-500">{m.reason}</div>}
+                  </Td>
+                  <Td>
+                    <MovementRef m={m} />
+                  </Td>
+                  <Td>{m.user_name ?? <span className="text-slate-400">—</span>}</Td>
                   {!branchId && <Td>{branchName(m.branch_id)}</Td>}
                   <Td end>
                     <span className={Money.of(m.quantity).isNegative() ? 'text-red-700' : 'text-emerald-700'}>
@@ -533,5 +541,18 @@ export function MovementsPage() {
         </>
       )}
     </AppLayout>
+  )
+}
+
+/** The document number, linked to its page (sale, purchase) when there is one. */
+function MovementRef({ m }: { m: Movement }) {
+  const label = m.ref_number ?? null
+  const to = movementLink(m)
+  if (!label) return <span className="text-slate-400">—</span>
+  if (!to) return <Code>{label}</Code>
+  return (
+    <Link to={to} className="font-medium text-brand-700 hover:underline">
+      <Code>{label}</Code>
+    </Link>
   )
 }

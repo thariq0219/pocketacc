@@ -62,6 +62,8 @@ function PurchasingNav() {
   if (can('purchase.receive') || can('purchase.write'))
     items.push({ to: '/purchases', label: t('purchasing.purchases'), end: true })
   if (can('purchase.write')) items.push({ to: '/purchases/orders', label: t('purchasing.orders'), end: false })
+  // Running costs (rent, salaries, utilities) are recorded as bills, not purchases.
+  if (can('purchase.write')) items.push({ to: '/bills', label: t('nav.bills'), end: false })
   if (can('supplier.write') || can('purchase.write')) items.push({ to: '/suppliers', label: t('suppliers.title'), end: false })
   return <SubNav items={items} />
 }

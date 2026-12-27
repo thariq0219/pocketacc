@@ -366,3 +366,6 @@ All of them are `SECURITY DEFINER`, set a fixed `search_path`, check membership,
 - `sales.order_type` (`takeaway`, `dine_in`, `car`), `order_number` (≤ 12, set by the till), `order_ref` (≤ 60: car or customer details). `sale_items.modifiers` (snapshot: id, names, price) and `note` (≤ 140, for the kitchen).
 - `resolve_sale_lines`: a line's `modifiers` (option ids) must be active options of the product's groups, and each group's count must be within its range (`invalid_modifiers`, `modifiers_out_of_range`). Offline sales accept options changed since. The option prices are added to the catalog price on the server, so a client price below it needs `sale.discount`. The option names are appended to the line name, so receipts, invoices and returns show them without changes.
 - All five tables: RLS, members read, no direct writes.
+
+## Stock movement links (migration 41)
+- `item_movements` also returns the invoice or credit note number for sale movements (`ref_table = 'sales'`), `ref_parent_id` (the purchase a supplier return belongs to) and `user_name` (who made the movement). The app links each reference to its sale or purchase page.

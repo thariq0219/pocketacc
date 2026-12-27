@@ -67,7 +67,7 @@ describe('phone layout', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Dashboard', 'Daily sales', 'Bills', 'Reports'])
+    ).toEqual(['Dashboard', 'Daily sales', 'Expenses', 'Reports'])
     expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
 

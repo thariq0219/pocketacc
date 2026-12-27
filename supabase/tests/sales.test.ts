@@ -515,3 +515,19 @@ describe('settings and reports', () => {
     await expect(as(cashier, 'sales_summary', { p_business: biz, p_from: today, p_to: today })).rejects.toThrow(/forbidden/)
   })
 })
+
+describe('stock movement history (migration 41)', () => {
+  it('a sale movement carries the invoice number and who sold', async () => {
+    await db.query(`update public.profiles set full_name = 'Owner Four' where id = $1`, [owner])
+    const s = await sale(owner, {
+      lines: [{ product_id: exclusive, quantity: '1' }],
+      payments: [{ method: 'card', amount: '2.100' }],
+    })
+    const mv = await as<{ items: { ref_table: string; ref_id: string; ref_number: string; user_name: string }[] }>(
+      owner,
+      'item_movements',
+      { p_product: exclusive, p_limit: 5 },
+    )
+    expect(mv.items[0]).toMatchObject({ ref_table: 'sales', ref_id: s.id, ref_number: s.invoice_number, user_name: 'Owner Four' })
+  })
+})

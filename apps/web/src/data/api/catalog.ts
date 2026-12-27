@@ -158,6 +158,8 @@ export interface Movement {
   ref_table: string
   ref_id: string
   ref_number: string | null
+  ref_parent_id?: string | null
+  user_name?: string | null
   reason: string | null
   at: string
 }
